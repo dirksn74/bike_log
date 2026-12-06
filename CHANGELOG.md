@@ -21,6 +21,14 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   selection bar (assign bike, remove, restore); on a computer the bike of a ride changes only when you click
   it. "No bike", "Removed rides" and "To review" are filter chips next to the bike picker; old links still
   work.
+- **Phase 2 finishing** (Dirk's review 2026-12-06). Home starts with four garage-wide counts (overdue, due
+  now, open incidents, coming up; each opens its list) and shows the top three tasks; incident rows on Home
+  have Close incident plus a ⋯ menu. Task rows: action, part · bike, then how urgent with the numbers behind
+  it ("197 km overdue · 1,197 of 1,000 km"); the calculation is folded under "How it's worked out". Safety
+  checks (frame and fork after a crash, checks after an incident or a failed check) come first, with a red
+  edge. On phones, filters are one Filter button that opens a sheet (no half-visible chips). Tablets get the
+  ride list too; the selection bar asks for a bike before Assign. A bike page opened from Home, Rides or
+  Maintenance shows "Bikes › bike". Shorter German labels.
 - **New look, phase 1 of the redesign** (Dirk 2026-12-06). Calmer colours (light grey page, white
   sections, a deeper orange that is easier to read), new top bar (Home, Bikes, Maintenance, Rides, Inventory,
   Settings on the right); on phones a header with the page name and a Settings gear, and five bottom tabs with

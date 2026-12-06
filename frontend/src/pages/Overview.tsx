@@ -5,7 +5,7 @@ import { BikePhoto } from '../components/BikePhoto'
 import { IncidentRows } from '../components/Incidents'
 import LogMaintenance from '../components/LogMaintenance'
 import TaskList from '../components/TaskList'
-import { urgency } from '../components/taskText'
+import { prioritise, urgency } from '../components/taskText'
 import { useApp } from '../context'
 import { certaintyLabel, km, usageText, when } from '../format'
 import { useApi } from '../hooks'
@@ -28,12 +28,12 @@ interface Overview {
 }
 
 const NOW = ['OVERDUE', 'DUE', 'ATTENTION']
-const HOME_TASKS = 5
+const HOME_TASKS = 3
 
 // Needs attention: what is due now, at most five rows, the rest one tap away in Maintenance. Snoozed,
 // "need a first entry" and up-to-date reminders live in Maintenance only (Home stays short).
 function NeedsAttention({ tasks, reload }: { tasks: Task[]; reload: () => void }) {
-  const now = tasks.filter((t) => NOW.includes(t.status))
+  const now = prioritise(tasks.filter((t) => NOW.includes(t.status)))
   return (
     <Card title={<>{tr('Needs attention')} {now.length > 0 && <span className="count count-bad">{now.length}</span>}</>} className="span-2 needs-attention">
       {now.length === 0 ? (
@@ -82,6 +82,27 @@ function ComingUp({ tasks }: { tasks: Task[] }) {
         </Link>
       )}
     </Card>
+  )
+}
+
+// Garage-wide counts first: how much is overdue, due, open and coming up, each one tap from its list.
+function Summary({ tasks, incidents }: { tasks: Task[]; incidents: number }) {
+  const overdue = tasks.filter((t) => t.status === 'OVERDUE').length
+  const due = tasks.filter((t) => t.status === 'DUE' || t.status === 'ATTENTION').length
+  const soon = tasks.filter((t) => t.status === 'DUE_SOON').length
+  const tile = (n: number, label: string, to: string, tone: string) => (
+    <Link to={to} className={`sum-tile ${n ? `sum-${tone}` : 'sum-zero'}`}>
+      <span className="sum-n">{n}</span>
+      <span className="sum-label">{label}</span>
+    </Link>
+  )
+  return (
+    <nav className="summary span-2" aria-label={tr('Garage summary')}>
+      {tile(overdue, tr('overdue'), '/maintenance?show=now', 'bad')}
+      {tile(due, tr('due now'), '/maintenance?show=now', 'warn')}
+      {tile(incidents, trn('open incident', 'open incidents', incidents), '/rides?tab=incidents', 'bad')}
+      {tile(soon, tr('coming up'), '/maintenance?show=soon', 'neutral')}
+    </nav>
   )
 }
 
@@ -191,11 +212,12 @@ export default function OverviewPage() {
         </div>
       </div>
     <div className="grid">
+      <Summary tasks={data.queue} incidents={data.open_incidents.length} />
       <Garage bikes={data.bikes} tasks={data.queue} incidents={data.open_incidents} />
       <NeedsAttention tasks={data.queue} reload={reload} />
       {data.open_incidents.length > 0 && (
         <Card title={<>{tr('Open incidents')} <span className="count count-bad">{data.open_incidents.length}</span></>} className="span-2 open-incidents">
-          <IncidentRows incidents={data.open_incidents} bikeName={null} showRide showBike onChanged={reload} />
+          <IncidentRows incidents={data.open_incidents} bikeName={null} showRide showBike onChanged={reload} compact />
         </Card>
       )}
       <ComingUp tasks={data.queue} />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import EventLog from '../components/EventLog'
+import FilterBar from '../components/FilterBar'
 import LogMaintenance from '../components/LogMaintenance'
 import TaskList, { GroupedTasks } from '../components/TaskList'
 import { Empty, ErrorBox, Icon, Loading, Sheet } from '../components/ui'
@@ -47,12 +48,6 @@ export default function MaintenancePage() {
   }
   const tasks = q.data ?? []
   const count = (k: Exclude<Show, 'all'>) => tasks.filter(PICK[k]).length
-  const chip = (k: Show, label: string, n?: number) => (
-    <button key={k} type="button" className={`fchip ${show === k ? 'fchip-on' : ''}`} aria-pressed={show === k} onClick={() => set({ show: k })}>
-      {label}
-      {n !== undefined && <span className="fchip-n">{n}</span>}
-    </button>
-  )
   const multiBike = (bikes.data?.length ?? 0) > 1 && !bike
   return (
     <div className="maintenance">
@@ -72,29 +67,29 @@ export default function MaintenancePage() {
           {tr('Service log')}
         </button>
       </div>
-      <div className="fbar">
-        <label className="fselect">
-          <span className="sr-only">{tr('Bike')}</span>
-          <select value={bike} onChange={(e) => setBike(e.target.value)} aria-label={tr('Bike')}>
-            <option value="">{tr('All bikes')}</option>
-            {bikes.data?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {tab === 'todo' && (
-          <>
-            {chip('all', tr('All'))}
-            {chip('now', tr('Needs attention'), count('now'))}
-            {chip('soon', tr('Coming up'), count('soon'))}
-            {chip('first', tr('Need a first entry'), count('first'))}
-            {chip('snoozed', tr('Snoozed'), count('snoozed'))}
-            {chip('ok', tr('Up to date'))}
-          </>
-        )}
-      </div>
+      <FilterBar
+        groups={[
+          { id: 'bike', label: tr('Bike'), select: true, value: bike, onChange: setBike, options: [{ key: '', label: tr('All bikes') }, ...(bikes.data ?? []).map((b) => ({ key: String(b.id), label: b.name }))] },
+          ...(tab === 'todo'
+            ? [
+                {
+                  id: 'show',
+                  label: tr('Show'),
+                  value: show,
+                  onChange: (k: string) => set({ show: k }),
+                  options: [
+                    { key: 'all', label: tr('All') },
+                    { key: 'now', label: tr('Needs attention'), count: count('now') },
+                    { key: 'soon', label: tr('Coming up'), count: count('soon') },
+                    { key: 'first', label: tr('Need a first entry'), count: count('first') },
+                    { key: 'snoozed', label: tr('Snoozed'), count: count('snoozed') },
+                    { key: 'ok', label: tr('Up to date') },
+                  ],
+                },
+              ]
+            : []),
+        ]}
+      />
       {tab === 'todo' && (
         <section className="card">
           {q.loading && !q.data && <Loading />}

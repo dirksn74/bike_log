@@ -194,16 +194,16 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/')
   const liquid = page.locator('.task').filter({ hasText: 'Liquid-wax top-up' })
   await liquid.waitFor()
-  const why = await liquid.locator('.task-why').innerText()
+  const why = await liquid.locator('.task-why').textContent()   // folded under "How it's worked out"
   const shop = await page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Shopping list' }) }).innerText()
   check('Home: Needs attention and a Shopping list with too few spare tubes and tires', (await page.getByRole('heading', { name: /^Needs attention/ }).count()) === 1 && /Spare tubes/.test(shop) && /Spare tires/.test(shop), shop.replace(/\s+/g, ' ').slice(0, 160))
   check('260 km triggers liquid-wax task with explanation', /260 km since hot wax/.test(why) && /250–300 km/.test(why), why)
   await page.screenshot({ path: path.join(OUT, '02-overview-desktop.png'), fullPage: true })
   {
     // layout: the garage (one card per bike) first, then Needs attention; urgency from the backend's numbers
-    const order = await page.evaluate(() => [...document.querySelectorAll('.grid > *')].map((e) => (e.classList.contains('garage') ? 'bikes' : e.querySelector('h2')?.textContent?.replace(/\s*\d+$/, ''))).slice(0, 2).join(','))
+    const order = await page.evaluate(() => [...document.querySelectorAll('.grid > *')].map((e) => (e.classList.contains('summary') ? 'summary' : e.classList.contains('garage') ? 'bikes' : e.querySelector('h2')?.textContent?.replace(/\s*\d+$/, ''))).slice(0, 3).join(','))
     const tile = await page.locator('.garage .garage-card').first().innerText()
-    check('Home starts with one garage card per bike (km, due), then Needs attention', order === 'bikes,Needs attention' && /km/.test(tile), `${order} | ${tile.replace(/\s+/g, ' ')}`)
+    check('Home starts with garage-wide counts, one garage card per bike (km, due), then Needs attention', order === 'summary,bikes,Needs attention' && /km/.test(tile), `${order} | ${tile.replace(/\s+/g, ' ')}`)
     const urg = await liquid.locator('.task-urgency').allInnerTexts()
     check('task row says how urgent it is in a few words', urg.length === 1 && /(km overdue|due now|in \d)/.test(urg[0]), urg.join(' | '))
   }
@@ -1462,6 +1462,13 @@ async function bikeTab(page, name) {
     await phone.screenshot({ path: path.join(OUT, '05b-mobile-rides-select.png') })
     await phone.getByRole('button', { name: 'Done', exact: true }).click()
     check('mobile: Done leaves select mode and brings the bottom tabs back', await phone.locator('.bottombar').isVisible())
+    // phone filters: one Filter button that says what is chosen, all choices in a sheet (no cut-off chips)
+    check('mobile: no filter chips on the page, one Filter button instead', (await phone.locator('.fbar .fchip').count()) === 0 && (await phone.locator('.fbutton').count()) === 1)
+    await phone.locator('.fbutton').click()
+    await phone.locator('.sheet').getByRole('button', { name: 'Removed rides', exact: true }).click()
+    await phone.locator('.sheet').getByRole('button', { name: 'Show results' }).click()
+    const summary = await phone.locator('.fbutton-summary').innerText()
+    check('mobile: the filter sheet changes the list and the button says what is chosen', /Removed rides/.test(summary) && phone.url().includes('tab=removed'), summary)
   }
   // Add part → Groupset opens the same groupset dialog as on the bike page
   await page.goto(BASE + '#/inventory')

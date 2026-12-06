@@ -1,3 +1,4 @@
+import { MoreMenu } from "./ui/MoreMenu";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, newOpId } from "../api";
@@ -271,6 +272,7 @@ export function IncidentRows({
   showRide,
   showBike,
   onChanged,
+  compact = false,
 }: {
   incidents: RideIncident[];
   choices?: Choices;
@@ -278,6 +280,7 @@ export function IncidentRows({
   showRide?: boolean;
   showBike?: boolean;
   onChanged: () => void;
+  compact?: boolean;
 }) {
   const { toast } = useApp();
   const [editing, setEditing] = useState<{
@@ -404,14 +407,14 @@ export function IncidentRows({
                     </div>
                   )}
                 </div>
-                <div className="incident-status">
+                <div className={`incident-status ${compact && r.open ? "sr-only" : ""}`}>
                   {r.open ? (
                     <Tag tone="warn">{tr('open')}</Tag>
                   ) : (
                     <Tag tone="good">{tr('solved')} {when(r.resolved_on)}</Tag>
                   )}
                 </div>
-                <div className="incident-actions">
+                <div className={`incident-actions ${compact ? "incident-actions-compact" : ""}`}>
                   {r.open ? (
                     <button
                       className="btn btn-small btn-primary"
@@ -437,38 +440,49 @@ export function IncidentRows({
                       {tr('Re-open')}
                     </button>
                   )}
-                  {r.has_fix && (
-                    <button
-                      className="btn btn-small"
-                      title={tr('Takes back the part change, stock use or patch, and opens the incident again')}
-                      onClick={() =>
+                  {(() => {
+                    const more: { label: string; title?: string; onClick: () => void }[] = [];
+                    if (r.has_fix)
+                      more.push({
+                        label: tr('Undo fix'),
+                        title: tr('Takes back the part change, stock use or patch, and opens the incident again'),
+                        onClick: () =>
+                          run(async () => {
+                            await api.post(`/incidents/${r.group}/undo-fix`, {});
+                            toast(tr('Fix undone. {label} is open again.', { label: r.label }));
+                          }),
+                      });
+                    if (r.ride_id) more.push({ label: tr('Edit'), onClick: () => edit(r) });
+                    more.push({
+                      label: tr('Remove'),
+                      onClick: () =>
                         run(async () => {
-                          await api.post(`/incidents/${r.group}/undo-fix`, {});
-                          toast(tr('Fix undone. {label} is open again.', { label: r.label }));
-                        })
-                      }
-                    >
-                      {tr('Undo fix')}
-                    </button>
-                  )}
-                  {r.ride_id && (
-                    <button className="btn btn-small" onClick={() => edit(r)}>
-                      {tr('Edit')}
-                    </button>
-                  )}
-                  <button
-                    className="btn btn-small"
-                    onClick={() =>
-                      run(async () => {
-                        await api.post(`/incidents/${r.group}/remove`, {});
-                        toast(
-                          tr('{label} removed{where}. It is kept and can be restored.', { label: r.label, where }),
-                        );
-                      })
-                    }
-                  >
-                    {tr('Remove')}
-                  </button>
+                          await api.post(`/incidents/${r.group}/remove`, {});
+                          toast(tr('{label} removed{where}. It is kept and can be restored.', { label: r.label, where }));
+                        }),
+                    });
+                    // Home (compact): the one main action stays a button, the rest go into the ⋯ menu
+                    return compact ? (
+                      <MoreMenu label={tr('More for {name}', { name: r.label })}>
+                        {r.ride_id && (
+                          <Link role="menuitem" to={`/rides?open=${r.ride_id}`}>
+                            {tr('Open ride')}
+                          </Link>
+                        )}
+                        {more.map((m) => (
+                          <button key={m.label} type="button" role="menuitem" title={m.title} onClick={m.onClick}>
+                            {m.label}
+                          </button>
+                        ))}
+                      </MoreMenu>
+                    ) : (
+                      more.map((m) => (
+                        <button key={m.label} className="btn btn-small" title={m.title} onClick={m.onClick}>
+                          {m.label}
+                        </button>
+                      ))
+                    );
+                  })()}
                 </div>
               </li>
             ),

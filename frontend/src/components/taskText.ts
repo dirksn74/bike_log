@@ -1,5 +1,5 @@
 import { km } from '../format'
-import { tr, trn } from '../i18n'
+import { locale, tr, trn } from '../i18n'
 import type { Task } from '../types'
 
 /** Short urgency line from the backend's own numbers ("197 km overdue", "in 64 km · in 12 days"). */
@@ -11,6 +11,7 @@ export function urgency(t: Task): { text: string; tone: 'bad' | 'warn' } | null 
   if (r !== null && r !== undefined && r < 0) return { text: tr('{km} overdue', { km: (t.km_at_least ? '≥ ' : '') + whole(r) }), tone: 'bad' }
   if (d !== null && d !== undefined && d < 0) return { text: trn('{n} day overdue', '{n} days overdue', -d), tone: 'bad' }
   if (t.status === 'OVERDUE' || t.status === 'DUE') return { text: tr('due now'), tone: t.status === 'OVERDUE' ? 'bad' : 'warn' }
+  if (t.status === 'ATTENTION' || isSafety(t)) return { text: safetyText(t), tone: 'bad' }
   if (t.status !== 'DUE_SOON') return null
   const parts: string[] = []
   if (r !== null && r !== undefined) parts.push(tr('in {km}', { km: whole(r) }))
@@ -18,3 +19,31 @@ export function urgency(t: Task): { text: string; tone: 'bad' | 'warn' } | null 
   return parts.length ? { text: parts.join(' · '), tone: 'warn' } : null
 }
 
+
+/**
+ * Safety first (Dirk 2026-12-06): a frame and fork inspection after a crash, a check after an incident and
+ * a check whose last result needs action are about whether the bike is safe to ride. They are listed before
+ * routine km/time maintenance, whatever their status order; nothing in the calculation changes.
+ */
+export function isSafety(t: Task): boolean {
+  return t.status === 'ATTENTION' || t.rule_code.startsWith('ATTENTION_')
+}
+
+/** Safety items first, then the backend's own order (overdue, due, due soon …), stable. */
+export function prioritise(tasks: Task[]): Task[] {
+  return [...tasks.filter(isSafety), ...tasks.filter((t) => !isSafety(t))]
+}
+
+/** The short line for a safety item ("Inspect before riding hard"). */
+export function safetyText(t: Task): string {
+  if (t.rule_code === 'ATTENTION_CRASH') return tr('Inspect before riding hard')
+  if (t.rule_code.startsWith('ATTENTION_AFTER_')) return tr('Check after the incident')
+  return tr('Last check found a problem')
+}
+
+/** The measurement behind the urgency, e.g. "1,197 of 1,000 km"; empty when the rule has no km interval. */
+export function measurement(t: Task): string {
+  if (t.used_km === null || t.used_km === undefined || !t.interval_km) return ''
+  const used = Math.round(t.used_km).toLocaleString(locale)
+  return tr('{used} of {interval}', { used: (t.km_at_least ? '≥ ' : '') + used, interval: km(t.interval_km, 0) })
+}

@@ -1,41 +1,24 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, newOpId } from '../api'
 import { useApp } from '../context'
 import { today } from '../format'
-import { urgency } from './taskText'
+import { isSafety, measurement, prioritise, urgency } from './taskText'
+import { Icon } from './ui/Icon'
 import type { Task } from '../types'
 import LogMaintenance from './LogMaintenance'
 import { Empty, Sheet, StatusBadge } from './ui'
 import { MoreMenu } from './ui/MoreMenu'
 import { tr, trn } from '../i18n'
 
-// The explanation says how the reminder was worked out. It shows two lines; "more" unfolds the rest
-// (the button appears only when the text is really cut off at this screen width).
+// How the reminder was worked out (the backend's own explanation). Folded by default: the row already says
+// what, where and how urgent; "How it's worked out" opens the full calculation.
 function Why({ text }: { text: string }) {
-  const [open, setOpen] = useState(false)
-  const [cut, setCut] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const check = () => !open && setCut(el.scrollHeight > el.clientHeight + 1)
-    check()
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [text, open])
   return (
-    <div className="task-why-wrap">
-      <div ref={ref} className={`task-why ${open ? '' : 'clamp'}`}>
-        {text}
-      </div>
-      {(cut || open) && (
-        <button type="button" className="linklike" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? tr('less') : tr('more')}
-        </button>
-      )}
-    </div>
+    <details className="task-details">
+      <summary>{tr('How it’s worked out')}</summary>
+      <div className="task-why">{text}</div>
+    </details>
   )
 }
 
@@ -52,7 +35,7 @@ function partName(t: Task): string {
  * and the rest folds away (snoozed, "need a first entry", up to date).
  */
 export function GroupedTasks({ tasks, onChange, foldSoon = false, before, nothingDue = tr('Nothing due right now.'), groupByBike = false }: { tasks: Task[]; onChange: () => void; foldSoon?: boolean; before?: ReactNode; nothingDue?: string | null; groupByBike?: boolean }) {
-  const now = tasks.filter((t) => NOW.includes(t.status))
+  const now = prioritise(tasks.filter((t) => NOW.includes(t.status)))
   const soon = tasks.filter((t) => t.status === 'DUE_SOON')
   const snoozed = tasks.filter((t) => t.status === 'SNOOZED')
   const first = tasks.filter((t) => t.status === 'INSUFFICIENT_INFO')
@@ -120,10 +103,12 @@ export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due 
 
   const row = (t: Task) => {
     const urg = urgency(t)
+    const meas = measurement(t)
+    const safety = isSafety(t)
     const canLog = !t.rotation && t.trigger !== 'LIFETIME' && (t.status !== 'ATTENTION' || !t.component_id) && t.status !== 'NOT_APPLICABLE'
     const canSnooze = ['DUE', 'OVERDUE', 'DUE_SOON'].includes(t.status)
     return (
-      <li key={`${t.component_id ?? 'bike' + t.bike_id}-${t.rule_code}`} className={`task task-${t.status.toLowerCase()}`}>
+      <li key={`${t.component_id ?? 'bike' + t.bike_id}-${t.rule_code}`} className={`task task-${t.status.toLowerCase()} ${safety ? 'task-safety' : ''}`}>
         <div className="task-main">
           <StatusBadge status={t.status} />
           <div className="task-body">
@@ -140,7 +125,17 @@ export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due 
                 </>
               )}
             </div>
-            {urg && <div className={`task-urgency task-urgency-${urg.tone}`}>{urg.text}</div>}
+            {(urg || meas) && (
+              <div className="task-urgency-line">
+                {urg && (
+                  <span className={`task-urgency task-urgency-${urg.tone}`}>
+                    {safety && <Icon name="warning" size={16} />} {urg.text}
+                  </span>
+                )}
+                {urg && meas && <span className="muted"> · </span>}
+                {meas && <span className="task-measure">{meas}</span>}
+              </div>
+            )}
             <Why text={t.explanation} />
             {t.forecast && !['DUE', 'OVERDUE'].includes(t.status) && <div className="task-forecast small muted">{t.forecast.text}</div>}
           </div>
@@ -204,9 +199,10 @@ export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due 
     )
   }
 
+  const ordered = prioritise(tasks)
   const groups: [string, Task[]][] = []
   if (groupByBike) {
-    for (const t of tasks) {
+    for (const t of ordered) {
       const k = t.bike ?? tr('No bike')
       const g = groups.find((x) => x[0] === k)
       if (g) g[1].push(t)
@@ -226,7 +222,7 @@ export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due 
           </div>
         ))
       ) : (
-        <ul className="tasks">{tasks.map(row)}</ul>
+        <ul className="tasks">{ordered.map(row)}</ul>
       )}
       {logging && (
         <Sheet title={tr('Log: {name}', { name: logging.name })} onClose={() => setLogging(null)}>

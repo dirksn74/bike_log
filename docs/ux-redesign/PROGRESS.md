@@ -120,3 +120,11 @@ bike page): /mnt/project-files/bike-log/ux-redesign/phase-2/. No horizontal over
 
 Known gaps / next: incident rows still the phase-1 look (P3); bike and part pages beyond the photo (P2);
 Bikes list still shows prices (D-08, P2); PHP version has no photos.
+
+### Phase 2 finishing (Dirk's review, 2026-12-06 evening)
+
+Approved with corrections; done: phone filter sheet (FilterBar), task rows action → part · bike → urgency +
+measurement with the calculation folded, safety checks first, Home summary counts + 3 tasks + incident ⋯ menu,
+tablet rides list (≤ 1024 px) and a clearer selection bar, German wording shorter, bike breadcrumb, Snoozed
+screenshot (the script snoozes one reminder on a scratch copy). Tests: e2e smoke 199/199, sample and
+export/import pass, i18n 0 missing. Screens: /mnt/project-files/bike-log/ux-redesign/phase-2b/.

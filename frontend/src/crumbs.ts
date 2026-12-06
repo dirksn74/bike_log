@@ -61,6 +61,8 @@ export function nextTrail(trail: string[], pathname: string, search: string): st
   if (isMain(pathname)) return [here]
   const at = trail.findIndex((t) => t.split('?')[0] === pathname)
   if (at >= 0) return [...trail.slice(0, at), here] // back to a page in the trail (its tab may have changed)
+  // a bike opened from any main page (Home's garage, a ride, Maintenance) lives under Bikes (Dirk 2026-12-06)
+  if (/^\/bikes\/\d+$/.test(pathname) && trail.length <= 1) return ['/bikes', here]
   const up = home(pathname)
   // nothing yet, or only the main item the page lives under: the trail of where it lives
   const base = trail.length === 0 || (trail.length === 1 && trail[0].split('?')[0] === up[0] && up.length > 1) ? up.map((p, i) => (i === 0 && trail.length ? trail[0] : p)) : trail

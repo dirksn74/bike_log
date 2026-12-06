@@ -958,3 +958,11 @@ you disagree. Dates are 2026-10-24 unless noted.
     button that becomes the picker on click. `?tab=unassigned|removed` stay valid and are chips now;
     `?tab=review` is new (flagged rides). Label "Record work done" → "Record maintenance" (German
     "Wartungsarbeit erfassen", Dirk's wording).
+158. **Phase 2 finishing** (Dirk 2026-12-06 review). Safety first is display order only
+    (components/taskText.ts `isSafety`/`prioritise`: status ATTENTION or rule_code `ATTENTION_*`, e.g.
+    ATTENTION_CRASH, ATTENTION_AFTER_*), stable, before the backend's own severity order; no calculation
+    changes. The explanation moved into `<details class="task-details">` (closed by default; tests read it
+    with textContent). Measurement = `used_km` of `interval_km`. Phone filters: components/FilterBar.tsx
+    (desktop/tablet chips + bike picker; ≤ 760 px one button + Sheet). Rides list up to 1024 px
+    (`useMedia`), table above. Bulk bike picker starts at "Choose a bike…" with "— no bike —" as an explicit
+    choice. Bike detail opened from a main page gets the trail Bikes › bike (crumbs.ts).

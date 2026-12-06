@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, newOpId } from "../api";
 import { IncidentList, RideIncidents } from "../components/Incidents";
 import Punctures from "../components/Punctures";
+import FilterBar from "../components/FilterBar";
 import { countsText, type StravaStatus } from "../strava";
 import {
   ChangeNotice,
@@ -17,7 +18,7 @@ import {
 } from "../components/ui";
 import { useApp } from "../context";
 import { clock, dayShort, duration, hm, km, monthTitle, slotName, today, when } from "../format";
-import { useApi, useIsPhone } from "../hooks";
+import { useApi, useMedia } from "../hooks";
 import type {
   Bike,
   Change,
@@ -941,7 +942,8 @@ type View = "active" | "review" | "unassigned" | "removed";
 
 export default function RidesPage() {
   const { toast } = useApp();
-  const phone = useIsPhone();
+  // phones and tablets get the activity list; the table needs a computer-wide screen (Dirk 2026-12-06)
+  const phone = useMedia("(max-width: 1024px)");
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab") ?? "active";
   // old links keep working: ?tab=unassigned / ?tab=removed are views of the Rides tab
@@ -950,7 +952,7 @@ export default function RidesPage() {
   const [bike, setBike] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [bulkBike, setBulkBike] = useState<number | null>(null);
+  const [bulkBike, setBulkBike] = useState<string>("");
   const [removing, setRemoving] = useState<number[] | null>(null);
   const [editBike, setEditBike] = useState<number | null>(null);
   const bikes = useApi<Bike[]>("/bikes");
@@ -1039,17 +1041,6 @@ export default function RidesPage() {
     setSelecting(false);
     setSelected(new Set());
   };
-  const viewChip = (k: View, label: string) => (
-    <button
-      key={k}
-      type="button"
-      className={`fchip ${view === k ? "fchip-on" : ""}`}
-      aria-pressed={view === k}
-      onClick={() => setParams(k === "active" ? {} : { tab: k })}
-    >
-      {label}
-    </button>
-  );
   return (
     <div className="rides-page">
       <div className="page-head">
@@ -1094,28 +1085,25 @@ export default function RidesPage() {
       {section === "punctures" && <Punctures />}
       {section === "rides" && (
         <>
-          <div className="fbar">
-            {view !== "unassigned" && (
-              <label className="fselect">
-                <select
-                  value={bike}
-                  onChange={(e) => setBike(e.target.value)}
-                  aria-label={tr('Filter by bike')}
-                >
-                  <option value="">{tr('All bikes')}</option>
-                  {allBikes.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {viewChip("active", tr('All rides'))}
-            {viewChip("review", tr('To review'))}
-            {viewChip("unassigned", tr('No bike'))}
-            {viewChip("removed", tr('Removed rides'))}
-          </div>
+          <FilterBar
+            groups={[
+              ...(view !== "unassigned"
+                ? [{ id: "bike", label: tr('Bike'), select: true, value: bike, onChange: setBike, options: [{ key: "", label: tr('All bikes') }, ...allBikes.map((b) => ({ key: String(b.id), label: b.name }))] }]
+                : []),
+              {
+                id: "view",
+                label: tr('Show'),
+                value: view,
+                onChange: (k: string) => setParams(k === "active" ? {} : { tab: k }),
+                options: [
+                  { key: "active", label: tr('All rides') },
+                  { key: "review", label: tr('To review') },
+                  { key: "unassigned", label: tr('No bike') },
+                  { key: "removed", label: tr('Removed rides') },
+                ],
+              },
+            ]}
+          />
           {view === "removed" && (
             <p className="small muted">
               {tr('Removed rides count no kilometres and are never imported again from Strava or a CSV file. Restore one to count it again.')}
@@ -1138,23 +1126,29 @@ export default function RidesPage() {
                 </button>
               ) : (
                 <>
-                  <BikeSelect
-                    label={tr('Bike for selected rides')}
-                    value={bulkBike}
-                    bikes={allBikes.filter((b) => b.status === "ACTIVE")}
-                    onChange={setBulkBike}
-                  />
-                  <button className={`btn btn-small ${bulkBike ? "btn-primary" : ""}`} disabled={!selected.size} onClick={() => assign([...selected], bulkBike)}>
-                    {bulkBike ? tr('Assign bike') : tr('Remove bike')}
+                  <select aria-label={tr('Bike for selected rides')} value={bulkBike} onChange={(e) => setBulkBike(e.target.value)}>
+                    <option value="">{tr('Choose a bike…')}</option>
+                    {allBikes
+                      .filter((b) => b.status === "ACTIVE")
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    <option value="none">{tr('— no bike —')}</option>
+                  </select>
+                  <button
+                    className="btn btn-small btn-primary"
+                    disabled={!selected.size || !bulkBike}
+                    onClick={() => assign([...selected], bulkBike === "none" ? null : Number(bulkBike))}
+                  >
+                    {bulkBike === "none" ? tr('Remove bike') : tr('Assign bike')}
                   </button>
                   <button className="btn btn-danger btn-small" disabled={!selected.size} onClick={() => setRemoving([...selected])}>
                     {tr('Remove rides')}
                   </button>
                 </>
               )}
-              <button className="btn btn-small btn-ghost hide-phone" onClick={stopSelecting}>
-                {tr('Done')}
-              </button>
             </div>
           )}
           {loading && !data && <Loading what={tr('Loading rides')} />}
@@ -1219,11 +1213,13 @@ export default function RidesPage() {
                         />
                       </td>
                     )}
-                    <td className="ride-title-cell">
-                      <span className={`ride-icon ride-icon-sm ${r.outdoor ? "ride-icon-out" : ""}`} aria-hidden>
-                        <Icon name={r.outdoor ? "bike" : "activity"} size={16} />
+                    <td>
+                      <span className="ride-title-cell">
+                        <span className={`ride-icon ride-icon-sm ${r.outdoor ? "ride-icon-out" : ""}`} aria-hidden>
+                          <Icon name={r.outdoor ? "bike" : "activity"} size={16} />
+                        </span>
+                        <button className="linklike">{rideName(r)}</button>
                       </span>
-                      <button className="linklike">{rideName(r)}</button>
                     </td>
                     <td className="nowrap">{when(r.start_time_utc ?? r.ride_date)}</td>
                     <td onClick={(e) => e.stopPropagation()}>
