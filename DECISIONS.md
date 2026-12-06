@@ -921,3 +921,14 @@ you disagree. Dates are 2026-10-24 unless noted.
     name-only entry with no recorded part: Repaired notes it, Replaced is "replaced (not tracked)". No database
     change. PHP keeps its per-part "What did you do?" form (it already offers Replaced / Repaired / Nothing
     needed); picking the part of an area there is not ported yet.
+155. **Printable to-do list** (Dirk 2026-12-06: "print a todo list of the tasks that are open"). A page
+    `/todo` (pages/TodoPrint.tsx) built only from `GET /api/overview`, so no new endpoint, no stored list and no
+    database change; reminder logic stays in Python. Open = reminders with status OVERDUE / DUE / ATTENTION
+    ("Due now"), optionally DUE_SOON ("Coming up soon"), open incidents (with the affected parts not yet
+    fixed) and the shopping list (stock and spare minimums). Snoozed, "need a first entry" and up-to-date
+    reminders are not tasks and are left out. Grouped per active bike; incidents of no or a retired bike go
+    under "Other". The shopping list is not per bike, so it is only on the All bikes list. Options live in the
+    URL (`bike`, `soon=0`, `incidents=0`, `shopping=0`) so a bike's link opens it pre-filtered. Printing is
+    the browser's own (`window.print()`, Save as PDF); `@media print` hides the top bar, breadcrumbs, banners
+    and `.no-print`. Tick boxes are drawn squares for pen and paper, not stored. The safety note is printed
+    too. PHP version: not ported yet.

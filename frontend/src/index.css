@@ -1600,3 +1600,29 @@ dl.props dd { margin: 0; }
 .sheet-body [data-sheet-hide] {
   display: none;
 }
+
+/* Printable to-do list (pages/TodoPrint.tsx, Dirk 2026-12-06): a plain sheet with boxes to tick by hand */
+.todo-controls{display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:center;margin-bottom:1rem;padding:.75rem 1rem;border:1px solid var(--line);border-radius:10px;background:#fff}
+.todo-controls p{flex-basis:100%;margin:0}
+.todo-sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:1.25rem 1.5rem;max-width:50rem}
+.todo-head h1{margin:0 0 .2rem;font-size:1.5rem}
+.todo-head{margin-bottom:1rem;border-bottom:2px solid var(--ink);padding-bottom:.5rem}
+.todo-bike{margin:1rem 0;break-inside:avoid-page}
+.todo-bike h2{font-size:1.15rem;margin:0 0 .3rem;border-bottom:1px solid var(--line);padding-bottom:.2rem}
+.todo-section h3,.todo-notes h3{font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:.6rem 0 .2rem}
+.todo-list{list-style:none;margin:0;padding:0}
+.todo-item{display:flex;gap:.7rem;align-items:flex-start;padding:.35rem 0;break-inside:avoid}
+.todo-box{flex:0 0 auto;width:1rem;height:1rem;border:1.5px solid var(--ink);border-radius:2px;margin-top:.2rem}
+.todo-why{font-size:.85rem;color:var(--muted)}
+.todo-status{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:none;border:1px solid currentColor;border-radius:4px;padding:0 .3rem}
+.todo-lines{height:6rem;background:repeating-linear-gradient(to bottom,transparent 0,transparent 1.95rem,var(--line) 1.95rem,var(--line) 2rem)}
+@media print{
+  @page{margin:14mm}
+  body{background:#fff}
+  .topbar,.breadcrumbs,.demo-banner,.toast,.no-print{display:none !important}
+  .main{padding:0;margin:0;max-width:none}
+  .todo-sheet{border:none;padding:0;max-width:none}
+  .todo-why{color:#444}
+  .todo-lines{background:repeating-linear-gradient(to bottom,transparent 0,transparent 1.95rem,#999 1.95rem,#999 2rem);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  a{color:inherit;text-decoration:none}
+}

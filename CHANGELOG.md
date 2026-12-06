@@ -8,6 +8,14 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Added
+- **Print a to-do list of what is open** (Dirk 2026-12-06: "a function to print a todo list of the tasks
+  that are open"). Overview → Upcoming tasks → **Print to-do list** (or a bike's Service status → **Print
+  to-do list** for that bike) opens a clean page: per bike, what is **due now** (overdue, due, attention) and
+  **coming up soon**, with the reason for each, then the bike's **open incidents** (with the parts still to
+  fix), then the **shopping list**, a few lines for notes, and a box in front of every line to tick by hand.
+  Choose a bike or All bikes and leave out "coming up soon", incidents or the shopping list. **Print** opens
+  the browser's print window ("Save as PDF" there gives a file); the app's menu and the options are not
+  printed. Nothing is stored and nothing changes in the database.
 - **One "Close incident" button instead of Fix and Solved** (Dirk 2026-12-06: "the Fix button is not very
   intuitive"). An open incident now has one orange **Close incident** button. It asks **What did you do?**
   *Replaced a part*, *Repaired or adjusted it* or *Nothing needed*, and when. Only when it matters does it ask

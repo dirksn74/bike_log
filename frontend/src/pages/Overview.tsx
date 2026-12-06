@@ -25,7 +25,7 @@ interface Overview {
 // Upcoming tasks: what is due now stays open; coming soon, snoozed and "needs a first entry" fold away.
 function UpcomingTasks({ tasks, incidents, note, reload }: { tasks: Task[]; incidents: RideIncident[]; note: string; reload: () => void }) {
   return (
-    <Card title={tr('Upcoming tasks')} className="span-2">
+    <Card title={tr('Upcoming tasks')} className="span-2" actions={<Link to="/todo">{tr('Print to-do list')}</Link>}>
       <GroupedTasks
         tasks={tasks}
         onChange={reload}

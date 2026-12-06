@@ -13,6 +13,7 @@ import MaintenancePage from './pages/Maintenance'
 import OverviewPage from './pages/Overview'
 import RidesPage from './pages/Rides'
 import SettingsPage from './pages/Settings'
+import TodoPrintPage from './pages/TodoPrint'
 import type { Meta } from './types'
 import { tr, checkLanguage } from './i18n'
 
@@ -100,6 +101,7 @@ export default function App() {
               <Route path="/inventory" element={<InventoryPage />} />
               <Route path="/inventory/:id" element={<ComponentDetailPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/todo" element={<TodoPrintPage />} />
               <Route path="*" element={<p>{tr('Page not found.')}</p>} />
             </Routes>
           </main>

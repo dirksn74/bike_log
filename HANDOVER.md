@@ -49,7 +49,7 @@ Options: `--no-browser`, `--port N`, `--data-dir PATH`, `--backup`, `--export`, 
 ## Checks actually run (final run on this commit)
 | Check | Result |
 |---|---|
-| Backend tests `pytest -q backend/tests` | 303 passed (incl. test_timeline.py, test_i18n.py) |
+| Backend tests `pytest -q backend/tests` | 356 passed (incl. test_timeline.py, test_i18n.py) |
 | German texts `python scripts/i18n_check.py` (DECISIONS 143) | 0 without German (1,622 screen texts, 1,005 backend texts) |
 | Older versions' data upgrades without loss (databases from 0003, 0.2.0, 26 Oct, 0.3.0: at start, via Restore, via Import) | pass (test_upgrade_real_data.py) |
 | Full export and import (checksum, bad files refused, backup first, idempotent, failed upgrade changes nothing) | pass (test_export_import.py); browser `e2e/export_import.cjs` 3/3 |
@@ -57,8 +57,8 @@ Options: `--no-browser`, `--port N`, `--data-dir PATH`, `--backup`, `--export`, 
 | Required tests: 260 km liquid wax · liquid wax top-up moves hot wax to 200 km after it (DECISIONS 133) · chain swap · edit/remove/restore once · reimport no duplicates · bleed keeps fluid deadline · DB upgrade keeps records | all pass (test_chain_maintenance, test_rides, test_imports, test_brakes_rules, test_migrations_backup) |
 | Dirk's replacement examples (tube, patch, bar tape, rewrap, tire move, pads 3→2 + undo, stock modes) | pass (test_replacement_stock.py, test_api.py) |
 | Frontend `tsc -b`, `eslint .`, `vite build` | pass |
-| Browser automation `e2e/smoke.cjs` against the real app (desktop 1280×900 and phone 390×844) | 189/189 |
-| Sample database `e2e/sample.cjs` (new data dir: banner, sample bikes, crash item, Fresh start removes it) | 5/5 |
+| Browser automation `e2e/smoke.cjs` against the real app (desktop 1280×900 and phone 390×844) | 191/191 |
+| Sample database `e2e/sample.cjs` (new data dir: banner, sample bikes, crash item, printable to-do list, Fresh start removes it) | 9/9 |
 | Groupset import: placement, occupied positions, replace, undo, product reuse, every template option | pass (test_groupsets.py) |
 | Costs counted once (moves, stock, services, undo) and journal (issues, voiding, no deletes) | pass (test_costs_journal.py) |
 | JSON import: templates valid and in sync, all errors listed, idempotent, CLI exit codes | pass (test_product_import.py) |

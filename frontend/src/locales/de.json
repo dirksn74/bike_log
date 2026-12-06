@@ -1859,5 +1859,17 @@
  "Which part? (optional)": "Welches Teil? (optional)",
  "it sorted itself out, or it was nothing": "hat sich von selbst erledigt, oder es war nichts",
  "patched, trued, adjusted, tightened …": "geflickt, zentriert, eingestellt, nachgezogen …",
- "the old part keeps its km; the new one starts at 0": "das alte Teil behält seine km; das neue beginnt bei 0"
+ "the old part keeps its km; the new one starts at 0": "das alte Teil behält seine km; das neue beginnt bei 0",
+ "Back to overview": "Zurück zur Übersicht",
+ "Due now": "Jetzt fällig",
+ "Loading open tasks": "Offene Aufgaben werden geladen",
+ "Nothing open right now.": "Gerade ist nichts offen.",
+ "Print": "Drucken",
+ "Print opens your browser's print window; choose \"Save as PDF\" there for a file.": "Drucken öffnet das Druckfenster des Browsers; dort „Als PDF speichern“ wählen, um eine Datei zu erhalten.",
+ "Print to-do list": "To-do-Liste drucken",
+ "Still to fix: {parts}": "Noch zu reparieren: {parts}",
+ "The shopping list is not per bike; it is on the list for all bikes.": "Die Einkaufsliste gilt nicht pro Rad; sie steht auf der Liste für alle Räder.",
+ "To-do list": "To-do-Liste",
+ "{n} open item": "{n} offener Punkt",
+ "{n} open items": "{n} offene Punkte"
 }
