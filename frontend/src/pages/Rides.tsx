@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, newOpId } from "../api";
 import { IncidentList, RideIncidents } from "../components/Incidents";
 import Punctures from "../components/Punctures";
+import { countsText, type StravaStatus } from "../strava";
 import {
   Card,
   ChangeNotice,
@@ -783,6 +784,44 @@ function RemoveRides({
   );
 }
 
+
+// Rides → "Sync Strava": the same sync as Settings → Strava → Sync now. It runs in the background; the
+// button waits for it and then says what came in. Without a Strava connection it says where to connect.
+function StravaSyncButton({ onResult }: { onResult: (r: { text: string; error: boolean } | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  async function waitForSync(): Promise<StravaStatus> {
+    for (;;) {
+      await new Promise((r) => window.setTimeout(r, 1500));
+      const st = await api.get<StravaStatus>("/strava/status");
+      if (!st.job.running) return st;
+    }
+  }
+  async function sync() {
+    setBusy(true);
+    onResult(null);
+    try {
+      const st = await api.get<StravaStatus>("/strava/status");
+      if (!st.credentials.tokens_saved) {
+        onResult({ text: tr('Strava is not connected. Connect it under Settings → Strava; Bike Log works without it too.'), error: true });
+        return;
+      }
+      if (!st.job.running) await api.post("/strava/sync", { rescan: false });
+      const done = await waitForSync();
+      if (done.job.error) onResult({ text: tr('Strava sync failed: {error}', { error: done.job.error }), error: true });
+      else onResult({ text: tr('Strava sync done: {counts}.', { counts: countsText(done.job.counts) }), error: false });
+    } catch (e) {
+      onResult({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button className="btn" disabled={busy} onClick={sync}>
+      {busy ? tr('Syncing Strava…') : tr('Sync Strava')}
+    </button>
+  );
+}
+
 export default function RidesPage() {
   const { toast } = useApp();
   const [params, setParams] = useSearchParams();
@@ -800,6 +839,7 @@ export default function RidesPage() {
   const go = (next: Record<string, string>) =>
     setParams({ ...(tab !== "active" ? { tab } : {}), ...next });
   const close = () => go({});
+  const [syncResult, setSyncResult] = useState<{ text: string; error: boolean } | null>(null);
   const changed = (c: Change | null) => {
     if (c?.notice) toast(c.notice);
     reload();
@@ -865,11 +905,25 @@ export default function RidesPage() {
     <Card
       title={tr('Rides')}
       actions={
-        <button className="btn btn-primary" onClick={() => setAdding(true)}>
-          {tr('Add ride')}
-        </button>
+        <>
+          <StravaSyncButton
+            onResult={(r) => {
+              setSyncResult(r);
+              if (r && !r.error) reload();
+            }}
+          />
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>
+            {tr('Add ride')}
+          </button>
+        </>
       }
     >
+      {syncResult && (
+        <p className={syncResult.error ? "form-error" : "notice"} role="status">
+          {syncResult.text}{" "}
+          {syncResult.error && <Link to="/settings">{tr('Open Settings')}</Link>}
+        </p>
+      )}
       <div className="tabs" role="tablist">
         {RIDE_TABS.map(([k, l]) => (
           <button
@@ -1082,7 +1136,9 @@ export default function RidesPage() {
                           {tr('Restore')}
                         </button>
                       )}
-                      {r.sport_type === "VirtualRide" && (
+                      {r.outdoor ? (
+                        <Tag tone="good">{tr('outdoor')}</Tag>
+                      ) : (
                         <Tag tone="info">{tr('indoor')}</Tag>
                       )}
                       {r.conditions === "WET" && <Tag tone="info">{tr('wet')}</Tag>}
@@ -1140,7 +1196,7 @@ export default function RidesPage() {
         </Sheet>
       )}
       {open && (
-        <Sheet title={tr('Ride')} onClose={close}>
+        <Sheet title={tr('Ride')} onClose={close} footer="close">
           <RideDetailView id={Number(open)} onChanged={changed} />
         </Sheet>
       )}

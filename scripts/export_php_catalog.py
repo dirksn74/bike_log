@@ -40,6 +40,8 @@ def main() -> None:
     data["stock_units"] = _plain(catalog.STOCK_UNITS)
     data["incident_types"] = dict(catalog.INCIDENT_TYPES)
     data["incident_options"] = {k: [_plain(o) for o in v] for k, v in catalog.INCIDENT_OPTIONS.items()}
+    data["incident_general_areas"] = [_plain(o) for o in catalog.GENERAL_AREAS]   # DEFECT, OTHER
+    data["incident_older_labels"] = list(catalog.OLDER_INCIDENT_LABELS)
     data["tire_setups"] = dict(catalog.TIRE_SETUPS)
     from bikelog.product_specs import fields_for
     data["product_spec_fields"] = {c: [_plain(f) for f in fields_for(c)] for c in catalog.COMPONENT_TYPES}

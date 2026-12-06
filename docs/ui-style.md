@@ -27,6 +27,8 @@ fields and scrollbars light too.
 | Tables | Small uppercase grey column headers, light row hover. | `.table th` |
 | Notices | Light orange box with an orange stripe on the left (sample-data banner, toast). | `.demo-banner`, `.toast` |
 | Buttons | 4 px corners, bold text; primary = filled orange, others white with a grey border. | `.btn`, `.btn-primary` |
+| Dialogs | White box over a grey page. A click outside never closes it and there is no ✕: the bottom bar always has **Cancel** and orange **OK** (or **Close** when the dialog only shows things). Cancel asks first when something was typed (Dirk 2026-12-06). | `.sheet`, `.sheet-foot` |
+| Ride tags | Small pills in the Notes column: green *outdoor*, blue *indoor* and *wet*, red incidents. | `.tag-good`, `.tag-info`, `.tag-bad` |
 
 Folded sections (`<details>` with the triangle) stay as they were: little on screen, unfold for more.
 

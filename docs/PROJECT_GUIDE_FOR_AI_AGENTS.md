@@ -385,9 +385,14 @@ bike and default text from the ride; `entries(ride_id=)`, `incidents(bike_id, in
 **Ride incidents (`incidents.py`, migration 0011).** `catalog.INCIDENT_OPTIONS` lists, per incident type,
 what it can affect (`IncidentOption`: component types, plus `within` slots for front/rear; no types = a body
 area, e.g. FIT). `choices(ride, type)` resolves them against `parts_on_ride` (installation tree on the ride
-date, plus the parts the ride counted on): one choice per matching part (key `c<id>`), or the option's
-name when no such part is recorded (key = option key, stored in `affected`); `BIKE` = whole bike. DEFECT and
-OTHER offer every part. `log` writes one journal issue per picked key with a shared `incident_group`;
+date, plus the parts the ride counted on). Since 2026-12-06 (DECISIONS 153) an option is a coarse AREA
+("Rear brake", "Frame", "Bike computer"): exactly one matching part → one choice linked to it (key `c<id>`);
+none or several → the area's name (key = option key, stored in `affected`; `recorded` false when none). FLAT
+still gives one choice per tube/tire. DEFECT and OTHER use `catalog.GENERAL_AREAS`. An area of BIKE_COMPUTER
+with no computer on the bike that day offers the computers in use anywhere (`_current_computers`).
+`catalog.OLDER_INCIDENT_LABELS` keeps the finer area names of older incidents translatable; `update` keeps an
+incident's existing keys that are no longer offered (`_pick(keep=)`), and `IncidentEditor` shows them as chips
+(`kept`). `BIKE` = whole bike. `log` writes one journal issue per picked key with a shared `incident_group`;
 `update` edits type/details/fixed date/affected (unticked entries are voided "taken out of the incident",
 new ones added to the group); `remove` voids all ("incident removed"), `restore` brings those back. The
 ride's incident count counts groups. Solved / Re-open on the ride = PATCH `incidents/{group}` with
@@ -401,7 +406,16 @@ month in the app timezone via `_period`) and `hours` per equipment row (contribu
 `RideSummaryStats` in pages/Rides.tsx; the parts table is behind "Show details".
 **Bike page layout.** pages/Bikes.tsx `BikeDetailPage`: header card (only "Record work done" = LogMaintenance), then tabs (`?tab=` overview |
 rides | incidents | maintenance | costs | history; Rides = `BikeRides`, GET `rides?view=active&bike_id=`,
-a click opens `RideDetailView` (exported from pages/Rides.tsx) in a Sheet). `SetupGroups` folds "Installed now" into `<details
+a click opens `RideDetailView` (exported from pages/Rides.tsx) in a Sheet `footer="close"`).
+**Dialogs (`Sheet` in components/ui.tsx, DECISIONS 153).** Never close on a click outside; no ✕. The footer
+always has Cancel (Close when the dialog has no single save button) and OK. OK clicks the content's single
+visible `.form-actions .btn-primary` (found by a MutationObserver, marked `data-sheet-ok` and hidden; the content's
+own "Cancel" in that row is hidden too, `data-sheet-hide`); its label is OK's title. Cancel/Escape ask "Discard
+what you entered?" once anything was typed. A dialog with several actions (the ride view) passes
+`footer="close"`. e2e: `sheetButton(page, name)` presses the named button or OK, `closeSheet(page)` presses Cancel.
+**Rides list.** `ride_row.outdoor` (not VirtualRide and not a TRAINER usage profile) → green "outdoor" tag,
+otherwise "indoor". "Sync Strava" (`StravaSyncButton` in pages/Rides.tsx) = POST strava/sync, polls
+strava/status until done, says the counts (`countsText` in src/strava.ts); not connected → points to Settings. `SetupGroups` folds "Installed now" into `<details
 class="setup-group" data-group=…>` by the category of each top-level part (Drivetrain/Brakes/Controls and
 BATTERY → GROUPSET, Wheels, Cockpit, Contact points, Frame, Electronics, Other); parts mounted on parts stay
 with their root. `ServiceStatus` shows OVERDUE/DUE/DUE_SOON/ATTENTION/SNOOZED, and folds INSUFFICIENT_INFO
@@ -428,7 +442,7 @@ the choices of the incident's ride). e2e helpers `setupItem`, `openGroups`, `ope
 | Screen order (needs doing → state → history), reminder grouping, two-line reasons with "more", part page More… menu | n/a | TaskList.tsx (`GroupedTasks`, `Why`), Overview.tsx, Maintenance.tsx, Bikes.tsx, Inventory.tsx | docs/ui-style.md "Screen order", DECISIONS 121 |
 | Journal | journal.py | components/Journal.tsx (bike and part pages) | DECISIONS 35 |
 | Timeline (bike tab, part page fold): every record in date order with bike km and part km (≈/≥ status), filters, CSV export | services/timeline.py (`bike_timeline`, `component_timeline`, `to_csv`) | components/Timeline.tsx (`Timeline`, `FoldedTimeline`), Bikes.tsx tab `timeline`, Inventory.tsx | DECISIONS 142; PHP: app/timeline.php, route `timeline` |
-| Ride incidents (13 types, each with its own affected parts or body areas, several per incident; edit, remove, restore), dry/wet per ride | incidents.py, journal.py, rides.py | components/Incidents.tsx (ride detail; Rides → Incidents tab) | DECISIONS 55–56, 78–80 |
+| Ride incidents (13 types, each with its own coarse areas (e.g. Rear brake, Frame, Bike computer) or body areas, several per incident; edit, remove, restore), dry/wet per ride | incidents.py, journal.py, rides.py | components/Incidents.tsx (ride detail; Rides → Incidents tab) | DECISIONS 55–56, 78–80, 153 |
 | Parts inside parts: wheelset → wheels → tire/hub/bearings/spokes/sensor; pulleys on the rear derailleur; carry-over at replace | inventory.py (group_wheels, replace carry_over), allocation.py, spares.py | Bikes.tsx ("Group wheels into a wheelset"), PartChange.tsx | DECISIONS 57–58 |
 | Chain rotation (mark, on / ready / dirty, swap prompt, Wax chains, history) | services/chains.py, maintenance.chain_row | components/ChainRotation.tsx, TaskList.tsx, Inventory.tsx ChainCard | DECISIONS 92–93 |
 | Drill-down: parts tree on a part page; groupset as one line and its own page | services/assemblies.py | components/PartTree.tsx, pages/Groupset.tsx, Inventory.tsx "Parts on it", Bikes.tsx SetupGroups | DECISIONS 91 |

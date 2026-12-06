@@ -2069,4 +2069,9 @@ return [
     '{km} km left' => 'noch {km} km',
     '{km} km on this part in total, on every wheel and bike (replace at {interval} km)' => '{km} km auf diesem Teil insgesamt, auf jedem Laufrad und Rad (ersetzen bei {interval} km)',
     '{km} km over' => '{km} km darüber',
+    // 2026-12-06: outdoor tag, coarse incident areas
+    'outdoor' => 'outdoor',
+    'Handlebar and stem' => 'Lenker und Vorbau',
+    'Saddle and seatpost' => 'Sattel und Sattelstütze',
+    'Speed or cadence sensor' => 'Geschwindigkeits- oder Trittfrequenzsensor',
 ];

@@ -9,7 +9,7 @@
   <table class="list">
   <?php foreach ($inc['affected'] as $a): $fd = $fixData[$a['id']] ?? null; ?>
     <tr><td><?= $a['component_id'] ? '<a href="' . h(url('part', ['id' => $a['component_id']])) . '">' . h(Domain::componentName(['label' => $a['part_label'], 'mark' => $a['mark'] ?? null])) . '</a>'
-          : h($a['affected'] ?? t('Whole bike')) ?></td>
+          : h(isset($a['affected']) ? t($a['affected']) : t('Whole bike')) ?></td>
       <td><?php if ($a['repair']): ?>
           <?= h(ucfirst((string)$a['repair_text'])) ?> <span class="muted"><?= h($a['repaired_on']) ?></span>
           <?= post_button('incident_fix', [], t('Undo fix'), 'btn small', t('Undo this fix? Parts and stock go back to how they were.'), ['do' => 'undo', 'entry' => $a['id'], 'back' => $back]) ?>

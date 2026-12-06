@@ -889,3 +889,21 @@ you disagree. Dates are 2026-10-24 unless noted.
     before this change match on re-sync (no duplicates). No schema change, no migration. Tests:
     tests/test_strava_64bit_ids.py (ids 2^53+1 and 2^63−25, old-to-new answer, rounded number with id_str).
     PHP version has no Strava.
+153. **Rides and incident screens, OK / Cancel dialogs** (Dirk 2026-12-06). (1) Rides list: a green **outdoor**
+    tag on every real ride outside (`ride_row.outdoor`: not a Strava VirtualRide/Zwift ride and not ridden with
+    a trainer usage profile); the others keep **indoor** (now also trainer rides that are not virtual). (2)
+    **Sync Strava** next to Add ride runs the same sync as Settings → Strava → Sync now, waits for it and says
+    what came in; without a Strava connection it says so and links to Settings. (3) Dialogs never close on a
+    click outside (an incident being typed was lost) and have no ✕: every dialog ends with **Cancel** and
+    **OK** (OK = the dialog's own save button, which is hidden; a dialog with several actions, like the ride
+    view, has **Close**). Cancel or Escape asks "Discard what you entered?" once something was typed. (4)
+    Incident "Affected" is coarse: one choice per area (e.g. Front brake / Rear brake; details go in the text).
+    An area with exactly one part on the bike that day links that part (so it shows in the part's journal);
+    otherwise the area name is stored. **Frame** and **Bike computer** are offered for crash, noise, defect
+    and other; the bike computer in use is offered even when it is recorded on another bike (one computer moves
+    between bikes). Defect/Other offer the general areas instead of every part. "Bike computer" was already a
+    part type (Electronics; Add part → Type → Bike computer), so no new type was added. Existing incidents are
+    unchanged: entries keep their part or stored area name, older finer names (e.g. "Front pads") stay shown and
+    translated, and editing such an incident keeps them (they show as ticked chips). No database change, no
+    migration. PHP: same outdoor tag and coarse areas (catalog.json `incident_general_areas`); it has no
+    dialogs to change and no Strava.

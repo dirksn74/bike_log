@@ -10,7 +10,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bikelog.catalog import COMPONENT_TYPES, INCIDENT_OPTIONS, INCIDENT_TYPES, WHEEL_TYPES, WHOLE_BIKE, IncidentOption
+from bikelog.catalog import COMPONENT_TYPES, GENERAL_AREAS, INCIDENT_OPTIONS, INCIDENT_TYPES, WHEEL_TYPES, WHOLE_BIKE, IncidentOption
 from bikelog.models import Bike, Component, Installation, JournalEntry, Ride, UsageContribution, new_uuid
 from bikelog.services import journal, settings
 from bikelog.services.errors import DomainError, NotFound
@@ -67,16 +67,24 @@ def _matches(opt: IncidentOption, part: dict) -> bool:
     return part["component_type"] in opt.types and (not opt.within or any(s in opt.within for s in part["slots"]))
 
 
+def _current_computers(session: Session) -> list[Component]:
+    """Bike computers in use (not retired): one computer is often moved between bikes, so the one you use
+    can be offered even when it is not recorded on the ride's bike."""
+    return list(session.scalars(select(Component).where(Component.component_type == "BIKE_COMPUTER",
+                                                        Component.status != "RETIRED").order_by(Component.id)))
+
+
 def choices(session: Session, ride: Ride, incident_type: str) -> list[dict]:
-    """What this incident type can affect on this ride: key, label, component_id (None = not a part)."""
+    """What this incident type can affect on this ride: key, label, component_id (None = not a part).
+
+    One choice per area (catalog.INCIDENT_OPTIONS). An area with exactly one matching part on the bike that day
+    is linked to that part; with none or several it is the position (the area's name). A flat still asks per
+    wheel for the tube and the tire."""
     if incident_type not in INCIDENT_TYPES:
         raise DomainError(tr("incident_type must be one of {items}", items=', '.join(INCIDENT_TYPES)))
     parts = parts_on_ride(session, ride)
     bike = {"key": WHOLE_BIKE, "label": tr("Whole bike"), "component_id": None, "affected": None, "recorded": True}
-    opts = INCIDENT_OPTIONS.get(incident_type)
-    if opts is None:     # defect / other: any part that was on the bike
-        return [bike] + [{"key": f"c{p['component_id']}", "label": p["label"], "component_id": p["component_id"],
-                          "affected": None, "recorded": True} for p in parts]
+    opts = INCIDENT_OPTIONS.get(incident_type, GENERAL_AREAS)
     out: list[dict] = []
     seen: set[int] = set()
     no_tube = _wheels_without_tube(session, parts) if incident_type == "FLAT" else set()
@@ -84,20 +92,30 @@ def choices(session: Session, ride: Ride, incident_type: str) -> list[dict]:
         if "INNER_TUBE" in opt.types and set(opt.within) & no_tube:
             continue
         if opt.key == WHOLE_BIKE:
-            out.append({**bike, "label": opt.label})
+            out.append({**bike, "label": tr(opt.label)})
             continue
-        if not opt.types:    # not a part (body area, rider)
-            out.append({"key": opt.key, "label": opt.label, "component_id": None, "affected": opt.label,
+        if not opt.types:    # not a part (body area, rider, other part)
+            out.append({"key": opt.key, "label": tr(opt.label), "component_id": None, "affected": opt.label,
                         "recorded": True})
             continue
         found = [p for p in parts if _matches(opt, p) and p["component_id"] not in seen]
-        for p in found:
+        if not found and "BIKE_COMPUTER" in opt.types:
+            found = [{"component_id": c.id, "label": c.label} for c in _current_computers(session)
+                     if c.id not in seen]
+        if incident_type == "FLAT":      # a flat names the tube or tire itself
+            for p in found:
+                seen.add(p["component_id"])
+                out.append({"key": f"c{p['component_id']}", "label": f"{tr(opt.label)}: {p['label']}",
+                            "component_id": p["component_id"], "affected": None, "recorded": True})
+        elif len(found) == 1:
+            p = found[0]
             seen.add(p["component_id"])
-            out.append({"key": f"c{p['component_id']}", "label": f"{opt.label}: {p['label']}",
+            out.append({"key": f"c{p['component_id']}", "label": f"{tr(opt.label)}: {p['label']}",
                         "component_id": p["component_id"], "affected": None, "recorded": True})
-        if not found:        # not recorded in Bike Log: the position itself can still be picked
-            out.append({"key": opt.key, "label": opt.label, "component_id": None, "affected": opt.label,
-                        "recorded": False})
+        if not found or (len(found) > 1 and incident_type != "FLAT"):
+            # not recorded in Bike Log (or several parts there): the position itself is picked
+            out.append({"key": opt.key, "label": tr(opt.label), "component_id": None, "affected": opt.label,
+                        "recorded": bool(found)})
     if incident_type == "FLAT":      # the form asks per wheel: tube only, or tube and tire
         for o, opt in zip(out, _flat_opts(out, opts, parts)):
             o["wheel"], o["damage"] = opt.within[0], "TUBE" if "INNER_TUBE" in opt.types else "TIRE"
@@ -142,13 +160,17 @@ def _key(e: JournalEntry, opts: list[dict]) -> str:
     return WHOLE_BIKE
 
 
-def _pick(session: Session, ride: Ride, incident_type: str, keys: list[str]) -> list[dict]:
+def _pick(session: Session, ride: Ride, incident_type: str, keys: list[str],
+          keep: frozenset[str] | set[str] = frozenset()) -> list[dict]:
+    """``keep``: keys the incident already has (an older, more detailed entry such as the front pads):
+    they stay as they are even when that choice is no longer offered."""
     opts = {o["key"]: o for o in choices(session, ride, incident_type)}
     keys = list(dict.fromkeys(keys or [WHOLE_BIKE]))
-    bad = [k for k in keys if k not in opts and not k.startswith("x:")]
+    bad = [k for k in keys if k not in opts and k not in keep and not k.startswith("x:")]
     if bad:
         raise DomainError(tr("{INCIDENT_TYPES}: this ride cannot have {items} affected", INCIDENT_TYPES=INCIDENT_TYPES[incident_type], items=', '.join(bad)))
-    return [opts[k] if k in opts else {"key": k, "component_id": None, "affected": k[2:]} for k in keys]
+    return [opts[k] if k in opts else {"key": k} if k in keep
+            else {"key": k, "component_id": None, "affected": k[2:]} for k in keys]
 
 
 def _entries(session: Session, group: str, *, voided: bool | None = False) -> list[JournalEntry]:
@@ -193,7 +215,8 @@ def update(session: Session, group: str, *, incident_type: str | None = None, af
     current = choices(session, ride, itype)
     have = {_key(e, current): e for e in rows}
     if "affected" in fields or itype != rows[0].incident_type:
-        picks = _pick(session, ride, itype, affected if "affected" in fields else list(have))
+        picks = _pick(session, ride, itype, affected if "affected" in fields else list(have),
+                      keep=set(have) if itype == rows[0].incident_type else set())
     else:
         picks = [{"key": k} for k in have]
     want = {p["key"] for p in picks}

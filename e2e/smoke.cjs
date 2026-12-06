@@ -14,8 +14,21 @@ function check(name, ok, info = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? ' — ' + info : ''}`)
 }
 
-async function sheetButton(page, name) {
-  await page.locator('.sheet').getByRole('button', { name, exact: true }).click()
+// A dialog's save button is pressed with the dialog's OK (its own button is then hidden; OK carries its
+// name as title). Other buttons are clicked where they are.
+async function sheetButton(page, name, scope = page.locator('.sheet')) {
+  await scope.getByRole('button', { name, exact: true })
+    .or(page.locator('.sheet-foot .sheet-ok').and(page.getByTitle(name, { exact: typeof name === 'string' })))
+    .first().click()
+}
+
+// Cancel / Close at the bottom of a dialog; with something typed it asks "Discard what you entered?": yes
+async function closeSheet(page) {
+  const accept = (d) => d.accept()
+  page.once('dialog', accept)
+  await page.locator('.sheet-foot').getByRole('button', { name: /^(Close|Cancel)$/ }).click()
+  await page.locator('.sheet').waitFor({ state: 'detached' }).catch(() => {})
+  page.off('dialog', accept)
 }
 
 // shop dropdown: pick a shop used before, or "New shop…" and type it
@@ -105,7 +118,7 @@ async function bikeTab(page, name) {
   await page.getByRole('button', { name: 'Add bike' }).click()
   const tops = await page.locator('.sheet .row').filter({ hasText: 'Purchase price' }).locator('input').evaluateAll((es) => es.map((e) => Math.round(e.getBoundingClientRect().top)))
   check('fields in a row line up even when one has a hint', new Set(tops).size === 1, tops.join(' / '))
-  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click()
+  await closeSheet(page)
 
   // three chains: A installed, B and C spare
   for (const [label, install] of [['Chain A', true], ['Chain B', false], ['Chain C', false]]) {
@@ -127,7 +140,7 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
   await page.getByRole('button', { name: 'Record work done' }).click()
-  await page.locator('.sheet').getByRole('button', { name: 'Hot wax' }).click()
+  await sheetButton(page, 'Hot wax')
   await page.locator('.sheet input[type=checkbox]:checked').first().waitFor({ timeout: 5000 }).catch(() => {})
   const preselected = await page.locator('.sheet input[type=checkbox]:checked').count()
   check('installed chain preselected for hot wax', preselected === 1, `${preselected} checked`)
@@ -224,7 +237,7 @@ async function bikeTab(page, name) {
     // a bike created by mistake is deleted for good; one to keep is retired and can be restored
     await page.getByRole('button', { name: 'Retire or delete' }).click()
     page.once('dialog', (d) => d.accept())
-    await page.locator('.sheet').getByRole('button', { name: 'Delete bike' }).click()
+    await sheetButton(page, 'Delete bike')
     await page.getByRole('heading', { name: 'Bikes' }).waitFor()
     check('Retire or delete → Delete bike removes a bike with nothing recorded', (await page.getByRole('link', { name: /Empty test bike/ }).count()) === 0)
     // a bike WITH rides is deleted for good: type its name; it and its rides are gone from the lists (Dirk 2026-11-02)
@@ -244,7 +257,7 @@ async function bikeTab(page, name) {
     const rb = await (await page.request.post(BASE + 'api/bikes', { headers: { 'X-BikeLog-Token': tok }, data: { name: 'Old winter bike' } })).json()
     await page.goto(BASE + `#/bikes/${rb.id}`)
     await page.getByRole('button', { name: 'Retire or delete' }).click()
-    await page.locator('.sheet').getByRole('button', { name: 'Retire bike' }).click()
+    await sheetButton(page, 'Retire bike')
     await page.getByRole('button', { name: 'Restore bike' }).waitFor()
     await page.goto(BASE + '#/bikes')
     await page.locator('[data-group=retired-bikes]').waitFor()
@@ -264,7 +277,7 @@ async function bikeTab(page, name) {
     await page.getByRole('heading', { name: 'Frame and fork history' }).waitFor()
     await page.getByRole('button', { name: 'Edit details' }).click()
     await page.locator('.sheet').getByLabel('Warranty until').fill('2031-03-01')
-    await page.locator('.sheet').getByRole('button', { name: 'Save', exact: true }).click()
+    await sheetButton(page, 'Save')
     await page.getByText(/· warranty until/).first().waitFor()
     check('frame page: warranty date saved, Frame history card shown', true)
     // send a frame away for repair (Dirk's case: own mistake, 500 € repair) and get it back
@@ -278,14 +291,14 @@ async function bikeTab(page, name) {
     await page.locator('.sheet').getByLabel('Sent on').fill(yesterday)
     await pickShop(page, 'Shop or maker', 'Carbon repair shop')
     await page.locator('.sheet').getByLabel('What is wrong').fill('crack at the top tube')
-    await page.locator('.sheet').getByRole('button', { name: 'Send away' }).click()
+    await sheetButton(page, 'Send away')
     await page.getByText(/Away for repair at Carbon repair shop/).first().waitFor()
     await page.goto(BASE + `#/bikes/${rp.id}`)
     const awayCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Away for repair' }) })
     await awayCard.getByRole('button', { name: 'Back from repair' }).click()
     await page.locator('.sheet').getByLabel('Cost (optional)').fill('500')
     await page.locator('.sheet').getByLabel('Receipt or reference').fill('INV-117')
-    await page.locator('.sheet').getByRole('button', { name: 'Save', exact: true }).click()
+    await sheetButton(page, 'Save')
     await page.locator('.toast').filter({ hasText: 'back from repair' }).waitFor()
     const rpd2 = await (await page.request.get(BASE + `api/bikes/${rp.id}`)).json()
     check('send a frame away for repair and back: 500 € in bike costs, frame back on', rpd2.away.length === 0 && rpd2.cost_detail.services_cents === 50000 &&
@@ -305,7 +318,7 @@ async function bikeTab(page, name) {
   await page.locator('.sheet').getByLabel('Chain A').check().catch(() => {})
   await page.locator('.sheet').getByText(/What happened to Chain A|What happened/).first().waitFor()
   check('Remove a part: pick the part, then say what happened to it', true)
-  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click()
+  await closeSheet(page)
   await page.getByRole('button', { name: 'Swap chain' }).click()
   await page.locator('.sheet').getByText('Outgoing:').filter({ hasText: 'Chain A' }).waitFor()
   await page.locator('.sheet .pick').filter({ hasText: 'Chain B' }).click()
@@ -314,7 +327,7 @@ async function bikeTab(page, name) {
   check('chain outcome defaults to stored spare', /Stored as a reusable spare/.test(keep), keep)
   await page.locator('.sheet .form-actions').getByRole('button', { name: 'Preview' }).click()
   await page.locator('.sheet .notice-preview').waitFor()
-  await page.locator('.sheet .form-actions').getByRole('button', { name: 'Replace' }).click()
+  await sheetButton(page, 'Replace', page.locator('.sheet .form-actions'))
   await setupItem(page, 'Chain B')
   check('swap chain via Manage parts → Swap chain', true)
   await page.goto(BASE + '#/rides')
@@ -328,16 +341,16 @@ async function bikeTab(page, name) {
 
   // edit / exclude / restore a ride
   await page.locator('tr').filter({ hasText: '260 km' }).locator('button.linklike').click()
-  await page.locator('.sheet').getByRole('button', { name: 'Edit ride' }).click()
+  await sheetButton(page, 'Edit ride')
   await page.locator('.sheet').getByLabel('Distance').fill('250')
   await sheetButton(page, 'Preview mileage impact')
   const prev = await page.locator('.sheet .notice-preview').innerText()
   check('edit preview shows delta', /Chain A −10\.0 km/.test(prev), prev)
   await sheetButton(page, 'Save changes')
   await page.locator('.toast').filter({ hasText: 'Chain A −10.0 km' }).waitFor()
-  await page.locator('.sheet').getByRole('button', { name: 'Remove ride' }).click()
+  await sheetButton(page, 'Remove ride')
   await page.locator('.toast').filter({ hasText: 'Chain A −250.0 km' }).waitFor()
-  await page.locator('.sheet').getByRole('button', { name: 'Restore' }).click()
+  await sheetButton(page, 'Restore')
   await page.locator('.toast').filter({ hasText: 'Chain A +250.0 km' }).waitFor()
   check('edit, exclude, restore change totals once each', true)
   await page.keyboard.press('Escape')
@@ -393,7 +406,7 @@ async function bikeTab(page, name) {
   await waxSheet.locator('label.check').filter({ hasText: 'Chain B' }).locator('input').uncheck()
   await waxSheet.getByLabel('Waxed on').fill('2026-10-04')
   check('unticking the chain on the bike keeps it on', /Keep Chain B on/.test(await waxSheet.getByLabel('Then put on the bike').locator('option:checked').innerText()))
-  await waxSheet.getByRole('button', { name: 'Hot wax 1 chain' }).click()
+  await sheetButton(page, 'Hot wax 1 chain', waxSheet)
   await page.locator('.toast').filter({ hasText: 'Hot waxed Chain A.' }).waitFor()
   await rotation.locator('li[data-chain="Chain A"]').filter({ hasText: 'waxed, ready' }).getByRole('button', { name: 'Put on' }).waitFor()
   check('after waxing, Chain A is waxed and ready with a one-click "Put on"', true)
@@ -456,7 +469,7 @@ async function bikeTab(page, name) {
   // remove a ride: it goes to "Removed rides", is not imported again, and can be restored
   await page.getByRole('tab', { name: 'Rides', exact: true }).click()
   await page.locator('table.rides tbody tr').filter({ hasText: 'Oct 6, 2026' }).locator('button.linklike').click()
-  await page.locator('.sheet').getByRole('button', { name: 'Remove ride' }).click()
+  await sheetButton(page, 'Remove ride')
   await page.locator('.toast').filter({ hasText: '−20.0 km' }).waitFor()
   await page.keyboard.press('Escape')
   await page.goto(BASE + '#/settings')
@@ -522,7 +535,7 @@ async function bikeTab(page, name) {
   const suggested = await page.locator('.sheet label.chip-on').innerText()
   check('replace preselects stock and suggests discarding old pads', /Discarded/.test(suggested), suggested)
   await page.screenshot({ path: path.join(OUT, '07-replace-pads.png'), fullPage: true })
-  await page.locator('.sheet .form-actions').getByRole('button', { name: 'Replace' }).click()
+  await sheetButton(page, 'Replace', page.locator('.sheet .form-actions'))
   await page.locator('.toast').filter({ hasText: 'installed' }).waitFor()
   await page.goto(BASE + '#/inventory')
   await padRow.filter({ hasText: '2 new sets' }).waitFor()
@@ -557,7 +570,7 @@ async function bikeTab(page, name) {
   await page.locator('.sheet').getByText('Part by part (a price per part)').click()
   await page.locator('.sheet').getByLabel('Price crankset').fill('450')
   await page.locator('.sheet').getByText('€450.00 entered').waitFor()
-  await page.locator('.sheet').getByRole('button', { name: /^Add \d+ parts$/ }).click()
+  await sheetButton(page, /^Add \d+ parts$/)
   await page.locator('.toast').filter({ hasText: 'parts added' }).waitFor()
   await setupItem(page, 'Ultegra crankset')
   await setupItem(page, 'Ultegra outer chainring 50T')
@@ -612,7 +625,7 @@ async function bikeTab(page, name) {
   await pickShop(page, 'Shop', 'bike-components.de')
   await page.locator('.sheet').getByLabel('Keep bottom bracket as spare').check()
   await page.locator('.sheet .groupset-items li').filter({ hasText: 'Kept as a spare' }).waitFor()
-  await page.locator('.sheet').getByRole('button', { name: /^Add \d+ parts$/ }).click()
+  await sheetButton(page, /^Add \d+ parts$/)
   await page.locator('.toast').filter({ hasText: 'recorded as the bundle' }).waitFor()
   await setupItem(page, 'Ultegra crankset')
   check('bottom bracket kept as spare is not installed', (await page.locator('.list.setup').getByText(/bottom bracket/i).count()) === 0)
@@ -679,7 +692,7 @@ async function bikeTab(page, name) {
   // incidents and wet/dry on a ride; incidents list; wheels grouped into a wheelset
   await page.goto(BASE + '#/rides')
   await page.locator('table.rides tbody tr').filter({ hasText: 'TIME NXR' }).first().locator('button.linklike').click()
-  await page.locator('.sheet').getByRole('button', { name: 'Wet' }).click()
+  await sheetButton(page, 'Wet')
   await page.locator('.sheet').getByRole('button', { name: 'Wet', pressed: true }).waitFor()
   const sheet = page.locator('.sheet')
   await sheet.getByRole('button', { name: 'Add incident' }).click()
@@ -704,7 +717,7 @@ async function bikeTab(page, name) {
   check('one incident: front tube and tire, rear tube only', /Front tube/.test(incText) && /Front tire/.test(incText) && /Rear tube/.test(incText) && !/Rear tire/.test(incText), incText)
   await incRow.getByRole('button', { name: 'Edit' }).click()
   await sheet.getByRole('radiogroup', { name: 'Front wheel' }).getByText('Not affected').click()
-  await sheet.getByRole('button', { name: 'Save changes' }).click()
+  await sheetButton(page, 'Save changes', sheet)
   await sheet.locator('.incident-row').filter({ hasText: 'glass shard' }).filter({ hasNotText: 'Front t' }).waitFor()
   check('incident edited on the ride (front wheel taken out)', true)
   const solvedRow = sheet.locator('.incident-row').filter({ hasText: 'glass shard' })
@@ -728,7 +741,7 @@ async function bikeTab(page, name) {
   await sheet.getByRole('radiogroup', { name: 'Fix Rear tube' }).getByText('Replaced').click()
   await sheet.locator('.fix-form .pick').filter({ hasText: 'One from stock: Conti Race 28' }).waitFor()
   await page.screenshot({ path: path.join(OUT, '09g-fix-form.png'), fullPage: true })
-  await sheet.getByRole('button', { name: 'Save fix' }).click()
+  await sheetButton(page, 'Save fix', sheet)
   const fixedRow = sheet.locator('.incident-row').filter({ hasText: 'glass shard' })
   await fixedRow.getByText(/Rear tube: replaced with one from stock \(Conti Race 28, 2 left\)/).waitFor()
   check('Fix: rear tube replaced from stock, incident solved', /solved/.test(await fixedRow.innerText()), (await fixedRow.innerText()).replace(/\s+/g, ' '))
@@ -743,7 +756,7 @@ async function bikeTab(page, name) {
   const notesBox = sheet.getByLabel('Ride notes')
   check('ride notes take up to 2000 characters', (await notesBox.getAttribute('maxlength')) === '2000')
   await notesBox.fill('Strong headwind on the way back.\nRear brake squeaked in the rain.')
-  await sheet.getByRole('button', { name: 'Save notes' }).click()
+  await sheetButton(page, 'Save notes', sheet)
   await page.locator('.toast').filter({ hasText: 'Notes saved' }).waitFor()
   const savedNotes = await sheet.locator('.ride-notes-text').innerText()
   check('ride notes saved and shown with their line breaks', /headwind/.test(savedNotes) && /squeaked/.test(savedNotes) && savedNotes.includes('\n'), savedNotes)
@@ -803,7 +816,7 @@ async function bikeTab(page, name) {
   await page.locator('.sheet .import-results li').filter({ hasText: 'products-bad.json' }).getByText('file.model: required text').waitFor()
   const okRow = await page.locator('.sheet .import-results li').filter({ hasText: 'products-ok.json' }).innerText()
   check('JSON check lists errors per file and accepts the valid one', /ready: 2 new/.test(okRow) && /read as a number/.test(okRow), okRow.replace(/\s+/g, ' ').slice(0, 140))
-  await page.locator('.sheet').getByRole('button', { name: /^Import/ }).click()
+  await sheetButton(page, /^Import/)
   await page.locator('.toast').filter({ hasText: '1 of 1 file imported: 2 new' }).waitFor()
   await page.getByRole('button', { name: 'Import JSON' }).click()
   await page.locator('.sheet').getByLabel('JSON files').setInputFiles([path.join(fixtures, 'products-ok.json')])
@@ -919,11 +932,11 @@ async function bikeTab(page, name) {
     const carried = await page.locator('.sheet .check input:checked').count()
     const wheelsOn = await page.locator('.sheet .check input').count()
     check('Swap wheelset opens the replace dialog for the wheelset, its wheels ticked to move to a new one', carried > 0 && carried === wheelsOn, `${carried}/${wheelsOn}`)
-    await page.locator('.sheet').getByRole('button', { name: 'Close' }).click()
+    await closeSheet(page)
     await page.getByRole('button', { name: 'Swap tube' }).click()
     await page.locator('.sheet').getByText('Rear wheel').click()
     await page.locator('.sheet .pick').filter({ hasText: 'One from stock' }).waitFor()
-    await page.locator('.sheet').getByRole('button', { name: 'Swap tube' }).click()
+    await sheetButton(page, 'Swap tube')
     await page.locator('.toast').filter({ hasText: 'Rear tube: replaced with one from stock (Conti Race 28, 2 left)' }).waitFor()
     check('Manage parts → Swap tube takes one from stock', true)
     // Add part: a hub goes on a wheel, listed with the wheelset it sits in
@@ -986,7 +999,7 @@ async function bikeTab(page, name) {
     }
     await bs.getByText('None so far.').waitFor({ state: 'attached' })
     check('a wrong broken spoke can be removed', /0 of 3 broken spokes/.test(await bs.innerText()))
-    await page.locator('.sheet').getByRole('button', { name: /close/i }).first().click()
+    await closeSheet(page)
     // Di2 wires belong to the groupset (Dirk 2026-11-01: they showed under "Other")
     {
       const r = await page.evaluate(async () => {
@@ -1069,11 +1082,11 @@ async function bikeTab(page, name) {
   check('yearly full service logged with its checklist', items >= 6, `${items} checklist items`)
   // a measurement says which outcome it gives (Shimano pad limits)
   await page.getByRole('button', { name: 'Record work done' }).first().click()
-  await page.locator('.sheet').getByRole('button', { name: 'Measure pad material' }).click()
+  await sheetButton(page, 'Measure pad material')
   await page.locator('.sheet').getByLabel('Measurement').fill('0.8')
   const hint = await page.locator('.sheet').getByText('Outcome will be: low').count()
   check('pad measurement of 0.8 mm is shown as low', hint === 1)
-  await page.locator('.sheet').getByRole('button', { name: 'Close' }).click().catch(() => page.keyboard.press('Escape'))
+  await closeSheet(page).catch(() => page.keyboard.press('Escape'))
 
   // shoes count every ride once in use
   await page.goto(BASE + '#/inventory')
@@ -1083,7 +1096,7 @@ async function bikeTab(page, name) {
   await saveNewPart(page, 'Test shoes')
   await page.getByRole('heading', { name: /Test shoes/ }).waitFor()
   await page.getByRole('button', { name: 'Start using' }).click()
-  await page.locator('.sheet').getByRole('button', { name: 'Start using' }).click()
+  await sheetButton(page, 'Start using')
   await page.locator('.toast').filter({ hasText: 'In use' }).waitFor()
   await page.getByRole('button', { name: 'Stop using' }).waitFor()
   check('shoes can be put in use (they count every ride)', true)
@@ -1159,7 +1172,14 @@ async function bikeTab(page, name) {
   const typeOptions = await page.locator('.sheet').getByLabel('Type').locator('option').allInnerTexts()
   check('headset and power meter can be added', typeOptions.includes('Headset') && typeOptions.includes('Power meter'))
   await page.locator('.sheet').getByLabel('Name / label').fill('Not kept')
-  await sheetButton(page, 'Cancel')
+  // typed something: Cancel asks "Discard what you entered?"; No keeps the dialog and the text, Yes closes it
+  page.once('dialog', (d) => d.dismiss())
+  await page.locator('.sheet-foot').getByRole('button', { name: 'Cancel' }).click()
+  check('Cancel with typed text asks first; No keeps the dialog', (await page.locator('.sheet').getByLabel('Name / label').inputValue()) === 'Not kept')
+  // a click outside the dialog never closes it (Dirk 2026-12-06: entered data was lost)
+  await page.mouse.click(5, 300)
+  check('a click outside the dialog does not close it', (await page.locator('.sheet').count()) === 1)
+  await closeSheet(page)
   await page.locator('.sheet').waitFor({ state: 'detached' })
   check('Add part: Cancel closes the form and stays on Inventory', /#\/inventory$/.test(page.url()) && (await page.getByText('Not kept').count()) === 0, page.url())
 
@@ -1250,7 +1270,7 @@ async function bikeTab(page, name) {
     check('a wheelset added on its own comes with its front and rear wheel; Install a tire offers both', (await where.innerText()).includes('Rear wheel · TT set rear wheel'))
     // case 2: a new tire on the front
     await where.getByText('Front wheel · TT set front wheel').click()
-    await page.locator('.sheet').getByRole('button', { name: /^A new tire/ }).click()
+    await sheetButton(page, /^A new tire/)
     await page.locator('.sheet').getByLabel('Name / label').fill('TT new tire')
     await page.screenshot({ path: path.join(OUT, '15-install-tire.png') })
     await sheetButton(page, 'Save')
@@ -1259,13 +1279,13 @@ async function bikeTab(page, name) {
     // case 3a: move the front tire to the rear wheel
     await page.waitForTimeout(1100)   // times are kept to the second; a move must come after the install
     await page.getByRole('button', { name: 'Install a tire' }).click()
-    await page.locator('.sheet').getByRole('button', { name: 'Move the front tire to the rear wheel' }).click()
+    await sheetButton(page, 'Move the front tire to the rear wheel')
     await page.locator('.toast').filter({ hasText: 'TT new tire moved to the rear wheel' }).waitFor()
     check('tires, case 3: the front tire moves to the rear wheel', /TT set rear wheel/.test((await comp('TT new tire')).location.text))
     // case 1: a used tire with km from before on the front
     await page.getByRole('button', { name: 'Install a tire' }).click()
     await where.getByText('has TT new tire').waitFor()
-    await page.locator('.sheet').getByRole('button', { name: /^A used tire/ }).click()
+    await sheetButton(page, /^A used tire/)
     await page.locator('.sheet').getByLabel('Name / label').fill('TT used tire')
     await page.locator('.sheet').getByLabel('km from before').fill('1200')
     await sheetButton(page, 'Save')
@@ -1274,14 +1294,14 @@ async function bikeTab(page, name) {
     // case 3b: swap front and rear in one click
     await page.waitForTimeout(1100)
     await page.getByRole('button', { name: 'Install a tire' }).click()
-    await page.locator('.sheet').getByRole('button', { name: 'Swap front and rear tire' }).click()
+    await sheetButton(page, 'Swap front and rear tire')
     await page.locator('.toast').filter({ hasText: 'Swapped' }).waitFor()
     const used = await comp('TT used tire'), fresh = await comp('TT new tire')
     check('tires, case 3: Swap front and rear tire, km kept', /rear wheel/.test(used.location.text) && /front wheel/.test(fresh.location.text) && used.usage.total_km === 1200, `${used.location.text} / ${fresh.location.text}`)
     await page.getByRole('button', { name: 'Install a tire' }).click()
     await where.getByText('has TT used tire').waitFor()
     check('Install a tire: a wheel that has a tire says so, with "Replace <that tire>"', (await page.locator('.sheet').getByRole('button', { name: /^Replace TT (used|new) tire$/ }).count()) === 2)
-    await sheetButton(page, 'Cancel')
+    await closeSheet(page)
     // a stored spare: Install on its page, km from before asked because none is recorded
     await page.waitForTimeout(1100)   // the removal must come after the swap (times are kept to the second)
     const off = await post(`/components/${(await comp('TT new tire')).id}/remove`, { at: new Date().toISOString() })
@@ -1297,7 +1317,7 @@ async function bikeTab(page, name) {
     await page.goto(BASE + `#/inventory/${tws.id}`)
     await page.getByRole('button', { name: 'Install an inner tube' }).click()
     await page.locator('.sheet').getByText('Rear wheel · TT set rear wheel').click()
-    await page.locator('.sheet').getByRole('button', { name: /^From stock \(Conti Race 28: \d+\)/ }).click()
+    await sheetButton(page, /^From stock \(Conti Race 28: \d+\)/)
     await page.screenshot({ path: path.join(OUT, '15b-install-tube.png') })
     await sheetButton(page, 'Save')
     await page.locator('.toast').filter({ hasText: 'installed from stock: Rear wheel · TT set rear wheel' }).waitFor()
@@ -1318,7 +1338,7 @@ async function bikeTab(page, name) {
     const whText = await wh.innerText()
     check('Install an inner tube from the rear wheel page: only the rear wheel, saying what is on it and how to replace it',
       (await wh.locator('.where-row').count()) === 1 && /Rear wheel/.test(whText) && !/Front wheel/.test(whText) && /already has/.test(whText), whText)
-    await sheetButton(page, 'Cancel')
+    await closeSheet(page)
   }
 
   // Maintenance log: edit, delete (hidden, restorable) and restore an entry
@@ -1332,7 +1352,7 @@ async function bikeTab(page, name) {
     const row = logCard.locator(`.event-log li[data-event="${evId}"]`)
     await row.getByRole('button', { name: 'Edit' }).click()
     await page.locator('.sheet').getByLabel('Notes').fill('should not stay')
-    await sheetButton(page, 'Cancel')
+    await closeSheet(page)
     await page.locator('.sheet').waitFor({ state: 'detached' })
     check('log entry: Cancel closes the edit without saving', !(await row.innerText()).includes('should not stay'))
     await row.getByRole('button', { name: 'Edit' }).click()
@@ -1375,7 +1395,7 @@ async function bikeTab(page, name) {
   await phone.locator('.sheet').getByRole('button', { name: 'Measure chain wear' }).click()
   await phone.locator('.sheet').getByLabel('Measurement').fill('0.3')
   await phone.screenshot({ path: path.join(OUT, '06-mobile-log.png') })
-  await phone.locator('.sheet').getByRole('button', { name: 'Save', exact: true }).click()
+  await sheetButton(phone, 'Save')
   await phone.locator('.toast').filter({ hasText: 'Measure chain wear logged' }).waitFor()
   check('mobile: log chain wear measurement', true)
   {
@@ -1407,7 +1427,7 @@ async function bikeTab(page, name) {
   await page.locator('.sheet').getByLabel('Type').selectOption('GROUPSET')
   await page.locator('.sheet').getByRole('option', { name: 'No bike: add everything as spares' }).waitFor({ state: 'attached' })
   check('Add part → Groupset opens the groupset dialog (template, bike or spares)', (await page.locator('.sheet').getByLabel('Name / label').count()) === 0)
-  await page.keyboard.press('Escape')
+  await closeSheet(page)
   // part life report: per type, finished parts and parts still in use; reminders carry a pace forecast
   await page.goto(BASE + '#/inventory?tab=life')
   await page.locator('details.life-type[data-type=CHAIN]').waitFor()

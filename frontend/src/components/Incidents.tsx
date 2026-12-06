@@ -33,10 +33,13 @@ function IncidentEditor({
   submitLabel,
   onSubmit,
   onCancel,
+  kept = [],
 }: {
   bikeName: string | null;
   choices: Record<string, IncidentChoice[]>;
   initial: IncidentForm;
+  /** what the incident already has: an older, more detailed entry (e.g. front pads) stays pickable */
+  kept?: { key: string; label: string }[];
   submitLabel: string;
   onSubmit: (f: IncidentForm) => Promise<void>;
   onCancel?: () => void;
@@ -45,7 +48,16 @@ function IncidentEditor({
   const [f, setF] = useState<IncidentForm>(initial);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const options = choices[f.incident_type] ?? [];
+  const offered = choices[f.incident_type] ?? [];
+  const options: IncidentChoice[] =
+    f.incident_type === initial.incident_type
+      ? [
+          ...offered,
+          ...kept
+            .filter((k) => !offered.some((o) => o.key === k.key))
+            .map((k) => ({ key: k.key, label: k.label, component_id: null, recorded: true }) as IncidentChoice),
+        ]
+      : offered;
   const forRider = f.incident_type === "FIT";
   function toggle(key: string) {
     setF({
@@ -98,7 +110,7 @@ function IncidentEditor({
       ) : (
       <fieldset className="incident-affected">
         <legend className="field-label">
-          {forRider ? tr('Where (tick all that apply)') : tr('Affected (tick all that apply)')}
+          {forRider ? tr('Where (tick all that apply)') : tr('Affected (tick all that apply, details below)')}
         </legend>
         <div className="chips" role="group" aria-label={tr('Affected')}>
           {options.map((o) => (
@@ -346,6 +358,7 @@ export function IncidentRows({
                     fixed: !r.open,
                   }}
                   submitLabel={tr('Save changes')}
+                  kept={r.affected.map((a) => ({ key: a.key, label: a.label }))}
                   onSubmit={(f) => save(r, f)}
                   onCancel={() => setEditing(null)}
                 />

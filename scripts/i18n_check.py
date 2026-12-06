@@ -84,6 +84,7 @@ def catalog_texts() -> set[str]:
         out |= set(d.values())
     for opts in c.INCIDENT_OPTIONS.values():
         out |= {o.label for o in opts}
+    out |= {o.label for o in c.GENERAL_AREAS} | set(c.OLDER_INCIDENT_LABELS)
     for unit, note in c.STOCK_UNITS.values():
         out |= {unit, "plural:" + unit, note}      # i18n.unit_word: "1 tube", "2 tubes"
     out.add(m.SAFETY_NOTE)

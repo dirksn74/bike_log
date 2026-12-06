@@ -536,80 +536,89 @@ def _o(key: str, label: str, types: tuple[str, ...] = (), within: tuple[str, ...
 
 FRONT, REAR = ("FRONT_WHEEL", "FRONT_BRAKE", "FRONT_PADS"), ("REAR_WHEEL", "REAR_BRAKE", "REAR_PADS")
 WHOLE_BIKE = "BIKE"   # choice key: the bike as a whole (no single part)
-# Per incident type, what it can affect. Several can be picked (two flats, both derailleurs).
-# Types not listed here (DEFECT, OTHER) offer every part that was on the bike.
+# Per incident type, the AREAS it can affect (Dirk 2026-12-06: coarse is enough, e.g. "Rear brake", the
+# details go in the text). One choice per area: when exactly one part of the area was on the bike that day,
+# the incident is linked to that part (so it shows in the part's journal); otherwise to the position.
+# Several can be picked (two wheels, both derailleurs). Older, more detailed incidents (pads, rotor, ...)
+# keep their part and stay readable and editable. Types not listed here (DEFECT, OTHER) offer GENERAL_AREAS.
+_FRAME = _o("FRAME", "Frame", ("FRAME",))
+_COMPUTER = _o("COMPUTER", "Bike computer", ("BIKE_COMPUTER",))
+_FRONT_WHEEL = _o("FRONT_WHEEL", "Front wheel", ("FRONT_WHEEL",))
+_REAR_WHEEL = _o("REAR_WHEEL", "Rear wheel", ("REAR_WHEEL",))
+_FRONT_BRAKE = _o("FRONT_BRAKE", "Front brake", ("BRAKE_CIRCUIT",), ("FRONT_BRAKE",))
+_REAR_BRAKE = _o("REAR_BRAKE", "Rear brake", ("BRAKE_CIRCUIT",), ("REAR_BRAKE",))
+_FD = _o("FD", "Front derailleur", ("FRONT_DERAILLEUR",))
+_RD = _o("RD", "Rear derailleur", ("REAR_DERAILLEUR",))
+_SHIFTERS = _o("SHIFTERS", "Shifters", ("SHIFTERS",))
+_DI2 = _o("DI2", "Di2 / AXS battery", ("BATTERY",))
+_CHAIN = _o("CHAIN", "Chain", ("CHAIN",))
+_CRANKSET = _o("CRANKSET", "Crankset", ("CRANKSET",))
+_BB = _o("BB", "Bottom bracket", ("BOTTOM_BRACKET",))
+_HEADSET = _o("HEADSET", "Headset", ("HEADSET",))
+_COCKPIT = _o("COCKPIT", "Handlebar and stem", ("COCKPIT", "HANDLEBAR", "STEM"))
+_SEAT = _o("SEAT", "Saddle and seatpost", ("SADDLE", "SEATPOST"))
+_PEDALS = _o("PEDALS", "Pedals", ("PEDALS", "POWER_METER_PEDALS"))
+_POWER = _o("POWER_METER", "Power meter", ("POWER_METER", "POWER_METER_PEDALS"))
+GENERAL_AREAS: tuple[IncidentOption, ...] = (
+    _o(WHOLE_BIKE, "Whole bike"), _FRAME, _FRONT_WHEEL, _REAR_WHEEL, _FRONT_BRAKE, _REAR_BRAKE,
+    _CHAIN, _FD, _RD, _SHIFTERS, _CRANKSET, _BB, _HEADSET, _COCKPIT, _SEAT, _PEDALS, _DI2, _POWER, _COMPUTER,
+    _o("OTHER_PART", "Other part"))
 INCIDENT_OPTIONS: dict[str, tuple[IncidentOption, ...]] = {
     # a flat: per wheel, the tube only or the tube and the tire (tubeless and tubular wheels: the tire)
     "FLAT": (_o("FRONT_TUBE", "Front tube", ("INNER_TUBE",), ("FRONT_WHEEL",)),
              _o("FRONT_TIRE", "Front tire", ("TIRE",), ("FRONT_WHEEL",)),
              _o("REAR_TUBE", "Rear tube", ("INNER_TUBE",), ("REAR_WHEEL",)),
              _o("REAR_TIRE", "Rear tire", ("TIRE",), ("REAR_WHEEL",))),
-    "SHIFTING": (_o("FD", "Front derailleur", ("FRONT_DERAILLEUR",)),
-                 _o("RD", "Rear derailleur", ("REAR_DERAILLEUR",)),
-                 _o("SHIFTERS", "Shifters", ("SHIFTERS",)),
-                 _o("HANGER", "Derailleur hanger", ("DERAILLEUR_HANGER",)),
-                 _o("DI2", "Di2 / AXS battery", ("BATTERY",)),
-                 _o("SHIFT_CABLE", "Shift cable or housing", ("SHIFT_CABLE", "SHIFT_HOUSING"))),
-    "CHAIN": (_o("CHAIN", "Chain", ("CHAIN",)),
-              _o("QUICK_LINK", "Quick link", ("QUICK_LINK",)),
-              _o("FD", "Front derailleur", ("FRONT_DERAILLEUR",)),
-              _o("RD", "Rear derailleur", ("REAR_DERAILLEUR",)),
-              _o("CHAINRING", "Chainring", ("CHAINRING",))),
-    "BRAKES": (_o("FRONT_BRAKE", "Front brake", ("BRAKE_CIRCUIT",), ("FRONT_BRAKE",)),
-               _o("REAR_BRAKE", "Rear brake", ("BRAKE_CIRCUIT",), ("REAR_BRAKE",)),
-               _o("FRONT_PADS", "Front pads", ("BRAKE_PADS",), ("FRONT_PADS",)),
-               _o("REAR_PADS", "Rear pads", ("BRAKE_PADS",), ("REAR_PADS",)),
-               _o("FRONT_ROTOR", "Front rotor", ("BRAKE_ROTOR",), ("FRONT_WHEEL",)),
-               _o("REAR_ROTOR", "Rear rotor", ("BRAKE_ROTOR",), ("REAR_WHEEL",))),
-    "BATTERY": (_o("DI2", "Di2 / AXS system", ("BATTERY",)),
-                _o("POWER_METER", "Power meter", ("POWER_METER", "POWER_METER_PEDALS")),
-                _o("COMPUTER", "Head unit / computer", ("BIKE_COMPUTER",)),
-                _o("SPEED_SENSOR", "Speed sensor", ("SENSOR",), ("SENSOR_SPEED",)),
-                _o("CADENCE_SENSOR", "Cadence sensor", ("SENSOR",), ("SENSOR_CADENCE",)),
+    "SHIFTING": (_FD, _RD, _SHIFTERS, _DI2),
+    "CHAIN": (_CHAIN, _FD, _RD, _CRANKSET),
+    "BRAKES": (_FRONT_BRAKE, _REAR_BRAKE),
+    "BATTERY": (_DI2, _POWER, _COMPUTER,
+                _o("SENSOR", "Speed or cadence sensor", ("SENSOR",)),
                 _o("LIGHTS", "Lights", ("LIGHT",)),
                 _o("RADAR", "Radar", ("RADAR",))),
-    "LOOSE": (_o("STEM", "Stem (loose handlebar)", ("STEM",)),
-              _o("HANDLEBAR", "Handlebar", ("HANDLEBAR",)),
-              _o("HEADSET", "Headset", ("HEADSET",)),
-              _o("SEATPOST", "Seatpost (slipping)", ("SEATPOST",)),
-              _o("SADDLE", "Saddle", ("SADDLE",)),
-              _o("BAR_TAPE", "Bar tape", ("BAR_TAPE",)),
-              _o("FRONT_WHEEL", "Front wheel / thru-axle", ("FRONT_WHEEL",)),
-              _o("REAR_WHEEL", "Rear wheel / thru-axle", ("REAR_WHEEL",))),
-    "NOISE": (_o("BB", "Bottom bracket", ("BOTTOM_BRACKET",)),
-              _o("HEADSET", "Headset", ("HEADSET",)),
-              _o("PEDALS", "Pedals", ("PEDALS", "POWER_METER_PEDALS")),
-              _o("CRANKSET", "Crankset", ("CRANKSET",)),
-              _o("FRONT_HUB", "Front hub", ("HUB", "HUB_BEARINGS"), ("FRONT_WHEEL",)),
-              _o("REAR_HUB", "Rear hub / freehub", ("HUB", "HUB_BEARINGS"), ("REAR_WHEEL",)),
-              _o("CHAIN", "Chain", ("CHAIN",)),
-              _o("SEATPOST", "Seatpost / saddle", ("SEATPOST", "SADDLE"))),
+    "LOOSE": (_COCKPIT, _HEADSET, _SEAT, _FRONT_WHEEL, _REAR_WHEEL, _COMPUTER),
+    "NOISE": (_BB, _HEADSET, _PEDALS, _CRANKSET, _CHAIN, _FRONT_WHEEL, _REAR_WHEEL, _SEAT, _FRAME),
     # a broken spoke counts on the wheel (after N, re-lace it): pick the wheel
-    "SPOKE": (_o("FRONT_WHEEL", "Front wheel", ("FRONT_WHEEL",)),
-              _o("REAR_WHEEL", "Rear wheel", ("REAR_WHEEL",))),
-    "WHEEL": (_o("FRONT_WHEEL", "Front wheel", ("FRONT_WHEEL",)),
-              _o("REAR_WHEEL", "Rear wheel", ("REAR_WHEEL",)),
-              _o("FRONT_SPOKES", "Front spokes", ("SPOKES",), ("FRONT_WHEEL",)),
-              _o("REAR_SPOKES", "Rear spokes", ("SPOKES",), ("REAR_WHEEL",))),
-    "PEDAL": (_o("PEDALS", "Pedals", ("PEDALS", "POWER_METER_PEDALS")),
+    "SPOKE": (_FRONT_WHEEL, _REAR_WHEEL),
+    "WHEEL": (_FRONT_WHEEL, _REAR_WHEEL),
+    "PEDAL": (_PEDALS,
               _o("CLEATS", "Cleats", ("CLEATS",)),
               _o("SHOES", "Shoes", ("SHOES",))),
     "FIT": (_o("NUMB_HANDS", "Numb hands"), _o("NUMB_TOES", "Numb toes"), _o("SADDLE_SORE", "Saddle pain"),
             _o("BACK_PAIN", "Back pain"), _o("NECK_PAIN", "Neck pain"), _o("SHOULDER_PAIN", "Shoulder pain"),
             _o("KNEE_PAIN", "Knee pain"), _o("LEG_PAIN", "Leg pain"), _o("CRAMPS", "Cramps")),
-    "CRASH": (_o(WHOLE_BIKE, "Whole bike"),
-              _o("FRAME", "Frame and fork", ("FRAME",)),
-              _o("RIDER", "Rider (injury)"),
-              _o("FRONT_WHEEL", "Front wheel", ("FRONT_WHEEL",)),
-              _o("REAR_WHEEL", "Rear wheel", ("REAR_WHEEL",)),
-              _o("RD", "Rear derailleur", ("REAR_DERAILLEUR",)),
-              _o("HANGER", "Derailleur hanger", ("DERAILLEUR_HANGER",)),
-              _o("SHIFTERS", "Shifters", ("SHIFTERS",)),
-              _o("HANDLEBAR", "Handlebar", ("HANDLEBAR",)),
-              _o("BAR_TAPE", "Bar tape", ("BAR_TAPE",)),
-              _o("SADDLE", "Saddle", ("SADDLE",)),
-              _o("COMPUTER", "Head unit / computer", ("BIKE_COMPUTER",))),
+    "CRASH": (_o(WHOLE_BIKE, "Whole bike"), _FRAME, _o("RIDER", "Rider (injury)"), _FRONT_WHEEL, _REAR_WHEEL,
+              _RD, _SHIFTERS, _COCKPIT, _SEAT, _COMPUTER),
 }
+# Area names of older incidents (before 2026-12-06 the choices were per part, e.g. "Front pads"). They are
+# stored as the position of entries without a part and are still shown (and translated) as they were.
+OLDER_INCIDENT_LABELS: tuple[str, ...] = (
+    "Bar tape",
+    "Cadence sensor",
+    "Di2 / AXS system",
+    "Chainring",
+    "Derailleur hanger",
+    "Frame and fork",
+    "Front hub",
+    "Front pads",
+    "Front rotor",
+    "Front spokes",
+    "Front wheel / thru-axle",
+    "Handlebar",
+    "Head unit / computer",
+    "Quick link",
+    "Rear hub / freehub",
+    "Rear pads",
+    "Rear rotor",
+    "Rear spokes",
+    "Rear wheel / thru-axle",
+    "Saddle",
+    "Seatpost (slipping)",
+    "Seatpost / saddle",
+    "Shift cable or housing",
+    "Speed sensor",
+    "Stem (loose handlebar)",
+)
 # fitting problems are about the rider, not the bike's parts
 RIDER_INCIDENTS = ("FIT",)
 

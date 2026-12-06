@@ -28,7 +28,7 @@
     <td><input type="checkbox" name="ids[]" value="<?= (int)$r['id'] ?>" form="bulk" aria-label="<?= h(t('Select ride')) ?>"></td>
     <td><?= h($r['ride_date']) ?><?php if ($r['bike_id'] && isset($change[$r['bike_id']][$r['ride_date']])): ?> <span class="badge b-soon" title="<?= h(t('A part was fitted or removed on this bike that day. The ride counts for the part fitted that day.')) ?>"><?= h(t('part change')) ?></span><?php endif; ?></td>
     <td><a href="<?= h(url('ride', ['id' => $r['id']])) ?>"><?= h($r['name'] ?: t('Ride')) ?></a>
-      <?= $r['kind'] === 'INDOOR' ? '<span class="muted">' . h(t('indoor')) . '</span>' : '' ?><?= $r['conditions'] === 'WET' ? ' <span class="muted">' . h(t('wet')) . '</span>' : '' ?><?= $r['excluded_reason'] !== null ? ' <span class="badge b-unknown" title="' . h($r['excluded_reason']) . '">' . h(t('left out')) . '</span>' : '' ?></td>
+      <?= $r['kind'] === 'INDOOR' ? '<span class="muted">' . h(t('indoor')) . '</span>' : '<span class="badge b-ok">' . h(t('outdoor')) . '</span>' ?><?= $r['conditions'] === 'WET' ? ' <span class="muted">' . h(t('wet')) . '</span>' : '' ?><?= $r['excluded_reason'] !== null ? ' <span class="badge b-unknown" title="' . h($r['excluded_reason']) . '">' . h(t('left out')) . '</span>' : '' ?></td>
     <td><?= h($r['bike_name'] ?? '–') ?></td>
     <td class="num"><?= $r['distance_km'] === null ? '<span class="badge b-unknown">' . h(t('missing')) . '</span>' : h(km((float)$r['distance_km'], 1)) ?></td>
     <td class="num"><?= h(duration($r['duration_s'] === null ? null : (int)$r['duration_s'])) ?></td>

@@ -102,14 +102,9 @@ final class Incidents
         }
         $parts = self::partsOnRide($uid, $ride);
         $bike = ['key' => 'BIKE', 'label' => t('Whole bike'), 'component_id' => null, 'affected' => null];
-        $opts = Catalog::raw('incident_options')[$type] ?? null;
-        if ($opts === null) {
-            $out = [$bike];
-            foreach ($parts as $p) {
-                $out[] = ['key' => 'c' . $p['id'], 'label' => Catalog::typeName($p['component_type']) . ': ' . Domain::componentName($p), 'component_id' => (int)$p['id'], 'affected' => null];
-            }
-            return $out;
-        }
+        // one choice per area (Dirk 2026-12-06: coarse is enough, e.g. "Rear brake"; details go in the text).
+        // DEFECT and OTHER: the general areas (before: every part on the bike).
+        $opts = Catalog::raw('incident_options')[$type] ?? Catalog::raw('incident_general_areas');
         $noTube = [];
         if ($type === 'FLAT') {
             foreach ($parts as $p) {
@@ -135,13 +130,27 @@ final class Incidents
                 $out[] = ['key' => $o['key'], 'label' => $o['label'], 'component_id' => null, 'affected' => $o['label']];
                 continue;
             }
-            $found = false;
+            $found = [];
             foreach ($parts as $p) {
                 if (!isset($seen[$p['id']]) && self::matches($o, $p)) {
+                    $found[] = $p;
+                }
+            }
+            if (!$found && in_array('BIKE_COMPUTER', $o['types'], true)) {
+                // one computer is often moved between bikes: offer the one in use even when not on this bike
+                foreach (Db::all("SELECT * FROM components WHERE user_id = ? AND component_type = 'BIKE_COMPUTER' AND status <> 'RETIRED' ORDER BY id", [$uid]) as $p) {
+                    if (!isset($seen[$p['id']])) {
+                        $found[] = $p;
+                    }
+                }
+            }
+            if ($type === 'FLAT' || count($found) === 1) {   // a flat names each tube or tire; an area with one part links it
+                foreach ($found as $p) {
                     $seen[$p['id']] = true;
-                    $found = true;
                     $out[] = ['key' => 'c' . $p['id'], 'label' => $o['label'] . ': ' . Domain::componentName($p), 'component_id' => (int)$p['id'], 'affected' => null];
                 }
+            } elseif ($found) {   // several parts in that area: the area itself
+                $out[] = ['key' => $o['key'], 'label' => $o['label'], 'component_id' => null, 'affected' => $o['label']];
             }
             if (!$found) {   // not recorded: the position itself can still be picked
                 $out[] = ['key' => $o['key'], 'label' => t('{part} (not recorded)', ['part' => $o['label']]), 'component_id' => null, 'affected' => $o['label']];

@@ -8,6 +8,21 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Added
+- **Rides: green "outdoor" tag and a "Sync Strava" button** (Dirk 2026-12-06). Every real ride outside gets a
+  green *outdoor* tag in the Rides list (and on the bike's Rides tab); Zwift/virtual and trainer rides keep
+  *indoor*. **Sync Strava** next to Add ride fetches your latest Strava rides (the same as Settings → Strava →
+  Sync now) and then says what came in. If Strava is not connected it tells you where to connect it.
+- **Clear OK and Cancel in every dialog; a click outside no longer closes it** (Dirk 2026-12-06: "the window
+  closes suddenly when clicking outside of it … then i lose what i have entered"). The ✕ is gone. Every dialog
+  ends with **Cancel** and **OK** (a dialog that only shows things has **Close**). If you typed something,
+  Cancel asks "Discard what you entered?" first.
+- **Simpler incidents: pick an area like "Rear brake", add the details in the text** (Dirk 2026-12-06). Brake
+  problem offers Front brake / Rear brake; Defect and Other offer a short list of areas (Frame, wheels, brakes,
+  drivetrain parts, cockpit, saddle, Di2 battery, power meter, **Bike computer**, Other part) instead of every
+  part. **Frame** and **Bike computer** are in the list for crashes, noises, defects and other incidents; your
+  bike computer is offered even when it is recorded on another bike. Incidents you logged before stay exactly as
+  they were, also when you edit them. "Bike computer" already exists as a part type: Inventory → Add part →
+  Type → *Bike computer*. PHP web version: same outdoor tag and simpler incident areas.
 - **Tires in the service intervals: replace at 6,000 km** (Dirk 2026-11-15: "a tire lasts 6000km"). Every
   tire now has the reminder **Replace tire** (Reifen ersetzen). It counts that tire's own total km on every
   wheel and bike, km from before included, so a tire swapped from front to rear keeps its count. It comes up

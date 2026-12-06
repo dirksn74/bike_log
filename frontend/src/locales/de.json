@@ -197,7 +197,6 @@
  "Adding…": "Wird hinzugefügt…",
  "Adds {n} separate spares; each one keeps its own km and history.": "Legt {n} einzelne Ersatzteile an; jedes behält seine eigenen km und seine eigene Geschichte.",
  "Affected": "Betroffen",
- "Affected (tick all that apply)": "Betroffen (alles Zutreffende ankreuzen)",
  "After a liquid wax top-up the next hot wax is due a set distance after it (200 km unless you change it under Rules → Hot wax chain → Edit).": "Nach einer Flüssigwachs-Auffrischung ist das nächste Heißwachsen eine feste Strecke danach fällig (200 km, solange du es nicht unter Regeln → Kette heißwachsen → Bearbeiten änderst).",
  "After a liquid wax top-up: hot wax … km later": "Nach einer Flüssigwachs-Auffrischung: Heißwachs … km später",
  "All bikes": "Alle Räder",
@@ -1846,5 +1845,15 @@
  "Odometer saved.": "Kilometerstand gespeichert.",
  "Odometer when you start tracking": "Kilometerstand zu Beginn der Erfassung",
  "Set odometer": "Kilometerstand eintragen",
- "The odometer value is exact, not a guess": "Der Kilometerstand ist genau, nicht geschätzt"
+ "The odometer value is exact, not a guess": "Der Kilometerstand ist genau, nicht geschätzt",
+ "Affected (tick all that apply, details below)": "Betroffen (alles Zutreffende ankreuzen, Einzelheiten unten)",
+ "Discard what you entered?": "Eingaben verwerfen?",
+ "OK": "OK",
+ "Open Settings": "Einstellungen öffnen",
+ "Strava is not connected. Connect it under Settings → Strava; Bike Log works without it too.": "Strava ist nicht verbunden. Verbinde es unter Einstellungen → Strava; Bike Log funktioniert auch ohne.",
+ "Strava sync done: {counts}.": "Strava-Abgleich fertig: {counts}.",
+ "Strava sync failed: {error}": "Strava-Abgleich fehlgeschlagen: {error}",
+ "Sync Strava": "Strava abgleichen",
+ "Syncing Strava…": "Strava wird abgeglichen…",
+ "outdoor": "outdoor"
 }

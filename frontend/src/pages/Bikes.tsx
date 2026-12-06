@@ -1037,7 +1037,7 @@ function BikeRides({ bikeId, onChanged }: { bikeId: number; onChanged: () => voi
                   <td className="num">{km(r.distance_km)}</td>
                   <td className="num">{duration(r.duration_s)}</td>
                   <td>
-                    {r.sport_type === 'VirtualRide' && <Tag>{tr('indoor')}</Tag>}
+                    {r.outdoor ? <Tag tone="good">{tr('outdoor')}</Tag> : <Tag tone="info">{tr('indoor')}</Tag>}
                     {r.conditions === 'WET' && <Tag tone="info">{tr('wet')}</Tag>}
                     {r.incidents > 0 && <Tag tone="bad">{trn('{n} incident', '{n} incidents', r.incidents)}</Tag>}
                     {r.flags.length > 0 && <Tag tone="warn">{codeText(r.flags[0].code)}</Tag>}
@@ -1049,7 +1049,7 @@ function BikeRides({ bikeId, onChanged }: { bikeId: number; onChanged: () => voi
         </>
       )}
       {open !== null && (
-        <Sheet title={tr('Ride')} onClose={() => setOpen(null)}>
+        <Sheet title={tr('Ride')} onClose={() => setOpen(null)} footer="close">
           <RideDetailView
             id={open}
             onChanged={(c) => {

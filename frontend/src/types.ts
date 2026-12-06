@@ -282,6 +282,8 @@ export interface RideRow {
   source_bike: string | null
   conditions: 'DRY' | 'WET' | null
   incidents: number
+  /** a real ride outside: not a virtual (Zwift) ride and not on a trainer */
+  outdoor: boolean
 }
 
 export interface RideDetail extends RideRow {
