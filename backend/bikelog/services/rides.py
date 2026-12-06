@@ -307,6 +307,8 @@ def ride_row(session: Session, ride: Ride, bikes: dict[int, str] | None = None,
         "source_kind": ride.source_kind, "status": ride.status, "inclusion": ride.inclusion,
         "exclusion_reason": ride.exclusion_reason, "assignment_uncertain": ride.assignment_uncertain,
         "uncertainty_note": ride.uncertainty_note, "notes": ride.notes, "flags": flags,
+        # outdoor = a real ride outside: not a virtual (Zwift) ride and not on a trainer profile
+        "outdoor": ride.sport_type != "VirtualRide" and (profile is None or profile.kind != "TRAINER"),
         "conditions": ride.conditions, "incidents": incident_counts.get(ride.id, 0) if incident_counts is not None
         else _incident_count(session, ride.id),
         "overridden_fields": overridden,

@@ -106,8 +106,8 @@ def test_flat_offers_front_and_rear_tire_only(session):
     assert {"Numb hands", "Numb toes", "Back pain", "Leg pain", "Neck pain"} <= set(fit)
     assert all(o["component_id"] is None for o in inc.choices(session, r, "FIT"))
     battery = labels(inc.choices(session, r, "BATTERY"))
-    assert {"Di2 / AXS system", "Power meter", "Head unit / computer", "Speed sensor", "Cadence sensor"} <= set(battery)
-    assert labels(inc.choices(session, r, "LOOSE"))[0] == "Stem (loose handlebar)"
+    assert {"Di2 / AXS battery", "Power meter", "Bike computer", "Speed or cadence sensor"} <= set(battery)
+    assert labels(inc.choices(session, r, "LOOSE"))[0] == "Handlebar and stem"
 
 
 def test_flat_without_tires_recorded_offers_the_positions(session):
@@ -234,3 +234,67 @@ def test_flat_tube_only_or_tube_and_tire_is_one_incident(session):
     # an incident logged before tubes were offered (tire position by name) still reads and edits
     old = inc.log(session, r.id, incident_type="FLAT", affected=["x:Rear tire"])
     inc.update(session, old, text="older entry", fields={"text"})
+
+
+# Dirk 2026-12-06: coarse areas are enough ("Rear brake" + details), Frame and the bike computer in the list.
+def test_brake_problem_offers_front_and_rear_brake_only(session):
+    b, p = setup_bike(session)
+    pads = part(session, "BRAKE_PADS", "Shimano L05A rear")
+    inv.install(session, pads.id, at="2026-09-01", bike_id=b.id, slot="REAR_PADS")
+    r = ride(session, b, "2026-09-10", 60)
+    assert labels(inc.choices(session, r, "BRAKES")) == ["Front brake", "Rear brake"]
+    group = inc.log(session, r.id, incident_type="BRAKES", affected=["REAR_BRAKE"], text="rubbing")
+    row = inc.ride_incidents(session, r.id)[0]
+    assert row["group"] == group and [a["label"] for a in row["affected"]] == ["Rear brake"]
+    assert row["text"] == "rubbing" and row["affected"][0]["key"] == "REAR_BRAKE"
+
+
+def test_frame_and_bike_computer_are_offered(session):
+    b, p = setup_bike(session)
+    r = ride(session, b, "2026-09-10", 60)
+    for t in ("DEFECT", "OTHER", "CRASH"):
+        got = labels(inc.choices(session, r, t))
+        assert any(x == "Frame" or x.startswith("Frame: ") for x in got) and "Bike computer" in got, (t, got)
+    # the computer is moved between bikes: the one in use is offered even when it is not on this bike
+    computer = part(session, "BIKE_COMPUTER", "Garmin Edge 840")
+    other = bike(session, name="BMC Roadmachine")
+    inv.install(session, computer.id, at="2026-09-01", bike_id=other.id)
+    got = inc.choices(session, r, "DEFECT")
+    pick = next(o for o in got if o["component_id"] == computer.id)
+    assert pick["label"] == "Bike computer: Garmin Edge 840"
+    group = inc.log(session, r.id, incident_type="DEFECT", affected=[pick["key"]], text="froze")
+    row = inc.ride_incidents(session, r.id)[0]
+    assert row["group"] == group and row["affected"][0]["component_id"] == computer.id
+    assert row["bike_id"] == b.id               # still on the ride's bike
+
+
+def test_area_with_several_parts_is_the_position(session):
+    b, _ = setup_bike(session)
+    saddle, post = part(session, "SADDLE", "Fizik"), part(session, "SEATPOST", "Carbon post")
+    inv.install(session, saddle.id, at="2026-09-01", bike_id=b.id)
+    inv.install(session, post.id, at="2026-09-01", bike_id=b.id)
+    r = ride(session, b, "2026-09-10", 60)
+    seat = next(o for o in inc.choices(session, r, "NOISE") if o["key"] == "SEAT")
+    assert seat["component_id"] is None and seat["recorded"] and seat["label"] == "Saddle and seatpost"
+
+
+def test_older_detailed_incident_stays_readable_and_editable(session):
+    """An incident logged before 2026-12-06 on the rear pads (no longer a choice) keeps its part."""
+    b, _ = setup_bike(session)
+    pads = part(session, "BRAKE_PADS", "Shimano L05A rear")
+    inv.install(session, pads.id, at="2026-09-01", bike_id=b.id, slot="REAR_PADS")
+    r = ride(session, b, "2026-09-10", 60)
+    old = journal.add(session, text="squeal", ride_id=r.id, incident_type="BRAKES", component_id=pads.id,
+                      incident_group="old-group")
+    old_pos = journal.add(session, text="squeal", ride_id=r.id, incident_type="BRAKES", affected="Front pads",
+                          incident_group="old-group")
+    row = inc.ride_incidents(session, r.id)[0]
+    assert [a["label"] for a in row["affected"]] == ["Shimano L05A rear", "Front pads"]
+    keys = [a["key"] for a in row["affected"]]
+    # edit the text only, then add the rear brake: the old entries stay
+    inc.update(session, "old-group", text="squeal, cleaned rotor", fields={"text"})
+    inc.update(session, "old-group", affected=keys + ["REAR_BRAKE"], fields={"affected"})
+    row = inc.ride_incidents(session, r.id)[0]
+    assert [a["label"] for a in row["affected"]] == ["Shimano L05A rear", "Front pads", "Rear brake"]
+    assert row["text"] == "squeal, cleaned rotor"
+    assert old.voided_at is None and old_pos.voided_at is None

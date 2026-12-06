@@ -8923,27 +8923,10 @@
     "within": []
    },
    {
-    "key": "HANGER",
-    "label": "Derailleur hanger",
-    "types": [
-     "DERAILLEUR_HANGER"
-    ],
-    "within": []
-   },
-   {
     "key": "DI2",
     "label": "Di2 / AXS battery",
     "types": [
      "BATTERY"
-    ],
-    "within": []
-   },
-   {
-    "key": "SHIFT_CABLE",
-    "label": "Shift cable or housing",
-    "types": [
-     "SHIFT_CABLE",
-     "SHIFT_HOUSING"
     ],
     "within": []
    }
@@ -8954,14 +8937,6 @@
     "label": "Chain",
     "types": [
      "CHAIN"
-    ],
-    "within": []
-   },
-   {
-    "key": "QUICK_LINK",
-    "label": "Quick link",
-    "types": [
-     "QUICK_LINK"
     ],
     "within": []
    },
@@ -8982,10 +8957,10 @@
     "within": []
    },
    {
-    "key": "CHAINRING",
-    "label": "Chainring",
+    "key": "CRANKSET",
+    "label": "Crankset",
     "types": [
-     "CHAINRING"
+     "CRANKSET"
     ],
     "within": []
    }
@@ -9010,52 +8985,12 @@
     "within": [
      "REAR_BRAKE"
     ]
-   },
-   {
-    "key": "FRONT_PADS",
-    "label": "Front pads",
-    "types": [
-     "BRAKE_PADS"
-    ],
-    "within": [
-     "FRONT_PADS"
-    ]
-   },
-   {
-    "key": "REAR_PADS",
-    "label": "Rear pads",
-    "types": [
-     "BRAKE_PADS"
-    ],
-    "within": [
-     "REAR_PADS"
-    ]
-   },
-   {
-    "key": "FRONT_ROTOR",
-    "label": "Front rotor",
-    "types": [
-     "BRAKE_ROTOR"
-    ],
-    "within": [
-     "FRONT_WHEEL"
-    ]
-   },
-   {
-    "key": "REAR_ROTOR",
-    "label": "Rear rotor",
-    "types": [
-     "BRAKE_ROTOR"
-    ],
-    "within": [
-     "REAR_WHEEL"
-    ]
    }
   ],
   "BATTERY": [
    {
     "key": "DI2",
-    "label": "Di2 / AXS system",
+    "label": "Di2 / AXS battery",
     "types": [
      "BATTERY"
     ],
@@ -9072,31 +9007,19 @@
    },
    {
     "key": "COMPUTER",
-    "label": "Head unit / computer",
+    "label": "Bike computer",
     "types": [
      "BIKE_COMPUTER"
     ],
     "within": []
    },
    {
-    "key": "SPEED_SENSOR",
-    "label": "Speed sensor",
+    "key": "SENSOR",
+    "label": "Speed or cadence sensor",
     "types": [
      "SENSOR"
     ],
-    "within": [
-     "SENSOR_SPEED"
-    ]
-   },
-   {
-    "key": "CADENCE_SENSOR",
-    "label": "Cadence sensor",
-    "types": [
-     "SENSOR"
-    ],
-    "within": [
-     "SENSOR_CADENCE"
-    ]
+    "within": []
    },
    {
     "key": "LIGHTS",
@@ -9117,18 +9040,12 @@
   ],
   "LOOSE": [
    {
-    "key": "STEM",
-    "label": "Stem (loose handlebar)",
+    "key": "COCKPIT",
+    "label": "Handlebar and stem",
     "types": [
+     "COCKPIT",
+     "HANDLEBAR",
      "STEM"
-    ],
-    "within": []
-   },
-   {
-    "key": "HANDLEBAR",
-    "label": "Handlebar",
-    "types": [
-     "HANDLEBAR"
     ],
     "within": []
    },
@@ -9141,32 +9058,17 @@
     "within": []
    },
    {
-    "key": "SEATPOST",
-    "label": "Seatpost (slipping)",
+    "key": "SEAT",
+    "label": "Saddle and seatpost",
     "types": [
+     "SADDLE",
      "SEATPOST"
     ],
     "within": []
    },
    {
-    "key": "SADDLE",
-    "label": "Saddle",
-    "types": [
-     "SADDLE"
-    ],
-    "within": []
-   },
-   {
-    "key": "BAR_TAPE",
-    "label": "Bar tape",
-    "types": [
-     "BAR_TAPE"
-    ],
-    "within": []
-   },
-   {
     "key": "FRONT_WHEEL",
-    "label": "Front wheel / thru-axle",
+    "label": "Front wheel",
     "types": [
      "FRONT_WHEEL"
     ],
@@ -9174,9 +9076,17 @@
    },
    {
     "key": "REAR_WHEEL",
-    "label": "Rear wheel / thru-axle",
+    "label": "Rear wheel",
     "types": [
      "REAR_WHEEL"
+    ],
+    "within": []
+   },
+   {
+    "key": "COMPUTER",
+    "label": "Bike computer",
+    "types": [
+     "BIKE_COMPUTER"
     ],
     "within": []
    }
@@ -9216,28 +9126,6 @@
     "within": []
    },
    {
-    "key": "FRONT_HUB",
-    "label": "Front hub",
-    "types": [
-     "HUB",
-     "HUB_BEARINGS"
-    ],
-    "within": [
-     "FRONT_WHEEL"
-    ]
-   },
-   {
-    "key": "REAR_HUB",
-    "label": "Rear hub / freehub",
-    "types": [
-     "HUB",
-     "HUB_BEARINGS"
-    ],
-    "within": [
-     "REAR_WHEEL"
-    ]
-   },
-   {
     "key": "CHAIN",
     "label": "Chain",
     "types": [
@@ -9246,11 +9134,35 @@
     "within": []
    },
    {
-    "key": "SEATPOST",
-    "label": "Seatpost / saddle",
+    "key": "FRONT_WHEEL",
+    "label": "Front wheel",
     "types": [
-     "SEATPOST",
-     "SADDLE"
+     "FRONT_WHEEL"
+    ],
+    "within": []
+   },
+   {
+    "key": "REAR_WHEEL",
+    "label": "Rear wheel",
+    "types": [
+     "REAR_WHEEL"
+    ],
+    "within": []
+   },
+   {
+    "key": "SEAT",
+    "label": "Saddle and seatpost",
+    "types": [
+     "SADDLE",
+     "SEATPOST"
+    ],
+    "within": []
+   },
+   {
+    "key": "FRAME",
+    "label": "Frame",
+    "types": [
+     "FRAME"
     ],
     "within": []
    }
@@ -9289,26 +9201,6 @@
      "REAR_WHEEL"
     ],
     "within": []
-   },
-   {
-    "key": "FRONT_SPOKES",
-    "label": "Front spokes",
-    "types": [
-     "SPOKES"
-    ],
-    "within": [
-     "FRONT_WHEEL"
-    ]
-   },
-   {
-    "key": "REAR_SPOKES",
-    "label": "Rear spokes",
-    "types": [
-     "SPOKES"
-    ],
-    "within": [
-     "REAR_WHEEL"
-    ]
    }
   ],
   "PEDAL": [
@@ -9403,7 +9295,7 @@
    },
    {
     "key": "FRAME",
-    "label": "Frame and fork",
+    "label": "Frame",
     "types": [
      "FRAME"
     ],
@@ -9440,14 +9332,6 @@
     "within": []
    },
    {
-    "key": "HANGER",
-    "label": "Derailleur hanger",
-    "types": [
-     "DERAILLEUR_HANGER"
-    ],
-    "within": []
-   },
-   {
     "key": "SHIFTERS",
     "label": "Shifters",
     "types": [
@@ -9456,32 +9340,27 @@
     "within": []
    },
    {
-    "key": "HANDLEBAR",
-    "label": "Handlebar",
+    "key": "COCKPIT",
+    "label": "Handlebar and stem",
     "types": [
-     "HANDLEBAR"
+     "COCKPIT",
+     "HANDLEBAR",
+     "STEM"
     ],
     "within": []
    },
    {
-    "key": "BAR_TAPE",
-    "label": "Bar tape",
+    "key": "SEAT",
+    "label": "Saddle and seatpost",
     "types": [
-     "BAR_TAPE"
-    ],
-    "within": []
-   },
-   {
-    "key": "SADDLE",
-    "label": "Saddle",
-    "types": [
-     "SADDLE"
+     "SADDLE",
+     "SEATPOST"
     ],
     "within": []
    },
    {
     "key": "COMPUTER",
-    "label": "Head unit / computer",
+    "label": "Bike computer",
     "types": [
      "BIKE_COMPUTER"
     ],
@@ -9489,6 +9368,200 @@
    }
   ]
  },
+ "incident_general_areas": [
+  {
+   "key": "BIKE",
+   "label": "Whole bike",
+   "types": [],
+   "within": []
+  },
+  {
+   "key": "FRAME",
+   "label": "Frame",
+   "types": [
+    "FRAME"
+   ],
+   "within": []
+  },
+  {
+   "key": "FRONT_WHEEL",
+   "label": "Front wheel",
+   "types": [
+    "FRONT_WHEEL"
+   ],
+   "within": []
+  },
+  {
+   "key": "REAR_WHEEL",
+   "label": "Rear wheel",
+   "types": [
+    "REAR_WHEEL"
+   ],
+   "within": []
+  },
+  {
+   "key": "FRONT_BRAKE",
+   "label": "Front brake",
+   "types": [
+    "BRAKE_CIRCUIT"
+   ],
+   "within": [
+    "FRONT_BRAKE"
+   ]
+  },
+  {
+   "key": "REAR_BRAKE",
+   "label": "Rear brake",
+   "types": [
+    "BRAKE_CIRCUIT"
+   ],
+   "within": [
+    "REAR_BRAKE"
+   ]
+  },
+  {
+   "key": "CHAIN",
+   "label": "Chain",
+   "types": [
+    "CHAIN"
+   ],
+   "within": []
+  },
+  {
+   "key": "FD",
+   "label": "Front derailleur",
+   "types": [
+    "FRONT_DERAILLEUR"
+   ],
+   "within": []
+  },
+  {
+   "key": "RD",
+   "label": "Rear derailleur",
+   "types": [
+    "REAR_DERAILLEUR"
+   ],
+   "within": []
+  },
+  {
+   "key": "SHIFTERS",
+   "label": "Shifters",
+   "types": [
+    "SHIFTERS"
+   ],
+   "within": []
+  },
+  {
+   "key": "CRANKSET",
+   "label": "Crankset",
+   "types": [
+    "CRANKSET"
+   ],
+   "within": []
+  },
+  {
+   "key": "BB",
+   "label": "Bottom bracket",
+   "types": [
+    "BOTTOM_BRACKET"
+   ],
+   "within": []
+  },
+  {
+   "key": "HEADSET",
+   "label": "Headset",
+   "types": [
+    "HEADSET"
+   ],
+   "within": []
+  },
+  {
+   "key": "COCKPIT",
+   "label": "Handlebar and stem",
+   "types": [
+    "COCKPIT",
+    "HANDLEBAR",
+    "STEM"
+   ],
+   "within": []
+  },
+  {
+   "key": "SEAT",
+   "label": "Saddle and seatpost",
+   "types": [
+    "SADDLE",
+    "SEATPOST"
+   ],
+   "within": []
+  },
+  {
+   "key": "PEDALS",
+   "label": "Pedals",
+   "types": [
+    "PEDALS",
+    "POWER_METER_PEDALS"
+   ],
+   "within": []
+  },
+  {
+   "key": "DI2",
+   "label": "Di2 / AXS battery",
+   "types": [
+    "BATTERY"
+   ],
+   "within": []
+  },
+  {
+   "key": "POWER_METER",
+   "label": "Power meter",
+   "types": [
+    "POWER_METER",
+    "POWER_METER_PEDALS"
+   ],
+   "within": []
+  },
+  {
+   "key": "COMPUTER",
+   "label": "Bike computer",
+   "types": [
+    "BIKE_COMPUTER"
+   ],
+   "within": []
+  },
+  {
+   "key": "OTHER_PART",
+   "label": "Other part",
+   "types": [],
+   "within": []
+  }
+ ],
+ "incident_older_labels": [
+  "Bar tape",
+  "Cadence sensor",
+  "Di2 / AXS system",
+  "Chainring",
+  "Derailleur hanger",
+  "Frame and fork",
+  "Front hub",
+  "Front pads",
+  "Front rotor",
+  "Front spokes",
+  "Front wheel / thru-axle",
+  "Handlebar",
+  "Head unit / computer",
+  "Quick link",
+  "Rear hub / freehub",
+  "Rear pads",
+  "Rear rotor",
+  "Rear spokes",
+  "Rear wheel / thru-axle",
+  "Saddle",
+  "Seatpost (slipping)",
+  "Seatpost / saddle",
+  "Shift cable or housing",
+  "Speed sensor",
+  "Stem (loose handlebar)"
+ ],
  "tire_setups": {
   "TUBE": "Inner tube",
   "TUBELESS": "Tubeless (sealant)",

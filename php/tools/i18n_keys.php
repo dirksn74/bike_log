@@ -81,6 +81,13 @@ function i18n_catalog_keys(string $root): array
             $k[] = $o['label'];
         }
     }
+    foreach ($d['incident_general_areas'] ?? [] as $o) {
+        $k[] = $o['label'];
+    }
+    // area names of incidents logged before 2026-12-06 (stored with the entry, still shown translated)
+    foreach ($d['incident_older_labels'] ?? [] as $older) {
+        $k[] = $older;
+    }
     foreach ($d['product_spec_fields'] as $fields) {
         foreach ($fields as $f) {
             if ((string)$f['description'] !== '') {

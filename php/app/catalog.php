@@ -43,6 +43,7 @@ final class Catalog
             'dispositions', 'incident_types', 'tire_setups' => t_list($v),
             'stock_units' => array_map(fn($u) => [t($u[0]), t($u[1])], $v),
             'incident_options' => array_map(fn($opts) => array_map(fn($o) => ['label' => t($o['label'])] + $o, $opts), $v),
+            'incident_general_areas' => array_map(fn($o) => ['label' => t($o['label'])] + $o, $v),
             'product_spec_fields' => array_map(fn($fs) => array_map(fn($f) => ['description' => t((string)$f['description'])] + $f, $fs), $v),
             default => $v,
         };

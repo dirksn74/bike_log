@@ -1581,3 +1581,22 @@ dl.props dd { margin: 0; }
     min-width: 10rem;
   }
 }
+/* dialog buttons: always OK / Cancel (or Close) at the bottom, never a ✕ or a click outside (2026-12-06) */
+.sheet-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.sheet-foot .btn {
+  min-width: 6.5rem;
+}
+.sheet-body [data-sheet-ok],
+.sheet-body [data-sheet-hide] {
+  display: none;
+}
