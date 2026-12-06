@@ -8,6 +8,14 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Added
+- **One "Close incident" button instead of Fix and Solved** (Dirk 2026-12-06: "the Fix button is not very
+  intuitive"). An open incident now has one orange **Close incident** button. It asks **What did you do?**
+  *Replaced a part*, *Repaired or adjusted it* or *Nothing needed*, and when. Only when it matters does it ask
+  more: where the new part came from (stock, a spare or new) and what happened to the old one, and for an area
+  with several recorded parts (e.g. *Handlebar and stem*) which part it was. A part that is not recorded (e.g.
+  a bike computer you never added) can be closed as repaired or nothing needed; a replacement of it is only
+  noted. As before, the old part keeps its km, stock goes down, and **Undo fix** takes it all back (an area
+  incident goes back to the area). A closed incident has **Re-open**. Older incidents keep everything they had.
 - **Rides: green "outdoor" tag and a "Sync Strava" button** (Dirk 2026-12-06). Every real ride outside gets a
   green *outdoor* tag in the Rides list (and on the bike's Rides tab); Zwift/virtual and trainer rides keep
   *indoor*. **Sync Strava** next to Add ride fetches your latest Strava rides (the same as Settings → Strava →

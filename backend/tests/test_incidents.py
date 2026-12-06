@@ -298,3 +298,46 @@ def test_older_detailed_incident_stays_readable_and_editable(session):
     assert [a["label"] for a in row["affected"]] == ["Shimano L05A rear", "Front pads", "Rear brake"]
     assert row["text"] == "squeal, cleaned rotor"
     assert old.voided_at is None and old_pos.voided_at is None
+
+
+# Dirk 2026-12-06: one "Close incident" instead of Fix / Solved; an area entry can say which part it was.
+def test_close_area_incident_by_picking_the_part_and_undo(session):
+    from bikelog.services import repairs
+    b, _ = setup_bike(session)
+    stem, bar = part(session, "STEM", "Stem 100"), part(session, "HANDLEBAR", "Bar 42")
+    inv.install(session, stem.id, at="2026-09-01", bike_id=b.id)
+    inv.install(session, bar.id, at="2026-09-01", bike_id=b.id)
+    r = ride(session, b, "2026-09-10", 60)
+    group = inc.log(session, r.id, incident_type="LOOSE", affected=["COCKPIT"], text="bar slipped")
+    row = inc.ride_incidents(session, r.id)[0]
+    assert row["open"] and row["affected"][0]["label"] == "Handlebar and stem"
+    opts = repairs.fix_options(session, group)["parts"][0]
+    assert {c["id"] for c in opts["candidates"]} == {stem.id, bar.id}
+    assert all(c["options"]["replace"] for c in opts["candidates"])
+    entry = opts["entry_id"]
+    with pytest.raises(DomainError, match="not in"):
+        repairs.fix(session, group, at="2026-09-11", parts=[{"entry_id": entry, "action": "REPLACED",
+                                                            "component_id": b.id + 999, "source": {"kind": "new"}}])
+    res = repairs.fix(session, group, at="2026-09-11", parts=[{"entry_id": entry, "action": "REPLACED",
+                                                                "component_id": bar.id, "source": {"kind": "new"}}])
+    assert res["solved"]
+    row = inc.ride_incidents(session, r.id)[0]
+    assert row["affected"][0]["component_id"] == bar.id and not row["open"]
+    assert inv.location(session, bar)["state"] != "INSTALLED"          # the old bar came off, km kept
+    repairs.undo_fix(session, group)
+    row = inc.ride_incidents(session, r.id)[0]
+    assert row["open"] and row["affected"][0]["component_id"] is None
+    assert row["affected"][0]["label"] == "Handlebar and stem"
+    assert inv.location(session, bar)["state"] == "INSTALLED"
+
+
+def test_close_name_only_incident_repaired(session):
+    """A bike computer not recorded in Bike Log: closing it as repaired just notes it."""
+    from bikelog.services import repairs
+    b, _ = setup_bike(session)
+    r = ride(session, b, "2026-09-10", 60)
+    group = inc.log(session, r.id, incident_type="DEFECT", affected=["COMPUTER"], text="froze")
+    opts = repairs.fix_options(session, group)["parts"][0]
+    assert opts["kind"] == "OTHER" and opts["candidates"] == []
+    res = repairs.fix(session, group, at="2026-09-10", parts=[{"entry_id": opts["entry_id"], "action": "REPAIRED"}])
+    assert res["solved"] and inc.ride_incidents(session, r.id)[0]["affected"][0]["repair"] == "REPAIRED"

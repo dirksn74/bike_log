@@ -588,6 +588,8 @@ export interface FixPartOption {
   repair_text: string | null
   repair_label?: string
   options: FixSourceOptions | null
+  /** an area entry ("Handlebar and stem"): its recorded parts, to say which one it was */
+  candidates?: { id: number; label: string; options: FixSourceOptions | null }[]
 }
 
 export interface FixOptions {

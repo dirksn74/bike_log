@@ -907,3 +907,17 @@ you disagree. Dates are 2026-10-24 unless noted.
     translated, and editing such an incident keeps them (they show as ticked chips). No database change, no
     migration. PHP: same outdoor tag and coarse areas (catalog.json `incident_general_areas`); it has no
     dialogs to change and no Strava.
+154. **"Close incident" replaces Fix and Solved** (Dirk 2026-12-06, after DECISIONS 153). Fix vs Solved was
+    unclear. An open incident has one button, **Close incident** (`FixForm` in components/Repairs.tsx): "What
+    did you do?" Replaced a part / Repaired or adjusted it / Nothing needed, plus the day. Nothing needed =
+    PATCH `resolved_on` (the old Solved). Replaced / Repaired = the existing `repairs.fix` per ticked entry (one
+    work session, km kept, stock use, `_repoint_later_incidents`, Undo fix); entries not ticked need nothing, and
+    the incident is closed all the same. New: an entry stored as an area name (DECISIONS 153) can say which part
+    it was: `repairs.area_candidates` (the area's recorded parts on the ride's bike that day; for a bike
+    computer the ones in use) feeds `fix_options.parts[].candidates` (each with its replace choices) and
+    `fix(parts[].component_id)` links the entry to that part before fixing (validated against the candidates).
+    `clear_for_session` (undo) unlinks it again when the entry still has its area name (not for flats). Asked
+    only when it matters: Replaced needs the part when the area has several; Repaired may leave it open. A
+    name-only entry with no recorded part: Repaired notes it, Replaced is "replaced (not tracked)". No database
+    change. PHP keeps its per-part "What did you do?" form (it already offers Replaced / Repaired / Nothing
+    needed); picking the part of an area there is not ported yet.
