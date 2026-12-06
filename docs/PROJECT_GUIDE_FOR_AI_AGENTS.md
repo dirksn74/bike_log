@@ -397,7 +397,7 @@ incident's existing keys that are no longer offered (`_pick(keep=)`), and `Incid
 new ones added to the group); `remove` voids all ("incident removed"), `restore` brings those back. The
 ride's incident count counts groups. Solved / Re-open on the ride = PATCH `incidents/{group}` with
 `resolved_on` today / null (the whole incident, every affected part).
-A Fix can be recorded after Solved while `fixable`; a replacement re-points later incident entries from the
+**Close incident** (DECISIONS 154, `FixForm`): one button on an open incident, "What did you do?" Replaced / Repaired or adjusted / Nothing needed (= PATCH resolved_on); area entries pick their part via `repairs.area_candidates` → `fix_options.parts[].candidates` → `fix(parts[].component_id)`, unlinked again on undo. Older note: a Fix could be recorded after Solved while `fixable`; a replacement re-points later incident entries from the
 old part to the new one (`repairs._repoint_later_incidents`, undone in `clear_for_session`); a fix on the
 ride's day installs the new part at T23:59 (DECISIONS 150).
 **Ride summary.** `rides.ride_detail` adds `summary` (`ride_summary`: this ride's km/hours; the bike's

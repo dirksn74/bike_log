@@ -334,7 +334,7 @@ export function IncidentRows({
             fixing === r.group ? (
               <li key={r.group}>
                 <div className="small">
-                  <strong>{tr('Fix:')} {lc(r.label)}</strong> ·{" "}
+                  <strong>{tr('Close incident:')} {lc(r.label)}</strong> ·{" "}
                   {r.affected.map((a) => a.label).join(" + ")}
                 </div>
                 <FixForm
@@ -412,48 +412,30 @@ export function IncidentRows({
                   )}
                 </div>
                 <div className="incident-actions">
-                  {r.fixable && (
+                  {r.open ? (
                     <button
-                      className={`btn btn-small ${r.open ? "btn-primary" : ""}`}
-                      title={r.open ? tr('Say what you did: replaced, patched, or nothing yet') : tr('Marked solved without saying what you did. Record it now, e.g. the tube was replaced, so each tube keeps its own flats.')}
+                      className="btn btn-small btn-primary"
+                      title={tr('Say what you did: replaced a part, repaired or adjusted it, or nothing needed')}
                       onClick={() => {
                         setEditing(null);
                         setFixing(r.group);
                       }}
                     >
-                      {tr('Fix')}
+                      {tr('Close incident')}
                     </button>
-                  )}
-                  {r.open ? (
-                    <>
-                      <button
-                        className={`btn btn-small ${r.fixable ? "" : "btn-primary"}`}
-                        onClick={() =>
-                          run(() =>
-                            api.patch(`/incidents/${r.group}`, {
-                              resolved_on: today(),
-                            }),
-                          )
-                        }
-                      >
-                        {tr('Solved')}
-                      </button>
-                    </>
                   ) : (
-                    <>
-                      <button
-                        className="btn btn-small"
-                        onClick={() =>
-                          run(() =>
-                            api.patch(`/incidents/${r.group}`, {
-                              resolved_on: null,
-                            }),
-                          )
-                        }
-                      >
-                        {tr('Re-open')}
-                      </button>
-                    </>
+                    <button
+                      className="btn btn-small"
+                      onClick={() =>
+                        run(() =>
+                          api.patch(`/incidents/${r.group}`, {
+                            resolved_on: null,
+                          }),
+                        )
+                      }
+                    >
+                      {tr('Re-open')}
+                    </button>
                   )}
                   {r.has_fix && (
                     <button

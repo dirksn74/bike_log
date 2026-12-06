@@ -394,6 +394,7 @@ class FixPart(Body):
     action: str | None = None              # REPLACED, REPAIRED or NONE
     source: dict | None = None             # {kind: spare|stock|same|new|untracked, id?, label?}
     old_outcome: str | None = None
+    component_id: int | None = None        # an area entry ("Handlebar and stem"): the part it was
 
 
 class BrokenSpokeIn(Body):

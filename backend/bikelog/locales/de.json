@@ -674,6 +674,7 @@
  "That incident does not exist": "Diesen Vorfall gibt es nicht",
  "That part is not in this bundle": "Dieses Teil ist nicht in diesem Paket",
  "That part is not in this incident": "Dieses Teil gehört nicht zu diesem Vorfall",
+ "That part is not in {area} on this bike": "Dieses Teil gehört an diesem Rad nicht zu {area}",
  "That position is occupied by {label}. Swap them, or replace/remove it first.": "Diese Position ist belegt durch {label}. Tausche sie, oder ersetze bzw. entferne es zuerst.",
  "That spoke is already marked as replaced": "Diese Speiche ist schon als ersetzt markiert",
  "The Client ID is the number shown on strava.com/settings/api": "Die Client ID ist die Nummer, die auf strava.com/settings/api steht",

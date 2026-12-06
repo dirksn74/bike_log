@@ -14,7 +14,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from bikelog.catalog import COMPONENT_TYPES, INCIDENT_OPTIONS, INCIDENT_TYPES, WHEEL_TYPES
+from bikelog.catalog import COMPONENT_TYPES, GENERAL_AREAS, INCIDENT_OPTIONS, INCIDENT_TYPES, WHEEL_TYPES
 from bikelog.models import Component, JournalEntry, MaintenanceEvent, Ride
 from bikelog.services import inventory as inv
 from bikelog.services import maintenance as m
@@ -112,6 +112,33 @@ def position_options(session: Session, bike_id: int | None, wheel: str, damage: 
             "tracks_new": w is not None}
 
 
+def area_candidates(session: Session, e: JournalEntry) -> list[Component]:
+    """An entry stored as an area name ("Handlebar and stem", "Bike computer"): the recorded parts of that area
+    on the ride's bike that day (for a bike computer also one in use on another bike), so closing the incident
+    can say which part it was (Dirk 2026-12-06). Empty for entries already on a part or not about parts."""
+    if e.component_id is not None or not e.affected or e.incident_type == "FLAT" or e.ride_id is None:
+        return []
+    from bikelog.services import incidents
+    opts = [o for o in (*GENERAL_AREAS, *(x for v in INCIDENT_OPTIONS.values() for x in v))
+            if o.types and o.label == e.affected]
+    if not opts:
+        return []
+    ride = session.get(Ride, e.ride_id)
+    parts = incidents.parts_on_ride(session, ride)
+    ids = list(dict.fromkeys(p["component_id"] for p in parts if any(incidents._matches(o, p) for o in opts)))
+    if not ids and any("BIKE_COMPUTER" in o.types for o in opts):
+        ids = [c.id for c in incidents._current_computers(session)]
+    return [session.get(Component, i) for i in ids]
+
+
+def _replace_choice(session: Session, comp: Component) -> dict:
+    o = spares_svc.replace_options(session, comp.id)
+    return {"replace": True, "spares": [{"id": s["id"], "label": s["label"]} for s in o["spares"]],
+            "stock": [{"id": s["id"], "name": s["name"], "unit": s["unit"],
+                       "qty": (s["stock"] or {}).get("qty", 0)} for s in o["stock"]],
+            "suggested_outcome": o["suggested_outcome"], "outcomes": o["outcomes"]}
+
+
 def fix_options(session: Session, group: str) -> dict:
     rows = _entries(session, group)
     first = rows[0]
@@ -131,16 +158,18 @@ def fix_options(session: Session, group: str) -> dict:
             d["repair_label"] = tr("Trued / re-tensioned")
             parts.append(d)
             continue
+        d["candidates"] = []
         if d["kind"] == "PART" and d["installed"]:
-            o = spares_svc.replace_options(session, e.component_id)
-            d["options"] = {"replace": True, "spares": [{"id": s["id"], "label": s["label"]} for s in o["spares"]],
-                            "stock": [{"id": s["id"], "name": s["name"], "unit": s["unit"],
-                                       "qty": (s["stock"] or {}).get("qty", 0)} for s in o["stock"]],
-                            "suggested_outcome": o["suggested_outcome"], "outcomes": o["outcomes"]}
+            d["options"] = _replace_choice(session, session.get(Component, e.component_id))
         elif d["kind"] == "POSITION":
             d["options"] = {"replace": True, **position_options(session, bike_id, d["wheel"], d["damage"])}
         else:
             d["options"] = {"replace": d["kind"] == "OTHER", "spares": [], "stock": []}
+            # an area: which of its recorded parts it was (each with its own replace choices)
+            for c in area_candidates(session, e):
+                installed = inv.location(session, c)["state"] == "INSTALLED"
+                d["candidates"].append({"id": c.id, "label": c.label,
+                                        "options": _replace_choice(session, c) if installed else None})
         d["repair_label"] = tr("Patched") if d["damage"] == "TUBE" else tr("Repaired or adjusted")
         parts.append(d)
     return {"group": group, "label": INCIDENT_TYPES.get(first.incident_type, first.incident_type),
@@ -335,6 +364,12 @@ def fix(session: Session, group: str, *, at: str, parts: list[dict], note: str |
             raise DomainError(tr("That part is not in this incident"))
         if e.repair:
             raise DomainError(tr("{x} is already {REPAIRS}; undo that fix first", x=describe(session, e)['label'], REPAIRS=REPAIRS[e.repair]))
+        if p.get("component_id") and e.component_id is None:
+            # an area entry: the part it was. The area name stays; undoing the fix takes the part off again.
+            if int(p["component_id"]) not in {c.id for c in area_candidates(session, e)}:
+                raise DomainError(tr("That part is not in {area} on this bike", area=tr(e.affected or "")))
+            e.component_id = int(p["component_id"])
+            session.flush()
         d = describe(session, e)
         comp = session.get(Component, e.component_id) if e.component_id else None
         if d["kind"] == "SPOKE":
@@ -402,6 +437,8 @@ def clear_for_session(session: Session, ws_id: int) -> None:
     groups = set()
     for e in session.scalars(select(JournalEntry).where(JournalEntry.repair_session_id == ws_id)):
         e.repair = e.repair_text = e.repaired_on = e.repair_session_id = None
+        if e.affected and e.component_id is not None and e.incident_type != "FLAT":
+            e.component_id = None        # an area entry whose part was picked when closing: back to the area
         groups.add(e.incident_group)
     for g in groups:
         for e in session.scalars(select(JournalEntry).where(JournalEntry.incident_group == g)):

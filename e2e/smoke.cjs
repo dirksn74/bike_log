@@ -31,6 +31,15 @@ async function closeSheet(page) {
   page.off('dialog', accept)
 }
 
+// Close incident (Dirk 2026-12-06, instead of Fix / Solved): "What did you do?" then the form's button
+async function closeIncident(scope, row, choice, before = async () => {}) {
+  await row.getByRole('button', { name: 'Close incident' }).click()
+  const form = scope.locator('.fix-form')
+  await form.locator('.pick').filter({ hasText: choice }).click()
+  await before(form)
+  await form.getByRole('button', { name: 'Close incident' }).click()
+}
+
 // shop dropdown: pick a shop used before, or "New shop…" and type it
 async function pickShop(page, label, name) {
   const sel = page.locator('.sheet').getByLabel(label, { exact: true })
@@ -721,7 +730,7 @@ async function bikeTab(page, name) {
   await sheet.locator('.incident-row').filter({ hasText: 'glass shard' }).filter({ hasNotText: 'Front t' }).waitFor()
   check('incident edited on the ride (front wheel taken out)', true)
   const solvedRow = sheet.locator('.incident-row').filter({ hasText: 'glass shard' })
-  await solvedRow.getByRole('button', { name: 'Solved' }).click()
+  await closeIncident(sheet, solvedRow, 'Nothing needed')
   await solvedRow.getByText(/^solved /).waitFor()
   await solvedRow.getByRole('button', { name: 'Re-open' }).click()
   await solvedRow.getByText('open', { exact: true }).waitFor()
@@ -737,19 +746,18 @@ async function bikeTab(page, name) {
     const line = await (await page.request.post(BASE + 'api/consumables', { headers: { 'X-BikeLog-Token': token }, data: { name: 'Conti Race 28', component_type: 'INNER_TUBE', tracking_mode: 'COUNTED' } })).json()
     await page.request.post(BASE + `api/consumables/${line.id}/txn`, { headers: { 'X-BikeLog-Token': token }, data: { kind: 'PURCHASE', qty: 3, on: '2026-10-01' } })
   }
-  await sheet.locator('.incident-row').filter({ hasText: 'glass shard' }).getByRole('button', { name: 'Fix' }).click()
-  await sheet.getByRole('radiogroup', { name: 'Fix Rear tube' }).getByText('Replaced').click()
-  await sheet.locator('.fix-form .pick').filter({ hasText: 'One from stock: Conti Race 28' }).waitFor()
-  await page.screenshot({ path: path.join(OUT, '09g-fix-form.png'), fullPage: true })
-  await sheetButton(page, 'Save fix', sheet)
+  await closeIncident(sheet, sheet.locator('.incident-row').filter({ hasText: 'glass shard' }), 'Replaced a part', async (form) => {
+    await form.locator('.pick').filter({ hasText: 'One from stock: Conti Race 28' }).waitFor()
+    await page.screenshot({ path: path.join(OUT, '09g-fix-form.png'), fullPage: true })
+  })
   const fixedRow = sheet.locator('.incident-row').filter({ hasText: 'glass shard' })
   await fixedRow.getByText(/Rear tube: replaced with one from stock \(Conti Race 28, 2 left\)/).waitFor()
-  check('Fix: rear tube replaced from stock, incident solved', /solved/.test(await fixedRow.innerText()), (await fixedRow.innerText()).replace(/\s+/g, ' '))
+  check('Close incident → Replaced a part: rear tube replaced from stock, incident solved', /solved/.test(await fixedRow.innerText()), (await fixedRow.innerText()).replace(/\s+/g, ' '))
   const btnTops = await fixedRow.locator('.incident-actions .btn').evaluateAll((bs) => bs.map((b) => [Math.round(b.getBoundingClientRect().top), b.scrollHeight <= parseFloat(getComputedStyle(b).lineHeight) * 1.6 + 16]))
   check('incident buttons sit on one line, no text wrapped inside a button', new Set(btnTops.map((t) => t[0])).size === 1 && btnTops.every((t) => t[1]), JSON.stringify(btnTops))
   await fixedRow.getByRole('button', { name: 'Undo fix' }).click()
   await fixedRow.getByText('open', { exact: true }).waitFor()
-  check('Undo fix opens the incident again', (await fixedRow.getByRole('button', { name: 'Fix' }).count()) === 1)
+  check('Undo fix opens the incident again', (await fixedRow.getByRole('button', { name: 'Close incident' }).count()) === 1)
   await page.screenshot({ path: path.join(OUT, '09b-ride-incidents.png'), fullPage: true })
   // free-text notes on the ride (up to 2000 characters)
   await sheet.getByRole('button', { name: 'Add notes' }).click()
@@ -790,11 +798,11 @@ async function bikeTab(page, name) {
   const bikeInc = page.locator('.incident-row').filter({ hasText: 'glass shard' })
   await bikeInc.waitFor()
   const bikeIncText = await bikeInc.innerText()
-  await bikeInc.getByRole('button', { name: 'Solved' }).click()
+  await closeIncident(page, bikeInc, 'Nothing needed')
   await bikeInc.getByRole('button', { name: 'Re-open' }).waitFor()
   await bikeInc.getByRole('button', { name: 'Edit' }).click()
   await page.locator('.incident-form').getByRole('button', { name: 'Cancel' }).click()
-  check('bike page lists its incidents with the ride, Solved and Edit work there', /Rear tube/.test(bikeIncText) && /Ride/.test(bikeIncText), bikeIncText.replace(/\s+/g, ' ').slice(0, 140))
+  check('bike page lists its incidents with the ride, Close incident and Edit work there', /Rear tube/.test(bikeIncText) && /Ride/.test(bikeIncText), bikeIncText.replace(/\s+/g, ' ').slice(0, 140))
   await page.screenshot({ path: path.join(OUT, '09e-bike-incidents.png'), fullPage: true })
   await bikeTab(page, 'Rides')
   const bikeRides = page.locator('table.bike-rides tbody tr')
