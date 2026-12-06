@@ -3,7 +3,7 @@
 | Phase | Status | PR | Approved by Dirk |
 |---|---|---|---|
 | 0 Discovery and planning | Done | #75 | 2026-12-06, all recommendations |
-| 1 Foundation | in progress | | |
+| 1 Foundation | **Done, waiting for review** | #75 | |
 | 2 Daily work (Home, Maintenance, logging, incidents) | not started | | |
 | 3 Rides | not started | | |
 | 4 Workshop (Bikes, Bike, Groupset, Part, part changes) | not started | | |
@@ -31,4 +31,63 @@ No baseline failures. Baseline screenshots: the 222 images of the GUI handover p
 (project files `bike-log/gui-handover/screenshots/`, English, 1280 px and 390 px). German baseline
 screenshots and the extra widths are taken by `e2e/screens.cjs` at the start of Phase 1 before any change.
 
-**Next:** Dirk reviews the plan and answers D-01 … D-08 in `DESIGN_DECISIONS.md`; then Phase 1.
+**Result:** plan approved by Dirk on 2026-12-06 with all recommendations (D-01 … D-08).
+
+## Phase 1: foundation (2026-12-06)
+
+**What changed (frontend only; no backend, API or data change):**
+
+- **Design tokens** in `frontend/src/styles/tokens.css`: light grey page, white surfaces, deeper orange
+  `#C2410C` (D-03), navy brand, status colours with tinted backgrounds, type scale, spacing, radius, shadows.
+  The old token names (`--ink`, `--muted`, `--line` …) are aliases, so every screen took the new look at once.
+- **CSS split into layers** (`@layer tokens, base, pages, components, shell, print`): `base.css`,
+  `components.css` (buttons, badges, chips, tabs, tables, cards, stats, dialogs, confirm, menu,
+  breadcrumbs, states), `shell.css` (app frame), `pages.css` (screen rules moved unchanged, to be
+  rewritten screen by screen), `print.css`. `index.css` only imports them.
+- **App frame** (`App.tsx`): top bar Home · Bikes · Maintenance · Rides · Inventory with Settings at the
+  right (D-01, D-04); phone: header with the section name and a Settings gear (D-07), bottom bar with five
+  outline icons; version number moved out of the bar (it stays in Settings → Diagnostics); compact
+  sample-data notice; red version-mismatch bar kept; skip link; toast in a live region.
+- **Icons**: `components/ui/Icon.tsx`, 26 outline icons copied from Lucide (ISC), no new package (X-01).
+- **Dialogs** (`Sheet` in `components/ui.tsx`): the button at the bottom now shows what it does (e.g.
+  "Save", "Add ride", "Close incident") instead of "OK" (D-02); focus moves into the dialog, Tab stays
+  inside, focus returns afterwards; Escape = Cancel; still no close on an outside click; new explicit
+  `primaryAction` prop for dialogs migrated in later phases (old automatic mode kept until then).
+- **Own confirmation dialog** (`components/ui/confirm.ts` + `ConfirmHost.tsx`) instead of the browser's
+  pop-ups: all 9 `window.confirm` and the 1 `window.prompt` replaced (discard input, delete bike/part/log
+  entry, remove note/broken spoke, restore backup, import export, disconnect Strava, undo work session).
+  Each names the object and consequence; Cancel is focused; destructive ones are red.
+- **Phones**: 44 px buttons, 16 px text in fields (no zoom on iPhone), tabs in one scrollable row instead
+  of several rows.
+- German for every new text (32 entries); 13 German entries that are no longer used removed.
+- `e2e/screens.cjs`: screenshots of 27 screens and 3 dialogs at 390/768/1024/1440/1920 px (German at 390
+  and 1440) plus a sideways-scroll check at 320 px.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| `pytest -q backend/tests` | 356 passed |
+| `tsc -b`, `eslint .`, `vite build` | OK (no warnings from eslint) |
+| `scripts/i18n_check.py` | 0 missing German |
+| `e2e/smoke.cjs` | 191/191 |
+| `e2e/export_import.cjs` | 3/3 |
+| `e2e/sample.cjs` | all passed |
+| `e2e/screens.cjs` overflow at 320 px | none (before: German Inventory was 331 px wide) |
+
+Test changes (same strength, adapted to the new dialogs): browser `dialog` handlers replaced by a
+`confirmYes()` helper that presses the app's own confirmation; phone check looks for `.bottombar`;
+sample check follows the new banner link "Start with your own bikes".
+
+**Screenshots:** project files `bike-log/ux-redesign/phase-1/` (before | after pairs at 390 and 1440 px,
+three German phone pairs, and a zip with all "after" screens). Note: the "before" pictures show a red
+"screens built from an older state" bar; that is an artefact of how the old build was started for the
+pictures, not part of the app.
+
+**Self-review (fixed):** tabs wrapped into two or three rows on phones (now one scrollable row); the "✓"
+on a selected chip was read as part of its name by screen readers (now decorative only).
+
+**Known, left for later phases on purpose:** reminder rows still have three equal buttons (Phase 2);
+the rides table is still a squeezed table on phones (Phase 3); the bike header still shows odometer and
+shifting before tasks, and many tabs (Phase 4); Inventory's nine tabs (Phase 5); dialog buttons say
+"Save" where the form says "Save" (they become "Log hot wax" etc. when each form moves to `primaryAction`).

@@ -1,7 +1,8 @@
 # Bike Log design system (proposal, Phase 0)
 
-**Status:** proposal for Dirk's approval. Built in Phase 1; will replace `docs/ui-style.md` when the
-redesign is finished. Values marked *(open)* depend on a question in `DESIGN_DECISIONS.md`.
+**Status:** approved 2026-12-06 (D-01…D-08). Tokens, frame, icons, dialogs and confirmations built in
+Phase 1 (`frontend/src/styles/`, `components/ui/`); other components arrive with the phase that first
+uses them. Replaces `docs/ui-style.md` when the redesign is finished.
 
 Principles: the task before the data model · show what matters now, details on demand · a row and a
 heading before a card · same words and forms from every entry point · every number explains recorded
@@ -26,7 +27,7 @@ never raw colours or pixel values (lint check with a simple grep in the test scr
 | `--border` | `#DCE2E8` | hairlines between rows, surface edge where needed | decorative |
 | `--control-border` | `#7A8793` | inputs, quiet buttons | 3.67:1 (≥ 3:1 for controls) |
 | `--brand-navy` | `#1B3A57` | logo, active nav indicator, headings accent | |
-| `--accent` *(open)* | `#C2410C` | the one primary action, selected chip, focus of attention | white text 5.18:1 |
+| `--accent` | `#C2410C` | the one primary action, selected chip, focus of attention | white text 5.18:1 |
 | `--accent-hover` | `#9A3412` | | |
 | `--accent-soft` | `#FFF1E8` | selected/active tint | accent text 4.69:1 on it |
 | `--link` | `#175E9D` | links | ≥ 5:1 |
@@ -77,7 +78,7 @@ animation.
 
 | Element | Desktop (≥ 1100) | Tablet | Phone (≤ 760) |
 |---|---|---|---|
-| App bar | Top bar *(open, D-01)*: logo, 5 destinations + Settings, active = navy text + accent underline | same, labels may shorten to icons+labels | Slim header: page title (or back link to parent), Settings gear on the right |
+| App bar | Top bar (D-01): logo, 5 destinations + Settings, active = dark text + accent underline | same, labels may shorten to icons+labels | Slim header: page title (or back link to parent), Settings gear on the right |
 | Main nav | in top bar | in top bar | Bottom bar, 5 labeled items (Home, Bikes, Maintenance, Rides, Inventory), 64 px + safe area, hidden while a sheet is open |
 | Page header | breadcrumb · title · one primary action · secondary actions · ⋯ | | title · primary action full width or in header; secondary in ⋯ |
 | Content | 2 columns where useful (Home: 2/3 + 1/3) | 1 column | 1 column, 16 px gutters |
@@ -113,7 +114,7 @@ New components live in `frontend/src/components/ui/` (one file each, exported fr
 | `PartRow` / `PartTree` | icon by category, name, position, km with marker, attention count, one contextual action + ⋯ | no nested clickable inside link |
 | `StockRow` | product, count/amount or "not tracked", minimum/low, Install one, Stock change | |
 | `ResponsiveTable` | table on desktop, stacked rows on phone with chosen primary/secondary columns | for Rides, All parts, km sources, wax cycles, punctures |
-| `Sheet` (v2) | dialog: header (title + context line), scrolling body, footer Cancel + action-named primary *(open, D-02)*; desktop centered 480–760 px, phone full height | explicit `primaryAction={{label, onClick, disabled, busy}}`; focus trap, focus return, Escape = Cancel, no outside close, styled discard confirm. Legacy auto-OK mode kept until all sheets migrate. |
+| `Sheet` (v2) | dialog: header (title + context line), scrolling body, footer Cancel + action-named primary (D-02); desktop centered 480–760 px, phone full height | explicit `primaryAction={{label, onClick, disabled, busy}}`; focus trap, focus return, Escape = Cancel, no outside close, styled discard confirm. Legacy auto-OK mode kept until all sheets migrate. |
 | `Stepper` | 2–3 steps inside a sheet (Identify → Configure → Review) for swaps/groupset/corrections | Back keeps inputs; Review uses the existing Preview API |
 | `ConfirmDialog` | names the object and the consequence; Cancel focused; danger variant | replaces `window.confirm` |
 | `Field`, `FormFooter`, `ChoiceChips`, `RadioCards` | labels always visible, units as suffix, hints, inline errors + summary | |

@@ -1,0 +1,82 @@
+/* Design tokens (docs/ux-redesign/DESIGN_SYSTEM.md §1). Components use these names only.
+   Always light (Dirk 2026-11-01): no dark-mode block; color-scheme keeps form fields light too. */
+@layer tokens {
+:root {
+  /* surfaces and text */
+  --canvas: #f5f7f9;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-hover: #f1f4f7;
+  --text: #17212b;
+  --text-secondary: #526170;
+  --border: #dce2e8;
+  --border-strong: #c5ced6;
+  --control-border: #7a8793;
+
+  /* brand and action (decision D-03) */
+  --brand-navy: #1b3a57;
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-soft: #fff1e8;
+  --link: #175e9d;
+  --focus: #155eba;
+
+  /* status: always paired with a word, never colour alone */
+  --due: #b42318;
+  --due-bg: #fef0ee;
+  --soon: #875000;
+  --soon-bg: #fff4dc;
+  --ok: #21683a;
+  --ok-bg: #eaf6ed;
+  --info: #175e9d;
+  --info-bg: #eaf3ff;
+  --neutral: #526170;
+  --neutral-bg: #eff2f5;
+
+  /* type */
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-tiny: 0.75rem; /* 12 px, badges only */
+  --fs-meta: 0.8125rem; /* 13 */
+  --fs-small: 0.875rem; /* 14 */
+  --fs-body: 0.9375rem; /* 15 */
+  --fs-subtitle: 1rem; /* 16 */
+  --fs-title: 1.125rem; /* 18, section headings */
+  --fs-page: 1.75rem; /* 28, page titles */
+  --fs-metric: 1.75rem; /* 28, headline numbers */
+
+  /* spacing (4 px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* shape and depth */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-overlay: 0 12px 40px rgb(16 24 40 / 0.18), 0 2px 6px rgb(16 24 40 / 0.08);
+  --shadow-pop: 0 6px 20px rgb(16 24 40 / 0.12);
+
+  /* sizes */
+  --control-h: 2.5rem; /* 40 px */
+  --control-h-sm: 2rem;
+  --topbar-h: 56px;
+  --bottombar-h: 64px;
+  --content-max: 1280px;
+
+  /* names used by older rules (pages.css) until they are rewritten */
+  --bg: var(--canvas);
+  --panel: var(--surface);
+  --ink: var(--text);
+  --muted: var(--text-secondary);
+  --line: var(--border);
+  --brand: var(--accent);
+  --brand-2: var(--accent);
+  --radius-legacy: var(--radius-sm);
+}
+}

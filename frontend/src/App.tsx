@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { versionProblem } from './version'
-import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
+import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import Breadcrumbs from './components/Breadcrumbs'
-import { ErrorBox, Loading } from './components/ui'
+import { ConfirmHost, ErrorBox, Icon, Loading } from './components/ui'
+import type { IconName } from './components/ui/Icon'
 import { Ctx } from './context'
 import { setTimezone } from './format'
 import { useApi } from './hooks'
@@ -17,14 +18,63 @@ import TodoPrintPage from './pages/TodoPrint'
 import type { Meta } from './types'
 import { tr, checkLanguage } from './i18n'
 
-const NAV = [
-  ['/', tr('Overview'), '◎'],
-  ['/bikes', tr('Bikes'), '🚲'],
-  ['/maintenance', tr('Maintenance'), '🔧'],
-  ['/rides', tr('Rides'), '↗'],
-  ['/inventory', tr('Inventory'), '▤'],
-  ['/settings', tr('Settings'), '⚙'],
-] as const
+// Main destinations (docs/ux-redesign, decisions D-01, D-04, D-07): a top bar on wider screens, a bottom
+// bar with five items on phones; Settings sits at the right of the top bar and as a gear in the phone header.
+const NAV: [string, string, IconName][] = [
+  ['/', tr('Home'), 'home'],
+  ['/bikes', tr('Bikes'), 'bike'],
+  ['/maintenance', tr('Maintenance'), 'wrench'],
+  ['/rides', tr('Rides'), 'rides'],
+  ['/inventory', tr('Inventory'), 'inventory'],
+]
+
+function sectionOf(pathname: string): string {
+  if (pathname.startsWith('/settings')) return tr('Settings')
+  if (pathname.startsWith('/todo')) return tr('To-do list')
+  const hit = NAV.filter(([to]) => to !== '/' && pathname.startsWith(to))[0]
+  return hit ? hit[1] : tr('Home')
+}
+
+function TopBar() {
+  const { pathname } = useLocation()
+  return (
+    <header className="topbar">
+      <div className="topbar-inner">
+        <Link to="/" className="brand" aria-label={tr('Bike Log, home')}>
+          <img src="./logo.svg" alt="" width={28} height={28} />
+          <span className="brand-name">{tr('Bike Log')}</span>
+        </Link>
+        <span className="topbar-section" aria-hidden>
+          {sectionOf(pathname)}
+        </span>
+        <nav className="topnav" aria-label={tr('Main')}>
+          {NAV.map(([to, label]) => (
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <NavLink to="/settings" className={({ isActive }) => `navlink navlink-settings ${isActive ? 'active' : ''}`} aria-label={tr('Settings')}>
+          <Icon name="settings" size={20} />
+          <span className="navlabel">{tr('Settings')}</span>
+        </NavLink>
+      </div>
+    </header>
+  )
+}
+
+function BottomBar() {
+  return (
+    <nav className="bottombar" aria-label={tr('Main')}>
+      {NAV.map(([to, label, icon]) => (
+        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `bottomlink ${isActive ? 'active' : ''}`}>
+          <Icon name={icon} size={22} />
+          <span>{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
 
 export default function App() {
   const meta = useApi<Meta>('/meta')
@@ -56,38 +106,30 @@ export default function App() {
     <Ctx.Provider value={{ meta: meta.data, reloadMeta: meta.reload, toast }}>
       <HashRouter>
         <div className="shell">
-          <header className="topbar">
-            <div className="topbar-inner">
-              <Link to="/" className="brand" aria-label={tr('Bike Log, overview')}>
-                <img src="./logo.svg" alt="" width={32} height={32} />
-                <span>{tr('Bike Log')}</span>
-              </Link>
-              <nav aria-label={tr('Main')}>
-                {NAV.map(([to, label, icon]) => (
-                  <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}>
-                    <span className="navicon" aria-hidden>
-                      {icon}
-                    </span>
-                    <span className="navlabel">{label}</span>
-                  </NavLink>
-                ))}
-              </nav>
-              <span className="brand-version" title={tr('Bike Log {full_version}', { full_version: meta.data.full_version })}>
-                v{meta.data.full_version}
-              </span>
-            </div>
-          </header>
-          <main className="main">
+          <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>
+            {tr('Skip to content')}
+          </a>
+          <TopBar />
+          <main className="main" id="main" tabIndex={-1}>
             {versionProblem(meta.data) && (
-              <div className="demo-banner version-banner" role="alert">
-                {versionProblem(meta.data)}
+              <div className="banner banner-danger" role="alert">
+                <Icon name="warning" size={18} />
+                <span>{versionProblem(meta.data)}</span>
               </div>
             )}
-            {meta.data.demo && <div className="demo-banner">{tr('Demo mode: sample data in a separate demo database. Your own data is not touched.')}</div>}
+            {meta.data.demo && (
+              <div className="banner" role="status">
+                <Icon name="info" size={18} />
+                <span>{tr('Demo mode: sample data in a separate demo database. Your own data is not touched.')}</span>
+              </div>
+            )}
             {meta.data.sample && !meta.data.demo && (
-              <div className="demo-banner" role="status">
-                <strong>{tr('Sample data.')}</strong> {tr('These two bikes, their rides and incidents are made up so you can look around. Ready for your own bikes?')}{' '}
-                <Link to="/settings?section=fresh-start">{tr('Settings → Fresh start')}</Link> {tr('removes all of it.')}
+              <div className="banner" role="status">
+                <Icon name="info" size={18} />
+                <span>
+                  <strong>{tr('Sample data.')}</strong> {tr('Two made-up bikes to look around.')}{' '}
+                  <Link to="/settings?section=fresh-start">{tr('Start with your own bikes')}</Link>
+                </span>
               </div>
             )}
             <Breadcrumbs />
@@ -102,15 +144,27 @@ export default function App() {
               <Route path="/inventory/:id" element={<ComponentDetailPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/todo" element={<TodoPrintPage />} />
-              <Route path="*" element={<p>{tr('Page not found.')}</p>} />
+              <Route
+                path="*"
+                element={
+                  <div className="state state-empty">
+                    <strong>{tr('Page not found.')}</strong>
+                    <Link to="/">{tr('Go to Home')}</Link>
+                  </div>
+                }
+              />
             </Routes>
           </main>
+          <BottomBar />
         </div>
-        {toastMsg && (
-          <div className="toast" role="status" onClick={() => setToastMsg(null)}>
-            {toastMsg}
-          </div>
-        )}
+        <div className="toast-region" role="status" aria-live="polite">
+          {toastMsg && (
+            <div className="toast" onClick={() => setToastMsg(null)}>
+              {toastMsg}
+            </div>
+          )}
+        </div>
+        <ConfirmHost />
       </HashRouter>
     </Ctx.Provider>
   )

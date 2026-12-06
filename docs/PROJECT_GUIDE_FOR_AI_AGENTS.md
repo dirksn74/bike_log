@@ -98,7 +98,7 @@ CSV column names.
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.13, FastAPI, Pydantic 2, SQLAlchemy 2.1, Alembic, SQLite (WAL, `BEGIN IMMEDIATE` writes) |
-| Frontend | React 19 + TypeScript + Vite, React Router (hash routes `#/...`), plain CSS (`index.css`, always light, no dark mode; look and feel in docs/ui-style.md: top bar + orange accent) |
+| Frontend | React 19 + TypeScript + Vite, React Router (hash routes `#/...`), plain CSS in layers (`frontend/src/styles/`: tokens, base, pages, components, shell, print; always light, no dark mode; design system in docs/ux-redesign/DESIGN_SYSTEM.md) |
 | Packaging | PyInstaller one-folder build (`BikeLog.exe`), optional Inno Setup per-user installer |
 | Tests | pytest (backend, against a real SQLite DB, no mocks of our own code), Playwright browser script (`e2e/smoke.cjs`) |
 
@@ -520,11 +520,12 @@ Checks that must pass before every push:
 .venv/bin/python -m pytest -q backend/tests             # currently 356 passed (incl. upgrades of older versions' data)
 cd frontend && npx tsc -b && npx eslint . && npx vite build
 # browser test: start the app on a fresh data dir, then
-node e2e/smoke.cjs http://127.0.0.1:8790/ <screenshot-dir>   # currently 191/191 (the ride-form step can flake once; rerun)
+node e2e/smoke.cjs http://127.0.0.1:8790/ <screenshot-dir>   # currently 191/191 (confirmations are the app's own dialog: use confirmYes(), not page.on('dialog')) (the ride-form step can flake once; rerun)
 node e2e/export_import.cjs http://127.0.0.1:8790/ <screenshot-dir>   # full export download + import, 3/3
 #   (cd backend && ../.venv/bin/python -m bikelog --no-browser --no-sample --port 8790 --data-dir <fresh dir>)
 # sample database: start on ANOTHER fresh dir WITHOUT --no-sample (port 8791), then
 node e2e/sample.cjs http://127.0.0.1:8791/ <screenshot-dir>  # banner, sample bikes, crash item, to-do list, Fresh start
+node e2e/screens.cjs http://127.0.0.1:8791/ <out-dir> [en|de|both] [quick]  # redesign screenshots, 5 widths, overflow check at 320 px
 ```
 
 The e2e script expects a fresh data directory. Playwright with Chromium must be available.

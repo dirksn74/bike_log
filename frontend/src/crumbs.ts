@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { tr } from './i18n'
 
 export const MAIN: Record<string, string> = {
-  '/': tr('Overview'),
+  '/': tr('Home'),
   '/bikes': tr('Bikes'),
   '/maintenance': tr('Maintenance'),
   '/rides': tr('Rides'),

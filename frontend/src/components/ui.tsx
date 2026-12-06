@@ -1,7 +1,12 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { STATUS_LABEL } from '../format'
 import type { Change, Status } from '../types'
 import { tr } from '../i18n'
+import { confirmAction } from './ui/confirm'
+import { useModalLayer } from './ui/modal'
+
+export { ConfirmHost } from './ui/ConfirmHost'
+export { Icon } from './ui/Icon'
 
 export function StatusBadge({ status }: { status: Status }) {
   return <span className={`badge st-${status.toLowerCase()}`}>{STATUS_LABEL[status] ?? status}</span>
@@ -69,30 +74,70 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   )
 }
 
+export interface SheetAction {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  busy?: boolean
+  danger?: boolean
+}
+
 /**
- * A dialog. It never closes on a click outside it (entered data would be lost, Dirk 2026-12-06), only with
- * its buttons at the bottom: Cancel (asks first when something was typed) and OK. OK presses the dialog's
- * own save button: the single primary button in a `.form-actions` row of the content, which is then hidden
- * (with its Cancel) so the dialog shows one clear OK / Cancel pair. A dialog that only shows things or has
- * several actions (`footer="close"`, or no single save button) gets a Close button instead.
+ * A dialog (docs/ux-redesign/DESIGN_SYSTEM.md, Sheet). It never closes on a click outside it (entered data
+ * would be lost, Dirk 2026-12-06), only with its buttons at the bottom: Cancel (asks first when something
+ * was typed) and the action button, which says what it does ("Log hot wax", "Swap chain"; decision D-02).
+ * Escape = Cancel. Focus moves into the dialog and back when it closes.
+ *
+ * Two ways to give the action button:
+ * - `primaryAction` (new dialogs): label, onClick, disabled, busy.
+ * - legacy (older dialogs, until each is migrated): the single primary button in a `.form-actions` row of
+ *   the content is found, hidden (with its Cancel), and pressed by the footer button, which shows its label.
+ * A dialog that only shows things or has several actions (`footer="close"`, or no single save button) gets
+ * a Close button instead.
  */
-export function Sheet({ title, onClose, children, footer = 'auto' }: { title: string; onClose: () => void; children: ReactNode; footer?: 'auto' | 'close' }) {
+export function Sheet({
+  title,
+  onClose,
+  children,
+  footer = 'auto',
+  primaryAction,
+  subtitle,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer?: 'auto' | 'close'
+  primaryAction?: SheetAction
+  subtitle?: ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const dirty = useRef(false)
+  const asking = useRef(false)
   const okTarget = useRef<HTMLButtonElement | null>(null)
   const [ok, setOk] = useState<{ disabled: boolean; label: string } | null>(null)
-  const cancel = useCallback(() => {
-    if (dirty.current && !window.confirm(tr('Discard what you entered?'))) return
+  const titleId = useId()
+  const gone = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const c = new AbortController()
+    gone.current = c
+    return () => c.abort() // a question still open when the dialog goes away goes with it
+  }, [])
+  const cancel = useCallback(async () => {
+    if (asking.current) return
+    if (dirty.current) {
+      asking.current = true
+      const discard = await confirmAction({ title: tr('Discard what you entered?'), confirmLabel: tr('Discard'), cancelLabel: tr('Keep editing'), danger: true, signal: gone.current?.signal })
+      asking.current = false
+      if (!discard) return
+    }
     onClose()
   }, [onClose])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [cancel])
+  useModalLayer(box, cancel)
+  const legacy = footer !== 'close' && !primaryAction
   useEffect(() => {
     const el = body.current
-    if (!el || footer === 'close') return
+    if (!el || !legacy) return
     const cancelText = tr('Cancel')
     const find = () => {
       const all = [...el.querySelectorAll<HTMLButtonElement>('.form-actions .btn-primary')]
@@ -118,13 +163,18 @@ export function Sheet({ title, onClose, children, footer = 'auto' }: { title: st
     const mo = new MutationObserver(find)
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'class', 'hidden', 'open', 'style'] })
     return () => mo.disconnect()
-  }, [footer])
-  const okIsBusy = ok && /…$/.test(ok.label)
+  }, [legacy])
+  const action: SheetAction | null = primaryAction
+    ? primaryAction
+    : legacy && ok
+      ? { label: ok.label, disabled: ok.disabled, busy: /…$/.test(ok.label), onClick: () => okTarget.current?.click() }
+      : null
   return (
     <div className="sheet-backdrop">
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={box} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="sheet-head">
-          <h2>{title}</h2>
+          <h2 id={titleId}>{title}</h2>
+          {subtitle && <div className="sheet-subtitle">{subtitle}</div>}
         </header>
         <div
           className="sheet-body"
@@ -136,17 +186,18 @@ export function Sheet({ title, onClose, children, footer = 'auto' }: { title: st
         </div>
         <footer className="sheet-foot">
           <button type="button" className="btn" onClick={cancel}>
-            {ok ? tr('Cancel') : tr('Close')}
+            {action ? tr('Cancel') : tr('Close')}
           </button>
-          {ok && (
+          {action && (
             <button
               type="button"
-              className="btn btn-primary sheet-ok"
-              disabled={ok.disabled}
-              title={ok.label}
-              onClick={() => okTarget.current?.click()}
+              className={`btn ${action.danger ? 'btn-danger-solid' : 'btn-primary'} sheet-ok`}
+              disabled={action.disabled || action.busy}
+              aria-busy={action.busy || undefined}
+              title={action.label}
+              onClick={action.onClick}
             >
-              {okIsBusy ? ok.label : tr('OK')}
+              {action.label}
             </button>
           )}
         </footer>

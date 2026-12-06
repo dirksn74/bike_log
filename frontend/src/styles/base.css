@@ -1,0 +1,172 @@
+/* Base: page, type, links, form fields, focus (docs/ux-redesign/DESIGN_SYSTEM.md §1, §5). */
+@layer base {
+  :root {
+    font-family: var(--font);
+    font-size: 100%;
+    color: var(--text);
+    background: var(--canvas);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    font-size: var(--fs-body);
+  }
+  body.modal-open {
+    overflow: hidden;
+  }
+  a {
+    color: var(--link);
+    text-decoration: none;
+    font-weight: 600;
+    text-underline-offset: 2px;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  h1 {
+    font-size: var(--fs-page);
+    line-height: 1.2;
+    font-weight: 700;
+    margin: 0;
+  }
+  h2 {
+    font-size: var(--fs-title);
+    line-height: 1.3;
+    font-weight: 650;
+    margin: 0;
+  }
+  h3 {
+    font-size: var(--fs-subtitle);
+    font-weight: 650;
+    margin: var(--space-4) 0 var(--space-2);
+  }
+  h4 {
+    font-size: var(--fs-body);
+    font-weight: 650;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+  strong {
+    font-weight: 650;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+    font-size: var(--fs-body);
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--control-border);
+    background: var(--surface);
+    color: var(--text);
+    min-height: var(--control-h);
+    width: 100%;
+    min-width: 0;
+  }
+  input:hover,
+  select:hover,
+  textarea:hover {
+    border-color: var(--text-secondary);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+    border-color: var(--focus);
+  }
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: auto;
+    min-height: 0;
+    accent-color: var(--accent);
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+  input[type='file'] {
+    border: none;
+    padding-left: 0;
+  }
+  ::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.8;
+  }
+  .num,
+  .stat,
+  .metric,
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .skip-link {
+    position: absolute;
+    left: var(--space-2);
+    top: -100px;
+    z-index: 50;
+    background: var(--surface);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-pop);
+  }
+  .skip-link:focus {
+    top: var(--space-2);
+  }
+  .icon {
+    flex: none;
+    vertical-align: middle;
+  }
+  @media (max-width: 760px) {
+    /* 16 px in fields so phones do not zoom in */
+    input,
+    select,
+    textarea {
+      font-size: 1rem;
+      min-height: 2.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

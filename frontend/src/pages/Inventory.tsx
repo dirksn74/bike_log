@@ -22,6 +22,7 @@ import { DispositionForm, MoveForm, OutcomeChoice, RemoveForm, ReplaceForm } fro
 import TaskList from '../components/TaskList'
 import { PressureNote, TireSetupSelect } from '../components/TireSetup'
 import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Sheet, Tag } from '../components/ui'
+import { confirmAction, askText } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when } from '../format'
 import { INVENTORY_TABS, useCrumb } from '../crumbs'
@@ -673,7 +674,7 @@ function StockLines({ lines, onChange, empty }: { lines: StockLine[]; onChange: 
 function Sessions({ rows, onChange }: { rows: WorkSessionRow[]; onChange: (msg: string) => void }) {
   const [err, setErr] = useState<string | null>(null)
   async function undo(id: number) {
-    const reason = window.prompt(tr('Undo this whole entry? Stock, installations and the old part come back. Reason (optional):'), '')
+    const reason = await askText({ title: tr('Undo this whole entry?'), message: tr('Stock, installations and the old part come back.'), inputLabel: tr('Reason (optional)'), confirmLabel: tr('Undo') })
     if (reason === null) return
     setErr(null)
     try {
@@ -1436,7 +1437,7 @@ export function ComponentDetailPage() {
                       className="btn btn-danger"
                       title={tr('Only while nothing happened to it yet: never installed, no km, no work, no notes')}
                       onClick={async () => {
-                        if (!window.confirm(tr('Delete {label} for good? Use this only for a part entered by mistake.', { label: data.label }))) return
+                        if (!(await confirmAction({ title: tr('Delete {label} for good?', { label: data.label }), message: tr('Use this only for a part entered by mistake.'), confirmLabel: tr('Delete part'), danger: true }))) return
                         try {
                           await api.del(`/components/${data.id}`)
                           toast(tr('{label} deleted.', { label: data.label }))

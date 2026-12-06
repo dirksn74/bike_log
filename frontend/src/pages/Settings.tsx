@@ -7,6 +7,7 @@ import PickLists from '../components/PickLists'
 import StravaSettings from '../components/StravaSettings'
 import VersionInfo from '../components/VersionInfo'
 import { Card, Field, FormError, Tag } from '../components/ui'
+import { confirmAction } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { when } from '../format'
 import { useApi } from '../hooks'
@@ -79,7 +80,7 @@ export default function SettingsPage() {
     }
   }
   async function restore(name: string) {
-    if (!window.confirm(tr('Replace all current data with the backup {name}? A backup of the current data is made first, so this can be undone.', { name }))) return
+    if (!(await confirmAction({ title: tr('Replace all current data with the backup {name}?', { name }), message: tr('A backup of the current data is made first, so this can be undone.'), confirmLabel: tr('Restore backup'), danger: true }))) return
     try {
       await api.post(`/backups/${encodeURIComponent(name)}/restore`)
       toast(tr('Restored {name}.', { name }))

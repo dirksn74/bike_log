@@ -46,22 +46,22 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 | R27 | `#/settings?section=fresh-start` | scrolls to Fresh start | `FreshStart.tsx` | Settings › Fresh start | 6 | [ ] |
 | R28 | `#/todo`, `#/todo?bike=:id` | Printable to-do list | `pages/TodoPrint.tsx` | same | 6 | [ ] |
 | R29 | other query flags: `?add`, `?soon`, `?incidents`, `?shopping`, `?strava`, `?message`, `?private`, `?bike` | prefill / messages (e.g. Strava callback, print options) | various | same meaning | all | [ ] |
-| R30 | unknown route | "Page not found." | `App.tsx` | styled empty state | 1 | [ ] |
-| R31 | Browser back/forward, reload on every route; breadcrumb trail (`crumbs.ts`) | | `Breadcrumbs.tsx` | breadcrumbs desktop, back link phone | 1 | [ ] |
+| R30 | unknown route | "Page not found." | `App.tsx` | styled empty state | 1 | [x] |
+| R31 | Browser back/forward, reload on every route; breadcrumb trail (`crumbs.ts`) | | `Breadcrumbs.tsx` | breadcrumbs desktop, back link phone | 1 | [x] |
 
 ## 2. App frame
 
 | ID | Feature | Where today | e2e | New place | OK |
 |---|---|---|---|---|---|
-| G01 | Main navigation: Overview, Bikes, Maintenance, Rides, Inventory, Settings | top bar; phone bottom bar (6 icons) | ✓ | desktop top bar / phone bottom bar (5) + Settings in phone header | [ ] |
-| G02 | Logo + name links to Overview | top bar | – | same | [ ] |
-| G03 | Version number `v0.3.0+…` | top bar right | – | Settings › Diagnostics (+ tooltip on logo?) | [ ] |
-| G04 | Red **version mismatch** bar (screens vs backend build) | under top bar, `role=alert` | – | same, cannot be dismissed | [ ] |
-| G05 | **Sample data** banner with link to Settings › Fresh start | under top bar | ✓ sample | compact one-line notice, expandable | [ ] |
-| G06 | **Demo mode** banner | under top bar | – | compact notice | [ ] |
-| G07 | Toast (5 s, click to close, `role=status`) | bottom | ✓ | Toast + live region | [ ] |
-| G08 | Boot screen "Starting Bike Log" / error with Try again | `App.tsx` | – | same, styled | [ ] |
-| G09 | Language from settings, timezone applied to dates | `App.tsx`, `format.ts` | ✓ | same | [ ] |
+| G01 | Main navigation: Overview, Bikes, Maintenance, Rides, Inventory, Settings | top bar; phone bottom bar (6 icons) | ✓ | desktop top bar / phone bottom bar (5) + Settings in phone header; Overview is called Home (D-04) | [~] |
+| G02 | Logo + name links to Overview | top bar | – | same | [x] |
+| G03 | Version number `v0.3.0+…` | top bar right | – | Settings › Diagnostics (Phase 1) | [~] |
+| G04 | Red **version mismatch** bar (screens vs backend build) | under top bar, `role=alert` | – | same, cannot be dismissed | [x] |
+| G05 | **Sample data** banner with link to Settings › Fresh start | under top bar | ✓ sample | compact one-line notice, expandable | [x] |
+| G06 | **Demo mode** banner | under top bar | – | compact notice | [x] |
+| G07 | Toast (5 s, click to close, `role=status`) | bottom | ✓ | Toast + live region | [x] |
+| G08 | Boot screen "Starting Bike Log" / error with Try again | `App.tsx` | – | same, styled | [x] |
+| G09 | Language from settings, timezone applied to dates | `App.tsx`, `format.ts` | ✓ | same | [x] |
 | G10 | Server mode: Google login page, Account card in Settings | backend page, `Settings.tsx` | – (pytest) | same, check styling | [ ] |
 | G11 | Second-start warning / older copy running | backend | – | unchanged | [ ] |
 
@@ -76,7 +76,7 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 | P05 | Part tree: folded groups (Groupset, Wheels and tires, Frame), sub-parts, km, wheel quick actions | `Bikes.tsx` `SetupGroups`, `PartTree.tsx` | Bike, Part, Groupset | ✓ | [ ] |
 | P06 | Stat block with ≈/≥ markers and sub-labels | various | Bike, Groupset, Part, Ride, Punctures, Costs | ✓ | [ ] |
 | P07 | Chips (single choice / multi choice) | various | Record work done, dispositions, conditions, incident damage, journal kind, timeline filter | ✓ | [ ] |
-| P08 | Dialog (Sheet): title, scroll body, Cancel + OK/Close, no outside close, Escape = Cancel, discard question | `ui.tsx` `Sheet` | 49 dialogs | ✓ | [ ] |
+| P08 | Dialog (Sheet): title, scroll body, Cancel + OK/Close, no outside close, Escape = Cancel, discard question | `ui.tsx` `Sheet` | 49 dialogs | ✓ | [x] |
 | P09 | Folded sections `<details>` with summary counts | 40 places | everywhere | ✓ | [ ] |
 | P10 | Data tables | 15 tables | Rides, All parts, Punctures, km sources, wax cycles, Timeline | ✓ | [ ] |
 | P11 | Tabs with count badges | `Bikes`, `Rides`, `Inventory` | | ✓ | [ ] |
@@ -88,7 +88,7 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 | P17 | Shop picker (pick or "New shop…") | `ShopPicker.tsx` | cost fields | ✓ | [ ] |
 | P18 | Product picker (brand + model, common products) | `ProductPicker.tsx`, `ProductLinker.tsx` | add/edit part, replace | ✓ | [ ] |
 | P19 | Mount picker "Where does it go?" | `MountPicker.tsx` | install, add part, install one | ✓ | [ ] |
-| P20 | Breadcrumbs | `Breadcrumbs.tsx` | detail pages | ✓ | [ ] |
+| P20 | Breadcrumbs | `Breadcrumbs.tsx` | detail pages | ✓ | [x] |
 
 ## 4. Screens and operations
 
@@ -265,15 +265,15 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 
 | ID | Confirmation | Code | OK |
 |---|---|---|---|
-| C01 | Discard what you entered? | `ui.tsx` Sheet | [ ] |
-| C02 | Replace ALL data with this export? | `ImportExport.tsx` | [ ] |
-| C03 | Remove this journal note? | `Journal.tsx` | [ ] |
-| C04 | Remove this broken spoke? | `Spokes.tsx` | [ ] |
-| C05 | Delete log entry (restorable) | `EventLog.tsx` | [ ] |
-| C06 | Disconnect Strava? | `StravaSettings.tsx` | [ ] |
-| C07 | Restore a backup? | `Settings.tsx` | [ ] |
-| C08 | Delete part for good (entered by mistake) | `Inventory.tsx` | [ ] |
-| C09 | Delete bike for good | `Bikes.tsx` | [ ] |
+| C01 | Discard what you entered? | `ui.tsx` Sheet | [x] |
+| C02 | Replace ALL data with this export? | `ImportExport.tsx` | [x] |
+| C03 | Remove this journal note? | `Journal.tsx` | [x] |
+| C04 | Remove this broken spoke? | `Spokes.tsx` | [x] |
+| C05 | Delete log entry (restorable) | `EventLog.tsx` | [x] |
+| C06 | Disconnect Strava? | `StravaSettings.tsx` | [x] |
+| C07 | Restore a backup? | `Settings.tsx` | [x] |
+| C08 | Delete part for good (entered by mistake) | `Inventory.tsx` | [x] |
+| C09 | Delete bike for good | `Bikes.tsx` | [x] |
 
 ## 6. In-place forms (decide: stay inline or become a sheet, consistently)
 

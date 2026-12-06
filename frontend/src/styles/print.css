@@ -1,0 +1,43 @@
+/* Printing: no app frame, black on white (to-do list and any page). */
+@layer print {
+  @media print {
+    @page {
+      margin: 14mm;
+    }
+    body,
+    :root {
+      background: #fff;
+    }
+    .topbar,
+    .bottombar,
+    .breadcrumbs,
+    .banner,
+    .toast-region,
+    .skip-link,
+    .no-print {
+      display: none !important;
+    }
+    .main {
+      padding: 0;
+      margin: 0;
+      max-width: none;
+    }
+    .todo-sheet {
+      border: none;
+      padding: 0;
+      max-width: none;
+    }
+    .todo-why {
+      color: #444;
+    }
+    .todo-lines {
+      background: repeating-linear-gradient(to bottom, transparent 0, transparent 1.95rem, #999 1.95rem, #999 2rem);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+  }
+}
