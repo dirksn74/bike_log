@@ -2,8 +2,8 @@
 
 | Phase | Status | PR | Approved by Dirk |
 |---|---|---|---|
-| 0 Discovery and planning | **Done, waiting for approval** | this PR | – |
-| 1 Foundation | not started | | |
+| 0 Discovery and planning | Done | #75 | 2026-12-06, all recommendations |
+| 1 Foundation | in progress | | |
 | 2 Daily work (Home, Maintenance, logging, incidents) | not started | | |
 | 3 Rides | not started | | |
 | 4 Workshop (Bikes, Bike, Groupset, Part, part changes) | not started | | |
