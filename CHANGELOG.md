@@ -8,6 +8,9 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Added
+- **Plan for the UI/UX redesign** (Dirk 2026-12-06). Five planning documents in `docs/ux-redesign/`:
+  implementation plan, feature inventory (regression checklist), design system, design decisions with open
+  questions, and progress. Documents only; the app itself is unchanged.
 - **Print a to-do list of what is open** (Dirk 2026-12-06: "a function to print a todo list of the tasks
   that are open"). Overview → Upcoming tasks → **Print to-do list** (or a bike's Service status → **Print
   to-do list** for that bike) opens a clean page: per bike, what is **due now** (overdue, due, attention) and
