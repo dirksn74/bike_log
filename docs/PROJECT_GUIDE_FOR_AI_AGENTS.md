@@ -459,6 +459,7 @@ the choices of the incident's ride). e2e helpers `setupItem`, `openGroups`, `ope
 | Strava API sync | connectors/strava/ | components/StravaSettings.tsx (Settings → Strava) | docs/strava.md, DECISIONS 26, 39, 42 |
 | Backups, full export (zip: database, attachments, CSV copy, schema, checksum) and **Import a full export** (check, then replace; backup first; older exports upgraded) | backup.py (`export_archive`, `inspect_archive`, `store_uploaded_export`), reset.py (`restore_export`, `check_export`) | Settings, components/ImportExport.tsx | DECISIONS 4–5, 141 |
 | Sample database on first start (2 made-up bikes, rides, incidents; banner until Fresh start) | services/demo.py `seed_sample`, launcher.prepare(sample=), setting `sample_data` | App.tsx banner, components/FreshStart.tsx | DECISIONS 74 |
+| Printable to-do list (per bike: due now, coming up soon, open incidents; shopping list; tick boxes, notes lines; `?bike=` `soon=0` `incidents=0` `shopping=0`), print CSS hides `.topbar`, `.breadcrumbs`, `.no-print` | none (reads `GET /api/overview`) | pages/TodoPrint.tsx (route `/todo`), links on Overview Upcoming tasks and bike Service status; `@media print` at the end of index.css | DECISIONS 155 |
 | Fresh start (reset database) and restore of any backup while the app runs | reset.py, backup.KEPT_MARK | components/FreshStart.tsx, Settings → Backups "Restore" | DECISIONS 54 |
 
 Strava details: full API sync with permanent storage (Dirk's choice). Credentials and tokens live only in
@@ -515,14 +516,14 @@ warns, npm 12 blocks): run `npm install-scripts approve <pkg>`.
 Checks that must pass before every push:
 
 ```bash
-.venv/bin/python -m pytest -q backend/tests             # currently 297 passed (incl. upgrades of older versions' data)
+.venv/bin/python -m pytest -q backend/tests             # currently 356 passed (incl. upgrades of older versions' data)
 cd frontend && npx tsc -b && npx eslint . && npx vite build
 # browser test: start the app on a fresh data dir, then
-node e2e/smoke.cjs http://127.0.0.1:8790/ <screenshot-dir>   # currently 189/189 (the ride-form step can flake once; rerun)
+node e2e/smoke.cjs http://127.0.0.1:8790/ <screenshot-dir>   # currently 191/191 (the ride-form step can flake once; rerun)
 node e2e/export_import.cjs http://127.0.0.1:8790/ <screenshot-dir>   # full export download + import, 3/3
 #   (cd backend && ../.venv/bin/python -m bikelog --no-browser --no-sample --port 8790 --data-dir <fresh dir>)
 # sample database: start on ANOTHER fresh dir WITHOUT --no-sample (port 8791), then
-node e2e/sample.cjs http://127.0.0.1:8791/ <screenshot-dir>  # banner, sample bikes, crash item, Fresh start
+node e2e/sample.cjs http://127.0.0.1:8791/ <screenshot-dir>  # banner, sample bikes, crash item, to-do list, Fresh start
 ```
 
 The e2e script expects a fresh data directory. Playwright with Chromium must be available.

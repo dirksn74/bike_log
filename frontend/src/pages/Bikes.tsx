@@ -400,7 +400,7 @@ export function BikeDetailPage() {
       {tab === 'overview' && (
         <>
           <AwayCard orders={data.away} onChanged={reload} />
-          <ServiceStatus tasks={data.queue} reload={reload} />
+          <ServiceStatus tasks={data.queue} reload={reload} bikeId={data.id} />
           <Card
             title={tr('Installed now')}
             className="span-2"
@@ -1066,9 +1066,9 @@ function BikeRides({ bikeId, onChanged }: { bikeId: number; onChanged: () => voi
 
 // Service status: what needs doing first; reminders that need a first entry and those that are fine fold away.
 
-function ServiceStatus({ tasks, reload }: { tasks: Task[]; reload: () => void }) {
+function ServiceStatus({ tasks, reload, bikeId }: { tasks: Task[]; reload: () => void; bikeId: number }) {
   return (
-    <Card title={tr('Service status')} className="span-2">
+    <Card title={tr('Service status')} className="span-2" actions={<Link to={`/todo?bike=${bikeId}`}>{tr('Print to-do list')}</Link>}>
       {tasks.length === 0 ? <Empty title={tr('No rules apply to the installed parts yet.')} /> : <GroupedTasks tasks={tasks} onChange={reload} />}
     </Card>
   )
