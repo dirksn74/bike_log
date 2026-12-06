@@ -1,0 +1,234 @@
+/* App frame: top bar (wider screens), phone header + bottom bar, banners, page width
+   (docs/ux-redesign/DESIGN_SYSTEM.md §2, decisions D-01, D-07). */
+@layer shell {
+  .shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .topbar-inner {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-6);
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: 0 var(--space-8);
+    height: var(--topbar-h);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 750;
+    font-size: 1.0625rem;
+    letter-spacing: -0.02em;
+    color: var(--brand-navy);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .brand img {
+    border-radius: 7px;
+  }
+  .brand:hover {
+    text-decoration: none;
+  }
+  .topbar-section {
+    display: none;
+  }
+  .topnav {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-1);
+    flex: 1;
+    min-width: 0;
+  }
+  .navlink {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+    color: var(--text-secondary);
+    font-weight: 550;
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    border-top: 2px solid transparent;
+  }
+  .navlink:hover {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .navlink.active {
+    color: var(--text);
+    font-weight: 650;
+    border-bottom-color: var(--accent);
+  }
+  .navlink-settings {
+    margin-left: auto;
+  }
+  .main {
+    flex: 1;
+    width: 100%;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-8) var(--space-10);
+    min-width: 0;
+  }
+  .main:focus {
+    outline: none;
+  }
+  .bottombar {
+    display: none;
+  }
+
+  /* banners: one line, quiet; the version mismatch stays red and cannot be dismissed */
+  .banner {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    background: var(--info-bg);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-4);
+    font-size: var(--fs-small);
+  }
+  .banner > .icon {
+    color: var(--info);
+    margin-top: 2px;
+  }
+  .banner-danger {
+    background: var(--due-bg);
+    color: var(--due);
+    font-weight: 600;
+  }
+  .banner-danger > .icon {
+    color: var(--due);
+  }
+
+  /* toast: bottom centre, above the phone bar */
+  .toast-region {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--space-6);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 40;
+  }
+  .toast {
+    pointer-events: auto;
+    background: var(--text);
+    color: #fff;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+    max-width: min(92vw, 560px);
+    font-size: var(--fs-small);
+    cursor: pointer;
+  }
+
+  /* tablet: Settings as an icon only */
+  @media (max-width: 1099px) {
+    .topbar-inner {
+      gap: var(--space-4);
+      padding: 0 var(--space-6);
+    }
+    .navlink {
+      padding: 0 var(--space-2);
+    }
+    .navlink-settings .navlabel {
+      display: none;
+    }
+    .main {
+      padding: var(--space-5) var(--space-6) var(--space-10);
+    }
+  }
+
+  /* phone: header with the section name and a Settings gear, five destinations at the bottom */
+  @media (max-width: 760px) {
+    .topbar-inner {
+      height: 52px;
+      padding: 0 var(--space-2) 0 var(--space-4);
+      gap: var(--space-3);
+    }
+    .brand-name,
+    .topnav {
+      display: none;
+    }
+    .topbar-section {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+      font-weight: 700;
+      font-size: 1.0625rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .navlink-settings {
+      width: 44px;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+    }
+    .navlink-settings.active {
+      color: var(--accent);
+    }
+    .main {
+      padding: var(--space-4) var(--space-4) calc(var(--bottombar-h) + var(--space-8) + env(safe-area-inset-bottom));
+    }
+    .bottombar {
+      display: flex;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 0 var(--space-1) env(safe-area-inset-bottom);
+    }
+    body.modal-open .bottombar {
+      display: none;
+    }
+    .bottomlink {
+      flex: 1 1 0;
+      min-width: 0;
+      height: var(--bottombar-h);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-secondary);
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .bottomlink > span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bottomlink:hover {
+      text-decoration: none;
+    }
+    .bottomlink.active {
+      color: var(--accent);
+    }
+    .toast-region {
+      bottom: calc(var(--bottombar-h) + var(--space-3) + env(safe-area-inset-bottom));
+    }
+  }
+}

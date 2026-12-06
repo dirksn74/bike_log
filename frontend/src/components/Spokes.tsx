@@ -6,6 +6,7 @@ import { today, when } from '../format'
 import { useApi } from '../hooks'
 import type { SpokeBreak, SpokeInfo } from '../types'
 import { Field, FormError, Tag } from './ui'
+import { confirmAction } from './ui/confirm'
 import { tr } from '../i18n'
 
 // Broken spokes on a wheel (DECISIONS 109): when each one broke and when it was replaced. After the limit
@@ -158,7 +159,7 @@ export function BrokenSpokes({ wheelId, info, onChange }: { wheelId: number; inf
                       {tr('Mark replaced')}
                     </button>
                   )}
-                  <button className="btn btn-small" disabled={busy} onClick={() => window.confirm(tr('Remove this broken spoke? (Logged by mistake. A spoke taken from stock goes back.)')) && run(() => api.post(`/components/${wheelId}/broken-spokes/${b.group}/remove`, {}), tr('Broken spoke removed.'))}>
+                  <button className="btn btn-small" disabled={busy} onClick={async () => (await confirmAction({ title: tr('Remove this broken spoke?'), message: tr('Logged by mistake. A spoke taken from stock goes back.'), confirmLabel: tr('Remove spoke'), danger: true })) && run(() => api.post(`/components/${wheelId}/broken-spokes/${b.group}/remove`, {}), tr('Broken spoke removed.'))}>
                     {tr('Remove')}
                   </button>
                 </span>

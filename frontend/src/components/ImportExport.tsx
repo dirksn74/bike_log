@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useApp } from '../context'
 import { when } from '../format'
 import { FormError } from './ui'
+import { confirmAction } from './ui/confirm'
 import { tr } from '../i18n'
 
 // Settings → Backups and export → Import a full export. Two steps: the file is uploaded and checked
@@ -57,7 +58,7 @@ export default function ImportExport({ onChanged }: { onChanged: () => void }) {
 
   async function restore() {
     if (!info) return
-    if (!window.confirm(tr('Replace ALL your current data with this export? Your current data is backed up first (kept), so this can be undone with Restore.'))) return
+    if (!(await confirmAction({ title: tr('Replace ALL your current data with this export?'), message: tr('Your current data is backed up first (kept), so this can be undone with Restore.'), confirmLabel: tr('Import and replace'), danger: true }))) return
     setBusy(true)
     setErr(null)
     try {

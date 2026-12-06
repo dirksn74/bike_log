@@ -5,6 +5,7 @@ import { today, when } from '../format'
 import { useApi } from '../hooks'
 import type { JournalRow } from '../types'
 import { Card, Empty, ErrorBox, FormError, Loading, Tag } from './ui'
+import { confirmAction } from './ui/confirm'
 import { tr, lc } from '../i18n'
 
 // Dated notes on a bike or a part. Notes written on maintenance entries show up here too (read-only),
@@ -109,8 +110,8 @@ export default function Journal({ bikeId, componentId, className = '' }: { bikeI
                   </button>
                   <button
                     className="btn btn-small"
-                    onClick={() => {
-                      if (window.confirm(tr('Remove this note? It stays in the history as removed.'))) act(() => api.post(`/journal/${r.id}/void`, { reason: tr('removed by user') }))
+                    onClick={async () => {
+                      if (await confirmAction({ title: tr('Remove this note?'), message: tr('It stays in the history as removed.'), confirmLabel: tr('Remove note'), danger: true })) act(() => api.post(`/journal/${r.id}/void`, { reason: tr('removed by user') }))
                     }}
                   >
                     {tr('Remove')}

@@ -98,7 +98,7 @@ CSV column names.
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.13, FastAPI, Pydantic 2, SQLAlchemy 2.1, Alembic, SQLite (WAL, `BEGIN IMMEDIATE` writes) |
-| Frontend | React 19 + TypeScript + Vite, React Router (hash routes `#/...`), plain CSS (`index.css`, always light, no dark mode; look and feel in docs/ui-style.md: top bar + orange accent) |
+| Frontend | React 19 + TypeScript + Vite, React Router (hash routes `#/...`), plain CSS in layers (`frontend/src/styles/`: tokens, base, pages, components, shell, print; always light, no dark mode; design system in docs/ux-redesign/DESIGN_SYSTEM.md) |
 | Packaging | PyInstaller one-folder build (`BikeLog.exe`), optional Inno Setup per-user installer |
 | Tests | pytest (backend, against a real SQLite DB, no mocks of our own code), Playwright browser script (`e2e/smoke.cjs`) |
 
@@ -439,6 +439,7 @@ the choices of the incident's ride). e2e helpers `setupItem`, `openGroups`, `ope
 | Km from before (starting mileage of a part, e.g. a wheelset from another bike) | inventory.set_starting_usage, usage.py | part page → Starting km / "Add km from before"; Add part form | DECISIONS 53 |
 | Bike odometer when tracking started: set, change, mark as known; 0 km is always known | inventory.set_starting_usage, frames.follow_bike_start, migration 0025 | bike page → `OdometerEdit` (Mark as known / Change odometer); Add bike form | DECISIONS 151 |
 | Look and feel (top bar, orange accent, cards, stat blocks; phone bottom tab bar) | n/a | App.tsx (skeleton), index.css (tokens on :root) | docs/ui-style.md, DECISIONS 100 |
+| UI/UX redesign (planned in phases, Dirk 2026-12-06): plan, feature inventory = regression checklist, design system, decisions, progress | n/a | frontend only, no API/DB change | docs/ux-redesign/ (read IMPLEMENTATION_PLAN.md and PROGRESS.md first; keep FEATURE_INVENTORY.md ticked) |
 | Screen order (needs doing → state → history), reminder grouping, two-line reasons with "more", part page More… menu | n/a | TaskList.tsx (`GroupedTasks`, `Why`), Overview.tsx, Maintenance.tsx, Bikes.tsx, Inventory.tsx | docs/ui-style.md "Screen order", DECISIONS 121 |
 | Journal | journal.py | components/Journal.tsx (bike and part pages) | DECISIONS 35 |
 | Timeline (bike tab, part page fold): every record in date order with bike km and part km (≈/≥ status), filters, CSV export | services/timeline.py (`bike_timeline`, `component_timeline`, `to_csv`) | components/Timeline.tsx (`Timeline`, `FoldedTimeline`), Bikes.tsx tab `timeline`, Inventory.tsx | DECISIONS 142; PHP: app/timeline.php, route `timeline` |
@@ -519,11 +520,12 @@ Checks that must pass before every push:
 .venv/bin/python -m pytest -q backend/tests             # currently 356 passed (incl. upgrades of older versions' data)
 cd frontend && npx tsc -b && npx eslint . && npx vite build
 # browser test: start the app on a fresh data dir, then
-node e2e/smoke.cjs http://127.0.0.1:8790/ <screenshot-dir>   # currently 191/191 (the ride-form step can flake once; rerun)
+node e2e/smoke.cjs http://127.0.0.1:8790/ <screenshot-dir>   # currently 191/191 (confirmations are the app's own dialog: use confirmYes(), not page.on('dialog')) (the ride-form step can flake once; rerun)
 node e2e/export_import.cjs http://127.0.0.1:8790/ <screenshot-dir>   # full export download + import, 3/3
 #   (cd backend && ../.venv/bin/python -m bikelog --no-browser --no-sample --port 8790 --data-dir <fresh dir>)
 # sample database: start on ANOTHER fresh dir WITHOUT --no-sample (port 8791), then
 node e2e/sample.cjs http://127.0.0.1:8791/ <screenshot-dir>  # banner, sample bikes, crash item, to-do list, Fresh start
+node e2e/screens.cjs http://127.0.0.1:8791/ <out-dir> [en|de|both] [quick]  # redesign screenshots, 5 widths, overflow check at 320 px
 ```
 
 The e2e script expects a fresh data directory. Playwright with Chromium must be available.

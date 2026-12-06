@@ -1,3 +1,8 @@
+> **Being replaced (2026-12-06).** The UI redesign in `docs/ux-redesign/` changes the look phase by phase.
+> Phase 1 is done: colours, type, frame and dialogs now follow `docs/ux-redesign/DESIGN_SYSTEM.md`; styles
+> live in `frontend/src/styles/` (not one `index.css`). The rest of this page describes the older look and
+> is kept until the last phase.
+
 # Look and feel
 
 Bike Log uses a bright, sporty "activity feed" style, inspired by the feel of popular cycling apps

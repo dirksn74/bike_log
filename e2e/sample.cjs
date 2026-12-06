@@ -45,7 +45,7 @@ function check(name, ok, info = '') {
     await page.screenshot({ path: path.join(OUT, 'sample-todo.png'), fullPage: true })
     await page.goto(BASE + '#/bikes')
     await page.getByRole('link', { name: /Winter Allroad/ }).click()
-    await page.getByRole('link', { name: 'Settings → Fresh start' }).click()
+    await page.getByRole('link', { name: 'Start with your own bikes' }).click()
     await page.getByLabel('Type RESET to confirm').fill('RESET')
     await page.getByRole('button', { name: 'Reset database' }).click()
     await page.getByText('The database is empty now.').waitFor()

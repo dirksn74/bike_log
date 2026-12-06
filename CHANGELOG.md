@@ -7,7 +7,19 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 
 ## Unreleased
 
+### Changed
+- **New look, phase 1 of the redesign** (Dirk 2026-12-06). Calmer colours (light grey page, white
+  sections, a deeper orange that is easier to read), new top bar (Home, Bikes, Maintenance, Rides, Inventory,
+  Settings on the right); on phones a header with the page name and a Settings gear, and five bottom tabs with
+  real icons. "Overview" is now called **Home**. The sample-data notice is one short line. Dialog buttons say
+  what they do instead of "OK", and the app's own confirmation dialogs replace the browser pop-ups ("Discard
+  what you entered?", delete, restore, disconnect, undo). Tabs stay in one row on phones. Nothing in your data
+  changes. Details: docs/ux-redesign/PROGRESS.md.
+
 ### Added
+- **Plan for the UI/UX redesign** (Dirk 2026-12-06). Five planning documents in `docs/ux-redesign/`:
+  implementation plan, feature inventory (regression checklist), design system, design decisions with open
+  questions, and progress. Documents only; the app itself is unchanged.
 - **Print a to-do list of what is open** (Dirk 2026-12-06: "a function to print a todo list of the tasks
   that are open"). Overview → Upcoming tasks → **Print to-do list** (or a bike's Service status → **Print
   to-do list** for that bike) opens a clean page: per bike, what is **due now** (overdue, due, attention) and

@@ -6,6 +6,7 @@ import { centsInput, euro, toCents, when } from '../format'
 import type { EventRow } from '../types'
 import ShopPicker from './ShopPicker'
 import { Empty, Field, FormError, Sheet, Tag } from './ui'
+import { confirmAction } from './ui/confirm'
 import { tr, codeText } from '../i18n'
 
 // Maintenance log with Edit and Delete on every entry. Delete removes the entry from the log, the reminders
@@ -17,7 +18,7 @@ export default function EventLog({ events, onChanged, show = 'part', limit }: { 
   const live = events.filter((e) => !e.voided).slice(0, limit)
   const deleted = events.filter((e) => e.voided)
   async function del(e: EventRow) {
-    if (!window.confirm(tr('Delete "{action}" on {performed_at}? It disappears from the log and the reminders; you can restore it under "Deleted entries".', { action: e.action, performed_at: when(e.performed_at) }))) return
+    if (!(await confirmAction({ title: tr('Delete "{action}" on {performed_at}?', { action: e.action, performed_at: when(e.performed_at) }), message: tr('It disappears from the log and the reminders; you can restore it under "Deleted entries".'), confirmLabel: tr('Delete entry'), danger: true }))) return
     setErr(null)
     try {
       await api.del(`/maintenance/events/${e.id}`)

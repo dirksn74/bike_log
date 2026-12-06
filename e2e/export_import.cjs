@@ -16,7 +16,6 @@ function check(name, ok, info = '') {
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
-  page.on('dialog', (d) => d.accept())
   await page.goto(BASE + '#/settings')
   await page.getByRole('button', { name: 'Full export (zip)' }).waitFor()
   const before = await page.evaluate(async () => (await (await fetch('./api/bikes')).json()).length)
@@ -39,6 +38,7 @@ function check(name, ok, info = '') {
   await page.screenshot({ path: path.join(OUT, 'import-check.png') })
   check('check shows what is in the file', await page.getByText(/It holds \d+ bikes/).isVisible())
   await page.getByRole('button', { name: 'Replace all my data with this export' }).click()
+  await page.locator('.sheet.confirm .confirm-ok').click() // the app asks first (its own dialog)
   await page.getByText(/Export imported/).waitFor()
   await page.screenshot({ path: path.join(OUT, 'import-done.png') })
   const after = await page.evaluate(async () => (await (await fetch('./api/bikes')).json()).map((b) => b.name))

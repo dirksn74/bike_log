@@ -14,21 +14,31 @@ function check(name, ok, info = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? ' — ' + info : ''}`)
 }
 
-// A dialog's save button is pressed with the dialog's OK (its own button is then hidden; OK carries its
-// name as title). Other buttons are clicked where they are.
+// A dialog's save button is pressed with the dialog's action button at the bottom (the form's own button
+// is then hidden; the footer button shows the same label and carries it as title). Other buttons are
+// clicked where they are.
 async function sheetButton(page, name, scope = page.locator('.sheet')) {
   await scope.getByRole('button', { name, exact: true })
     .or(page.locator('.sheet-foot .sheet-ok').and(page.getByTitle(name, { exact: typeof name === 'string' })))
     .first().click()
 }
 
-// Cancel / Close at the bottom of a dialog; with something typed it asks "Discard what you entered?": yes
+// The app's own confirmation dialog (replaces the browser's confirm/prompt, docs/ux-redesign): press its
+// action button, optionally after typing into its text field.
+async function confirmYes(page, text) {
+  const box = page.locator('.sheet.confirm')
+  await box.waitFor()
+  if (text !== undefined) await box.locator('input').fill(text)
+  await box.locator('.confirm-ok').click()
+  await box.waitFor({ state: 'detached' })
+}
+
+// Cancel / Close at the bottom of a dialog; with something typed it asks "Discard what you entered?": Discard
 async function closeSheet(page) {
-  const accept = (d) => d.accept()
-  page.once('dialog', accept)
-  await page.locator('.sheet-foot').getByRole('button', { name: /^(Close|Cancel)$/ }).click()
+  await page.locator('.sheet:not(.confirm) .sheet-foot').last().getByRole('button', { name: /^(Close|Cancel)$/ }).click()
+  const ask = page.locator('.sheet.confirm')
+  if (await ask.waitFor({ timeout: 800 }).then(() => true, () => false)) await ask.locator('.confirm-ok').click()
   await page.locator('.sheet').waitFor({ state: 'detached' }).catch(() => {})
-  page.off('dialog', accept)
 }
 
 // Close incident (Dirk 2026-12-06, instead of Fix / Solved): "What did you do?" then the form's button
@@ -245,8 +255,8 @@ async function bikeTab(page, name) {
     check('a new bike offers Add groupset under Installed now', true)
     // a bike created by mistake is deleted for good; one to keep is retired and can be restored
     await page.getByRole('button', { name: 'Retire or delete' }).click()
-    page.once('dialog', (d) => d.accept())
     await sheetButton(page, 'Delete bike')
+    await confirmYes(page)
     await page.getByRole('heading', { name: 'Bikes' }).waitFor()
     check('Retire or delete → Delete bike removes a bike with nothing recorded', (await page.getByRole('link', { name: /Empty test bike/ }).count()) === 0)
     // a bike WITH rides is deleted for good: type its name; it and its rides are gone from the lists (Dirk 2026-11-02)
@@ -552,8 +562,8 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/inventory?tab=history')
   await page.locator('.list li').filter({ hasText: 'Rear pads' }).filter({ hasText: 'Discarded' }).first().waitFor()
   check('old pads shown as discarded in history', true)
-  page.once('dialog', (d) => d.accept('test undo'))
   await page.locator('.list.rows li').filter({ hasText: 'Replace Rear pads' }).getByRole('button', { name: 'Undo' }).click()
+  await confirmYes(page, 'test undo')
   await page.locator('.toast').filter({ hasText: 'Undone' }).waitFor()
   await page.goto(BASE + '#/inventory')
   await padRow.filter({ hasText: '3 new sets' }).waitFor()
@@ -614,8 +624,8 @@ async function bikeTab(page, name) {
     csvRes.ok() && csvText.startsWith('\ufeffdate;time') && csvText.includes('installation:') && !csvText.includes('maintenance_event:'), csvText.slice(0, 120))
   await page.screenshot({ path: path.join(OUT, '09b-timeline.png'), fullPage: true })
   await page.goto(BASE + '#/inventory?tab=history')
-  page.once('dialog', (d) => d.accept('test undo'))
   await page.locator('.list.rows li').filter({ hasText: 'Add groupset' }).getByRole('button', { name: 'Undo' }).click()
+  await confirmYes(page, 'test undo')
   await page.locator('.toast').filter({ hasText: 'Undone' }).waitFor()
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
@@ -688,8 +698,8 @@ async function bikeTab(page, name) {
   await page.getByText(/2,500 km estimated starting value/).waitFor()
   check('km from before can be added on the part page', true)
   await page.goto(BASE + '#/inventory?tab=history')
-  page.once('dialog', (d) => d.accept('test undo'))
   await page.locator('.list.rows li').filter({ hasText: 'Add groupset' }).first().getByRole('button', { name: 'Undo' }).click()
+  await confirmYes(page, 'test undo')
   await page.locator('.toast').filter({ hasText: 'Undone' }).waitFor()
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
@@ -996,13 +1006,13 @@ async function bikeTab(page, name) {
     await bs.getByText('Replace the wheel (or re-lace it)').waitFor()
     check('3rd broken spoke: replace the wheel', (await bs.locator('.spoke-history li').count()) === 3)
     await page.screenshot({ path: path.join(OUT, '11d-broken-spokes.png'), fullPage: true })
-    page.once('dialog', (d) => d.accept())
     await bs.locator('.spoke-history li').first().getByRole('button', { name: 'Remove' }).click()
+    await confirmYes(page)
     await page.locator('.toast').filter({ hasText: 'Broken spoke removed.' }).waitFor()
     for (let i = 0; i < 2; i++) {
       for (let k = 0; k < 100 && (await bs.locator('.spoke-history li').count()) !== 2 - i; k++) await page.waitForTimeout(100)
-      page.once('dialog', (d) => d.accept())
       await bs.locator('.spoke-history li').first().getByRole('button', { name: 'Remove' }).click()
+      await confirmYes(page)
       await page.locator('.toast').filter({ hasText: 'Broken spoke removed.' }).last().waitFor()
     }
     await bs.getByText('None so far.').waitFor({ state: 'attached' })
@@ -1181,8 +1191,8 @@ async function bikeTab(page, name) {
   check('headset and power meter can be added', typeOptions.includes('Headset') && typeOptions.includes('Power meter'))
   await page.locator('.sheet').getByLabel('Name / label').fill('Not kept')
   // typed something: Cancel asks "Discard what you entered?"; No keeps the dialog and the text, Yes closes it
-  page.once('dialog', (d) => d.dismiss())
   await page.locator('.sheet-foot').getByRole('button', { name: 'Cancel' }).click()
+  await page.locator('.sheet.confirm .confirm-cancel').click()
   check('Cancel with typed text asks first; No keeps the dialog', (await page.locator('.sheet').getByLabel('Name / label').inputValue()) === 'Not kept')
   // a click outside the dialog never closes it (Dirk 2026-12-06: entered data was lost)
   await page.mouse.click(5, 300)
@@ -1369,8 +1379,8 @@ async function bikeTab(page, name) {
     await page.locator('.toast').filter({ hasText: 'Entry saved.' }).waitFor()
     await row.filter({ hasText: 'fresh wax pot' }).waitFor()
     check('log entry: Edit and Save change the entry', true)
-    page.once('dialog', (d) => d.accept())
     await row.getByRole('button', { name: 'Delete' }).click()
+    await confirmYes(page)
     await page.locator('.toast').filter({ hasText: 'Entry deleted' }).waitFor()
     await row.waitFor({ state: 'detached' })
     const deleted = logCard.locator('details.deleted-entries')
@@ -1394,7 +1404,7 @@ async function bikeTab(page, name) {
   phone.on('pageerror', (e) => consoleErrors.push(e.message))
   await phone.goto(BASE)
   await phone.locator('.task').first().waitFor({ state: 'attached' })   // overview loaded (tasks may sit in a folded group)
-  const navVisible = await phone.locator('.topbar nav').isVisible()
+  const navVisible = await phone.locator('.bottombar').isVisible()
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   check('mobile: bottom navigation visible, no horizontal overflow', navVisible && !overflow, `overflow=${overflow}`)
   await phone.screenshot({ path: path.join(OUT, '05-mobile-overview.png'), fullPage: true })
@@ -1461,8 +1471,8 @@ async function bikeTab(page, name) {
   await page.getByText(/No bikes|Add your first bike|Add bike/).first().waitFor()
   check('after the fresh start there are no bikes', (await page.getByRole('link', { name: /TIME NXR/ }).count()) === 0)
   await page.goto(BASE + '#/settings')
-  page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: /^Restore bikelog-.*kept-before-reset\.db$/ }).first().click()
+  await confirmYes(page)
   await page.locator('.toast').filter({ hasText: 'Restored' }).waitFor()
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).waitFor()

@@ -4,6 +4,7 @@ import { api } from '../api'
 import { when } from '../format'
 import { useApi } from '../hooks'
 import { Card, ErrorBox, Field, FormError, Loading, Tag } from './ui'
+import { confirmAction } from './ui/confirm'
 import { tr } from '../i18n'
 import { countsText, type StravaStatus } from '../strava'
 
@@ -138,8 +139,8 @@ export default function StravaSettings() {
             <button
               className="btn btn-small"
               disabled={busy || running}
-              onClick={() => {
-                if (window.confirm(tr('Disconnect Strava? Bike Log stops syncing and Strava access is revoked. All rides stay in Bike Log.')))
+              onClick={async () => {
+                if (await confirmAction({ title: tr('Disconnect Strava?'), message: tr('Bike Log stops syncing and Strava access is revoked. All rides stay in Bike Log.'), confirmLabel: tr('Disconnect'), danger: true }))
                   act(() => api.post<{ kept_rides: number }>('/strava/disconnect').then((r) => setNotice(tr('Disconnected. All {kept_rides} rides imported from Strava are kept.', { kept_rides: r.kept_rides }))))
               }}
             >

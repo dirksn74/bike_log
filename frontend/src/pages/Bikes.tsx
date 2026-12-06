@@ -20,6 +20,7 @@ import InstallHere from '../components/InstallHere'
 import { GroupedTasks } from '../components/TaskList'
 import { PressureNote, TireSetupSelect } from '../components/TireSetup'
 import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Sheet, StatusBadge, Tag } from '../components/ui'
+import { confirmAction } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { centsInput, certaintyLabel, duration, euro, km, slotName, toCents, today, usageText, when } from '../format'
 import { BIKE_TABS, useCrumb } from '../crumbs'
@@ -741,7 +742,7 @@ function RetireBike({ bike, onRetired }: { bike: BikeDetail; onRetired: () => vo
     }
   }
   async function del() {
-    if (!window.confirm(tr('Delete {name} for good? This cannot be undone.', { name: bike.name }))) return
+    if (!(await confirmAction({ title: tr('Delete {name} for good?', { name: bike.name }), message: tr('This cannot be undone.'), confirmLabel: tr('Delete bike'), danger: true }))) return
     try {
       await api.del(`/bikes/${bike.id}`)
       toast(`${bike.name} deleted.`)
