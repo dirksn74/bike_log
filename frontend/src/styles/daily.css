@@ -1,0 +1,616 @@
+/* Phase 2, daily work (docs/ux-redesign/IMPLEMENTATION_PLAN.md): page heads, ⋯ menus, filter chips,
+   task rows, the garage on Home, bike photos and the ride activity list. */
+@layer components {
+  /* ---------- page head: title left, at most one filled button ---------- */
+  .page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-5);
+  }
+  .page-title {
+    margin: 0;
+    font-size: var(--fs-page);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .page-actions {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .page-actions .btn .icon,
+  .btn > svg {
+    flex: none;
+  }
+  .btn-icon {
+    width: var(--control-h-sm);
+    min-width: var(--control-h-sm);
+    padding: 0;
+    justify-content: center;
+  }
+  .btn-log {
+    background: var(--surface);
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    font-weight: 650;
+  }
+  .btn-log:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-hover);
+    text-decoration: none;
+  }
+  .count {
+    display: inline-block;
+    min-width: 1.5rem;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--neutral-bg);
+    color: var(--neutral);
+    font-size: var(--fs-meta);
+    font-weight: 700;
+    text-align: center;
+    vertical-align: 2px;
+  }
+  .count-bad {
+    background: var(--due-bg);
+    color: var(--due);
+  }
+  .more-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-top: var(--space-3);
+    font-weight: 600;
+    font-size: var(--fs-small);
+  }
+  .all-clear {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--ok);
+    font-weight: 600;
+    margin: 0;
+  }
+  .footnote.span-2 {
+    grid-column: 1 / -1;
+  }
+
+  /* ---------- ⋯ menu ---------- */
+  .menu-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .menu-pop {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    min-width: 12rem;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-1);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+  .menu-pop > button,
+  .menu-pop > a {
+    display: block;
+    text-align: left;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: var(--fs-small);
+    color: var(--text);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .menu-pop > button:hover,
+  .menu-pop > a:hover,
+  .menu-pop > button:focus-visible,
+  .menu-pop > a:focus-visible {
+    background: var(--surface-hover);
+    text-decoration: none;
+  }
+
+  /* ---------- filter bar: bike picker + chips ---------- */
+  .fbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: var(--space-4);
+  }
+  .fselect select {
+    border-radius: 999px;
+    min-height: 2.25rem;
+    padding: 0 var(--space-8) 0 var(--space-3);
+    font-weight: 550;
+  }
+  .fchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 2.25rem;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-small);
+    font-weight: 550;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .fchip:hover {
+    border-color: var(--text-secondary);
+  }
+  .fchip-on,
+  .fchip-on:hover {
+    background: var(--text);
+    border-color: var(--text);
+    color: #fff;
+  }
+  .fchip-n {
+    font-weight: 700;
+  }
+
+  /* ---------- task rows: action, part · bike, urgency, why; one Log button + ⋯ ---------- */
+  .task {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  .task-main {
+    flex: 1 1 auto;
+  }
+  .task-body {
+    min-width: 0;
+  }
+  .task-main > .badge {
+    flex: none;
+    min-width: 5.5rem;
+    text-align: center;
+  }
+  .task-title {
+    font-size: var(--fs-subtitle);
+  }
+  .task-where {
+    font-size: var(--fs-small);
+    color: var(--text-secondary);
+  }
+  .task-where a {
+    font-weight: 550;
+  }
+  .task-urgency {
+    font-size: var(--fs-small);
+    font-weight: 650;
+    margin-top: 2px;
+  }
+  .task-urgency-bad {
+    color: var(--due);
+  }
+  .task-urgency-warn {
+    color: var(--soon);
+  }
+  .task-why-wrap {
+    margin-top: 2px;
+  }
+  .task-actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .task-bike-group + .task-bike-group {
+    margin-top: var(--space-4);
+  }
+  .task-bike-head {
+    font-size: var(--fs-meta);
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin: 0;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ---------- Home: the garage ---------- */
+  .garage {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-3);
+  }
+  .garage-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 400;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .garage-card:hover {
+    text-decoration: none;
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-pop);
+  }
+  .garage-card .bike-photo {
+    aspect-ratio: 16 / 9;
+    border-radius: 0;
+  }
+  .garage-info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+  .garage-name {
+    font-size: var(--fs-subtitle);
+    font-weight: 650;
+  }
+  .garage-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .garage-km {
+    font-size: var(--fs-meta);
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: var(--fs-meta);
+    font-weight: 650;
+  }
+  .pill-bad {
+    background: var(--due-bg);
+    color: var(--due);
+  }
+  .pill-warn {
+    background: var(--soon-bg);
+    color: var(--soon);
+  }
+  .pill-ok {
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .coming-up li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  /* ---------- bike photos ---------- */
+  .bike-photo {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius);
+    background: var(--surface-subtle);
+  }
+  .bike-photo-empty {
+    display: grid;
+    place-items: center;
+    color: var(--border-strong);
+    background: linear-gradient(135deg, var(--surface-subtle), var(--neutral-bg));
+  }
+  .bike-hero {
+    display: flex;
+    gap: var(--space-6);
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-2);
+  }
+  .bike-hero-photo {
+    width: 280px;
+    max-width: 100%;
+    flex: none;
+  }
+  .bike-photo-actions {
+    display: flex;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+    font-size: var(--fs-small);
+  }
+  .bike-hero > .stats {
+    flex: 1 1 18rem;
+    align-self: center;
+  }
+  .tile-bike {
+    padding-top: 0;
+    overflow: hidden;
+  }
+  .tile-bike > .tile-photo {
+    aspect-ratio: 16 / 9;
+    border-radius: 0;
+    margin: 0 calc(-1 * var(--space-5)) var(--space-2);
+    width: calc(100% + 2 * var(--space-5));
+  }
+  .tile > strong:first-of-type {
+    font-size: var(--fs-subtitle);
+    font-weight: 650;
+  }
+  .tile > strong:first-of-type + span {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- rides: desktop table, selection bar, phone activity list ---------- */
+  .card-flush {
+    padding: var(--space-1) var(--space-5);
+  }
+  .ride-title-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+  }
+  .ride-title-cell .linklike {
+    font-weight: 600;
+    text-align: left;
+  }
+  .bike-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px dashed transparent;
+    background: none;
+    border-radius: var(--radius-sm);
+    padding: 2px 6px;
+    margin-left: -7px;
+    font: inherit;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .bike-cell svg {
+    color: var(--text-secondary);
+    opacity: 0;
+  }
+  tr:hover .bike-cell,
+  .bike-cell:focus-visible {
+    border-color: var(--border-strong);
+  }
+  tr:hover .bike-cell svg,
+  .bike-cell:focus-visible svg {
+    opacity: 1;
+  }
+  .table .col-check {
+    width: 2.5rem;
+  }
+  .table tr.row-on td {
+    background: var(--accent-soft);
+  }
+  .select-bar {
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--space-2));
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+    background: var(--text);
+    color: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+  }
+  .select-bar .select-all {
+    flex: 1 1 auto;
+    font-weight: 650;
+    color: #fff;
+  }
+  .select-bar select {
+    max-width: 14rem;
+  }
+  .select-bar .btn-ghost {
+    color: #fff;
+  }
+  .ride-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    background: var(--neutral-bg);
+    color: var(--text-secondary);
+  }
+  .ride-icon-out {
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .ride-icon-sm {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .ride-month-head {
+    font-size: var(--fs-meta);
+    font-weight: 700;
+    color: var(--text-secondary);
+    margin: 0;
+    padding: var(--space-4) 0 var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .ride-month ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ride-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+  .ride-month:last-child .ride-item:last-child {
+    border-bottom: 0;
+  }
+  .ride-item.excluded {
+    opacity: 0.7;
+  }
+  .ride-item-on {
+    background: var(--accent-soft);
+  }
+  .ride-check {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+  }
+  .ride-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-3) 0;
+    background: none;
+    border: 0;
+    font: inherit;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+  }
+  .ride-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ride-name {
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ride-meta {
+    font-size: var(--fs-meta);
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ride-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .ride-tags:empty {
+    display: none;
+  }
+  .ride-num {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ride-num span {
+    font-size: var(--fs-meta);
+    color: var(--text-secondary);
+  }
+
+  /* ---------- phone ---------- */
+  @media (max-width: 760px) {
+    .hide-phone {
+      display: none;
+    }
+    .page-head {
+      margin-bottom: var(--space-3);
+    }
+    .page-title {
+      /* the phone header already names the page */
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .page-actions {
+      margin-left: auto;
+    }
+    .page-actions .btn {
+      white-space: nowrap;
+    }
+    .task {
+      gap: var(--space-3);
+    }
+    .task-main > .badge {
+      min-width: 0;
+      align-self: flex-start;
+    }
+    /* the urgency line already says "197 km overdue": no second word for the same thing */
+    .task-overdue .task-main > .badge,
+    .task-due .task-main > .badge,
+    .task-due_soon .task-main > .badge {
+      display: none;
+    }
+    .fbar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-left: calc(-1 * var(--space-4));
+      margin-right: calc(-1 * var(--space-4));
+      padding: 0 var(--space-4) var(--space-1);
+      scrollbar-width: none;
+    }
+    .fbar > * {
+      flex: none;
+    }
+    .garage {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      margin: 0 calc(-1 * var(--space-4));
+      padding: 0 var(--space-4) var(--space-1);
+      scrollbar-width: none;
+    }
+    .garage-card {
+      flex: 0 0 min(78%, 280px);
+      scroll-snap-align: start;
+    }
+    .card-flush {
+      padding: 0 var(--space-4);
+    }
+    .bike-hero-photo {
+      width: 100%;
+    }
+    .select-bar {
+      position: fixed;
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      margin: 0;
+      border-radius: 0;
+      padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+    }
+    .select-bar select {
+      max-width: 9rem;
+      min-height: 2.5rem;
+    }
+  }
+}

@@ -98,7 +98,7 @@ CSV column names.
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.13, FastAPI, Pydantic 2, SQLAlchemy 2.1, Alembic, SQLite (WAL, `BEGIN IMMEDIATE` writes) |
-| Frontend | React 19 + TypeScript + Vite, React Router (hash routes `#/...`), plain CSS in layers (`frontend/src/styles/`: tokens, base, pages, components, shell, print; always light, no dark mode; design system in docs/ux-redesign/DESIGN_SYSTEM.md) |
+| Frontend | React 19 + TypeScript + Vite, React Router (hash routes `#/...`), plain CSS in layers (`frontend/src/styles/`: tokens, base, pages, components (+ daily.css for phase 2 page heads, ⋯ menus, chips, task rows, garage, ride list), shell, print; always light, no dark mode; design system in docs/ux-redesign/DESIGN_SYSTEM.md) |
 | Packaging | PyInstaller one-folder build (`BikeLog.exe`), optional Inno Setup per-user installer |
 | Tests | pytest (backend, against a real SQLite DB, no mocks of our own code), Playwright browser script (`e2e/smoke.cjs`) |
 
@@ -440,6 +440,8 @@ the choices of the incident's ride). e2e helpers `setupItem`, `openGroups`, `ope
 | Bike odometer when tracking started: set, change, mark as known; 0 km is always known | inventory.set_starting_usage, frames.follow_bike_start, migration 0025 | bike page → `OdometerEdit` (Mark as known / Change odometer); Add bike form | DECISIONS 151 |
 | Look and feel (top bar, orange accent, cards, stat blocks; phone bottom tab bar) | n/a | App.tsx (skeleton), index.css (tokens on :root) | docs/ui-style.md, DECISIONS 100 |
 | UI/UX redesign (planned in phases, Dirk 2026-12-06): plan, feature inventory = regression checklist, design system, decisions, progress | n/a | frontend only, no API/DB change | docs/ux-redesign/ (read IMPLEMENTATION_PLAN.md and PROGRESS.md first; keep FEATURE_INVENTORY.md ticked) |
+| Bike photo (DECISIONS 156) | `bike.photo` (migration 0026), files in attachments/bikes/ | PUT/DELETE/GET /api/bikes/{id}/photo, `photo_url` on bike summaries | services/bike_photos.py, components/BikePhoto.tsx + useBikePhoto.tsx; tests/test_bike_photo.py |
+| Task rows, Home garage, Maintenance chips, Rides list/select mode (DECISIONS 157) | n/a | none | components/TaskList.tsx + taskText.ts + ui/MoreMenu.tsx, pages/Overview.tsx, Maintenance.tsx (`?tab=log`, `?show=`), Rides.tsx (`useIsPhone`: list on phones, table otherwise; Select mode; e2e presses Select first) |
 | Screen order (needs doing → state → history), reminder grouping, two-line reasons with "more", part page More… menu | n/a | TaskList.tsx (`GroupedTasks`, `Why`), Overview.tsx, Maintenance.tsx, Bikes.tsx, Inventory.tsx | docs/ui-style.md "Screen order", DECISIONS 121 |
 | Journal | journal.py | components/Journal.tsx (bike and part pages) | DECISIONS 35 |
 | Timeline (bike tab, part page fold): every record in date order with bike km and part km (≈/≥ status), filters, CSV export | services/timeline.py (`bike_timeline`, `component_timeline`, `to_csv`) | components/Timeline.tsx (`Timeline`, `FoldedTimeline`), Bikes.tsx tab `timeline`, Inventory.tsx | DECISIONS 142; PHP: app/timeline.php, route `timeline` |

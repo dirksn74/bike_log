@@ -5,19 +5,19 @@ import { IncidentList, RideIncidents } from "../components/Incidents";
 import Punctures from "../components/Punctures";
 import { countsText, type StravaStatus } from "../strava";
 import {
-  Card,
   ChangeNotice,
   Empty,
   ErrorBox,
   Field,
   FormError,
+  Icon,
   Loading,
   Sheet,
   Tag,
 } from "../components/ui";
 import { useApp } from "../context";
-import { duration, km, slotName, today, when } from "../format";
-import { useApi } from "../hooks";
+import { clock, dayShort, duration, hm, km, monthTitle, slotName, today, when } from "../format";
+import { useApi, useIsPhone } from "../hooks";
 import type {
   Bike,
   Change,
@@ -677,9 +677,7 @@ export function RideDetailView({
 }
 
 const RIDE_TABS: [string, string][] = [
-  ["active", tr('Rides')],
-  ["unassigned", tr('No bike')],
-  ["removed", tr('Removed rides')],
+  ["rides", tr('Rides')],
   ["incidents", tr('Incidents')],
   ["punctures", tr('Punctures')],
 ];
@@ -689,15 +687,21 @@ function BikeSelect({
   bikes,
   onChange,
   label,
+  autoFocus,
+  onBlur,
 }: {
   value: number | null;
   bikes: Bike[];
   onChange: (id: number | null) => void;
   label: string;
+  autoFocus?: boolean;
+  onBlur?: () => void;
 }) {
   return (
     <select
       aria-label={label}
+      autoFocus={autoFocus}
+      onBlur={onBlur}
       value={value ?? ""}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
@@ -822,29 +826,158 @@ function StravaSyncButton({ onResult }: { onResult: (r: { text: string; error: b
   );
 }
 
+// One ride's tags: indoor/outdoor, wet, incidents, source, flags, removed (same words on phone and desktop).
+function RideTags({ r, kind = true }: { r: RideRow; kind?: boolean }) {
+  return (
+    <>
+      {r.removed && (
+        <Tag>
+          {r.status === "SOURCE_DELETED" ? tr('deleted at source') : tr('removed')}
+        </Tag>
+      )}
+      {kind && r.outdoor && <Tag tone="good">{tr('outdoor')}</Tag>}
+      {!r.outdoor && <Tag tone="info">{tr('indoor')}</Tag>}
+      {r.conditions === "WET" && <Tag tone="info">{tr('wet')}</Tag>}
+      {r.incidents > 0 && (
+        <Tag tone="bad">{trn('{n} incident', '{n} incidents', r.incidents)}</Tag>
+      )}
+      {r.source_kind !== "MANUAL" && <Tag>{r.source_kind.toLowerCase()}</Tag>}
+      {r.flags.map((f, i) => (
+        <Tag key={i} tone="warn" title={f.detail}>
+          {codeText(f.code)}
+        </Tag>
+      ))}
+    </>
+  );
+}
+
+const rideName = (r: RideRow) => r.name || tr('Ride');
+const rideWhen = (r: RideRow) =>
+  r.start_time_utc && !r.date_only
+    ? `${dayShort(r.start_time_utc, false)} · ${clock(r.start_time_utc)}`
+    : dayShort(r.ride_date, true);
+
+/**
+ * Phone: an activity list, newest first, grouped by month. A tap opens the ride; in select mode a tap
+ * ticks it instead. Nothing is edited in the list itself (bike changes happen in the ride or in the
+ * selection bar), so the list never needs to scroll sideways.
+ */
+function RideList({
+  rows,
+  selecting,
+  selected,
+  canSelect,
+  onToggle,
+  onOpen,
+}: {
+  rows: RideRow[];
+  selecting: boolean;
+  selected: Set<number>;
+  canSelect: (r: RideRow) => boolean;
+  onToggle: (id: number) => void;
+  onOpen: (id: number) => void;
+}) {
+  const months: [string, RideRow[]][] = [];
+  for (const r of rows) {
+    const k = r.ride_date.slice(0, 7);
+    const last = months[months.length - 1];
+    if (last && last[0] === k) last[1].push(r);
+    else months.push([k, [r]]);
+  }
+  return (
+    <div className="ride-list">
+      {months.map(([m, list]) => (
+        <section key={m} className="ride-month">
+          <h3 className="ride-month-head">{monthTitle(m + "-01")}</h3>
+          <ul>
+            {list.map((r) => {
+              const on = selected.has(r.id);
+              const tick = selecting && canSelect(r);
+              return (
+                <li key={r.id} className={`ride-item ${r.removed ? "excluded" : ""} ${on ? "ride-item-on" : ""}`}>
+                  {selecting && (
+                    <input
+                      type="checkbox"
+                      className="ride-check"
+                      disabled={!canSelect(r)}
+                      aria-label={tr('Select {x} {ride_date}', { x: rideName(r), ride_date: r.ride_date })}
+                      checked={on}
+                      onChange={() => onToggle(r.id)}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="ride-open"
+                    onClick={() => (tick ? onToggle(r.id) : selecting ? undefined : onOpen(r.id))}
+                  >
+                    <span className={`ride-icon ${r.outdoor ? "ride-icon-out" : ""}`} title={r.outdoor ? tr('outdoor') : tr('indoor')}>
+                      <Icon name={r.outdoor ? "bike" : "activity"} label={r.outdoor ? tr('outdoor') : tr('indoor')} />
+                    </span>
+                    <span className="ride-main">
+                      <span className="ride-name">{rideName(r)}</span>
+                      <span className="ride-meta">
+                        {rideWhen(r)} · {r.bike ?? tr('no bike')}
+                      </span>
+                      <span className="ride-tags">
+                        <RideTags r={r} kind={false} />
+                      </span>
+                    </span>
+                    <span className="ride-num">
+                      <strong>{km(r.distance_km)}</strong>
+                      <span>{hm(r.duration_s)}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+type View = "active" | "review" | "unassigned" | "removed";
+
 export default function RidesPage() {
   const { toast } = useApp();
+  const phone = useIsPhone();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") ?? "active";
+  const raw = params.get("tab") ?? "active";
+  // old links keep working: ?tab=unassigned / ?tab=removed are views of the Rides tab
+  const section = raw === "incidents" || raw === "punctures" ? raw : "rides";
+  const view: View = (["active", "review", "unassigned", "removed"].includes(raw) ? raw : "active") as View;
   const [bike, setBike] = useState("");
-  const [flagged, setFlagged] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkBike, setBulkBike] = useState<number | null>(null);
   const [removing, setRemoving] = useState<number[] | null>(null);
+  const [editBike, setEditBike] = useState<number | null>(null);
   const bikes = useApi<Bike[]>("/bikes");
-  const query = `/rides?limit=300&view=${tab === "removed" ? "removed" : "active"}${tab === "unassigned" ? "&unassigned=true" : ""}${bike && tab !== "unassigned" ? `&bike_id=${bike}` : ""}${flagged ? "&flagged=true" : ""}`;
+  const query =
+    section !== "rides"
+      ? null
+      : `/rides?limit=300&view=${view === "removed" ? "removed" : "active"}${view === "unassigned" ? "&unassigned=true" : ""}${bike && view !== "unassigned" ? `&bike_id=${bike}` : ""}${view === "review" ? "&flagged=true" : ""}`;
   const { data, error, loading, reload } = useApi<RideRow[]>(query);
   const [adding, setAdding] = useState(false);
   const open = params.get("open");
   const go = (next: Record<string, string>) =>
-    setParams({ ...(tab !== "active" ? { tab } : {}), ...next });
+    setParams({ ...(raw !== "active" ? { tab: raw } : {}), ...next });
   const close = () => go({});
   const [syncResult, setSyncResult] = useState<{ text: string; error: boolean } | null>(null);
   const changed = (c: Change | null) => {
     if (c?.notice) toast(c.notice);
     reload();
   };
-  useEffect(() => setSelected(new Set()), [query]);
+  useEffect(() => {
+    setSelected(new Set());
+    setSelecting(false);
+  }, [query]);
+  // phone: while selecting, the selection bar takes the place of the bottom navigation
+  useEffect(() => {
+    document.body.classList.toggle("selecting", selecting);
+    return () => document.body.classList.remove("selecting");
+  }, [selecting]);
 
   async function assign(ids: number[], bikeId: number | null) {
     try {
@@ -898,26 +1031,46 @@ export default function RidesPage() {
   };
   const allBikes = bikes.data ?? [];
   // in Removed rides only rides you removed can be ticked (a ride deleted at the source stays out)
-  const selectable = (data ?? []).filter(
-    (r) => tab !== "removed" || r.inclusion === "EXCLUDED",
+  const canSelect = (r: RideRow) => view !== "removed" || r.inclusion === "EXCLUDED";
+  const selectable = (data ?? []).filter(canSelect);
+  const allTicked = selected.size > 0 && selected.size === selectable.length;
+  const tickAll = (on: boolean) => setSelected(on ? new Set(selectable.map((r) => r.id)) : new Set());
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
+  const viewChip = (k: View, label: string) => (
+    <button
+      key={k}
+      type="button"
+      className={`fchip ${view === k ? "fchip-on" : ""}`}
+      aria-pressed={view === k}
+      onClick={() => setParams(k === "active" ? {} : { tab: k })}
+    >
+      {label}
+    </button>
   );
   return (
-    <Card
-      title={tr('Rides')}
-      actions={
-        <>
+    <div className="rides-page">
+      <div className="page-head">
+        <h1 className="page-title">{tr('Rides')}</h1>
+        <div className="page-actions">
+          {section === "rides" && !!data?.length && (
+            <button className={`btn ${selecting ? "btn-ghost" : ""}`} aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              {selecting ? tr('Done') : tr('Select')}
+            </button>
+          )}
+          <button className="btn btn-primary" onClick={() => setAdding(true)} aria-label={tr('Add ride')} title={tr('Add ride')}>
+            <Icon name="plus" /> <span className="hide-phone">{tr('Add ride')}</span>
+          </button>
           <StravaSyncButton
             onResult={(r) => {
               setSyncResult(r);
               if (r && !r.error) reload();
             }}
           />
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
-            {tr('Add ride')}
-          </button>
-        </>
-      }
-    >
+        </div>
+      </div>
       {syncResult && (
         <p className={syncResult.error ? "form-error" : "notice"} role="status">
           {syncResult.text}{" "}
@@ -929,95 +1082,78 @@ export default function RidesPage() {
           <button
             key={k}
             role="tab"
-            aria-selected={tab === k}
-            className={`tab ${tab === k ? "tab-on" : ""}`}
-            onClick={() => setParams(k === "active" ? {} : { tab: k })}
+            aria-selected={section === k}
+            className={`tab ${section === k ? "tab-on" : ""}`}
+            onClick={() => setParams(k === "rides" ? {} : { tab: k })}
           >
             {l}
           </button>
         ))}
       </div>
-      {tab === "removed" && (
-        <p className="small muted">
-          {tr('Removed rides count no kilometres and are never imported again from Strava or a CSV file. Restore one to count it again.')}
-        </p>
-      )}
-      {tab === "unassigned" && (
-        <p className="small muted">
-          {tr('Rides without a bike count for no part. Pick the bike for each ride, or tick several and assign them together.')}
-        </p>
-      )}
-      {tab === "incidents" && <IncidentList bikes={allBikes} />}
-      {tab === "punctures" && <Punctures />}
-      {tab !== "incidents" && tab !== "punctures" && (
+      {section === "incidents" && <IncidentList bikes={allBikes} />}
+      {section === "punctures" && <Punctures />}
+      {section === "rides" && (
         <>
-          <div className="filters">
-            {tab !== "unassigned" && (
-              <select
-                value={bike}
-                onChange={(e) => setBike(e.target.value)}
-                aria-label={tr('Filter by bike')}
-              >
-                <option value="">{tr('All bikes')}</option>
-                {allBikes.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+          <div className="fbar">
+            {view !== "unassigned" && (
+              <label className="fselect">
+                <select
+                  value={bike}
+                  onChange={(e) => setBike(e.target.value)}
+                  aria-label={tr('Filter by bike')}
+                >
+                  <option value="">{tr('All bikes')}</option>
+                  {allBikes.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={flagged}
-                onChange={(e) => setFlagged(e.target.checked)}
-              />{" "}
-              {tr('Only rides to review')}
-            </label>
+            {viewChip("active", tr('All rides'))}
+            {viewChip("review", tr('To review'))}
+            {viewChip("unassigned", tr('No bike'))}
+            {viewChip("removed", tr('Removed rides'))}
           </div>
-          {tab === "removed" && selected.size > 0 && (
-            <div className="bulk-bar">
-              <span>{selected.size} {tr('selected')}</span>
-              <button
-                className="btn btn-primary btn-small"
-                onClick={() => restoreMany([...selected])}
-              >
-                {tr('Restore rides')}
-              </button>
-              <button
-                className="btn btn-small"
-                onClick={() => setSelected(new Set())}
-              >
-                {tr('Clear')}
-              </button>
-            </div>
+          {view === "removed" && (
+            <p className="small muted">
+              {tr('Removed rides count no kilometres and are never imported again from Strava or a CSV file. Restore one to count it again.')}
+            </p>
           )}
-          {tab !== "removed" && selected.size > 0 && (
-            <div className="bulk-bar">
-              <span>{selected.size} {tr('selected')}</span>
-              <BikeSelect
-                label={tr('Bike for selected rides')}
-                value={bulkBike}
-                bikes={allBikes.filter((b) => b.status === "ACTIVE")}
-                onChange={setBulkBike}
-              />
-              <button
-                className="btn btn-primary btn-small"
-                onClick={() => assign([...selected], bulkBike)}
-              >
-                {bulkBike ? tr('Assign bike') : tr('Remove bike')}
-              </button>
-              <button
-                className="btn btn-danger btn-small"
-                onClick={() => setRemoving([...selected])}
-              >
-                {tr('Remove rides')}
-              </button>
-              <button
-                className="btn btn-small"
-                onClick={() => setSelected(new Set())}
-              >
-                {tr('Clear')}
+          {view === "unassigned" && (
+            <p className="small muted">
+              {tr('Rides without a bike count for no part. Pick the bike for each ride, or tick several and assign them together.')}
+            </p>
+          )}
+          {selecting && (
+            <div className="bulk-bar select-bar" role="region" aria-label={tr('Selected rides')}>
+              <label className="check select-all">
+                <input type="checkbox" aria-label={tr('Select all rides')} checked={allTicked} onChange={(e) => tickAll(e.target.checked)} />
+                <span>{tr('{n} selected', { n: selected.size })}</span>
+              </label>
+              {view === "removed" ? (
+                <button className="btn btn-primary btn-small" disabled={!selected.size} onClick={() => restoreMany([...selected])}>
+                  {tr('Restore rides')}
+                </button>
+              ) : (
+                <>
+                  <BikeSelect
+                    label={tr('Bike for selected rides')}
+                    value={bulkBike}
+                    bikes={allBikes.filter((b) => b.status === "ACTIVE")}
+                    onChange={setBulkBike}
+                  />
+                  <button className={`btn btn-small ${bulkBike ? "btn-primary" : ""}`} disabled={!selected.size} onClick={() => assign([...selected], bulkBike)}>
+                    {bulkBike ? tr('Assign bike') : tr('Remove bike')}
+                  </button>
+                  <button className="btn btn-danger btn-small" disabled={!selected.size} onClick={() => setRemoving([...selected])}>
+                    {tr('Remove rides')}
+                  </button>
+                </>
+              )}
+              <button className="btn btn-small btn-ghost hide-phone" onClick={stopSelecting}>
+                {tr('Done')}
               </button>
             </div>
           )}
@@ -1026,44 +1162,42 @@ export default function RidesPage() {
           {data && data.length === 0 && (
             <Empty
               title={
-                tab === "removed"
+                view === "removed"
                   ? tr('No removed rides')
-                  : tab === "unassigned"
+                  : view === "unassigned"
                     ? tr('Every ride has a bike')
-                    : flagged
+                    : view === "review"
                       ? tr('No rides need review')
                       : tr('No rides yet')
               }
             >
-              {tab === "active" &&
-                !flagged &&
+              {view === "active" &&
                 tr('Add a ride (bike, date and distance are enough), import a CSV or connect Strava under Settings.')}
             </Empty>
           )}
-          {data && data.length > 0 && (
+          {data && data.length > 0 && phone && (
+            <section className="card card-flush">
+              <RideList
+                rows={data}
+                selecting={selecting}
+                selected={selected}
+                canSelect={canSelect}
+                onToggle={toggle}
+                onOpen={(id) => go({ open: String(id) })}
+              />
+            </section>
+          )}
+          {data && data.length > 0 && !phone && (
+            <section className="card card-flush">
             <table className="table rides">
               <thead>
                 <tr>
-                  {(
-                    <th>
-                      <input
-                        type="checkbox"
-                        aria-label={tr('Select all rides')}
-                        checked={selected.size > 0 && selected.size === selectable.length}
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked
-                              ? new Set(selectable.map((r) => r.id))
-                              : new Set(),
-                          )
-                        }
-                      />
-                    </th>
-                  )}
+                  {selecting && <th className="col-check" aria-label={tr('Selected')} />}
+                  <th>{tr('Ride')}</th>
                   <th>{tr('Date')}</th>
-                  <th>{tr('Name')}</th>
                   <th>{tr('Bike')}</th>
                   <th className="num">{tr('Distance')}</th>
+                  <th className="num">{tr('Time')}</th>
                   <th>{tr('Notes')}</th>
                 </tr>
               </thead>
@@ -1071,34 +1205,53 @@ export default function RidesPage() {
                 {data.map((r) => (
                   <tr
                     key={r.id}
-                    className={r.removed ? "excluded" : ""}
-                    onClick={() => go({ open: String(r.id) })}
+                    className={`${r.removed ? "excluded" : ""} ${selected.has(r.id) ? "row-on" : ""}`}
+                    onClick={() => (selecting ? canSelect(r) && toggle(r.id) : go({ open: String(r.id) }))}
                   >
-                    {(
-                      <td onClick={(e) => e.stopPropagation()}>
+                    {selecting && (
+                      <td className="col-check" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
-                          disabled={tab === "removed" && r.inclusion !== "EXCLUDED"}
+                          disabled={!canSelect(r)}
                           aria-label={tr('Select {x} {ride_date}', { x: r.name || "ride", ride_date: r.ride_date })}
                           checked={selected.has(r.id)}
                           onChange={() => toggle(r.id)}
                         />
                       </td>
                     )}
-                    <td>{when(r.start_time_utc ?? r.ride_date)}</td>
-                    <td>
-                      <button className="linklike">{r.name || tr('Ride')}</button>
+                    <td className="ride-title-cell">
+                      <span className={`ride-icon ride-icon-sm ${r.outdoor ? "ride-icon-out" : ""}`} aria-hidden>
+                        <Icon name={r.outdoor ? "bike" : "activity"} size={16} />
+                      </span>
+                      <button className="linklike">{rideName(r)}</button>
                     </td>
+                    <td className="nowrap">{when(r.start_time_utc ?? r.ride_date)}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       {r.removed ? (
                         (r.bike ?? "—")
-                      ) : (
+                      ) : editBike === r.id ? (
                         <BikeSelect
                           label={tr('Bike for {x} {ride_date}', { x: r.name || "ride", ride_date: r.ride_date })}
                           value={r.bike_id}
                           bikes={allBikes}
-                          onChange={(id) => assign([r.id], id)}
+                          autoFocus
+                          onBlur={() => setEditBike(null)}
+                          onChange={(id) => {
+                            setEditBike(null);
+                            assign([r.id], id);
+                          }}
                         />
+                      ) : (
+                        <button
+                          type="button"
+                          className="bike-cell"
+                          aria-label={tr('Change bike for {x} {ride_date}', { x: r.name || "ride", ride_date: r.ride_date })}
+                          title={tr('Change bike')}
+                          onClick={() => setEditBike(r.id)}
+                        >
+                          {r.bike ?? <span className="muted">{tr('— no bike —')}</span>}
+                          <Icon name="edit" size={14} />
+                        </button>
                       )}
                       {r.bike_overridden && (
                         <span
@@ -1115,60 +1268,35 @@ export default function RidesPage() {
                       )}
                     </td>
                     <td className="num">{km(r.distance_km)}</td>
+                    <td className="num">{hm(r.duration_s)}</td>
                     <td>
                       <div className="ride-notes-cell">
-                      <span className="ride-note-badges">
-                      {r.removed && (
-                        <Tag>
-                          {r.status === "SOURCE_DELETED"
-                            ? tr('deleted at source')
-                            : "removed"}
-                        </Tag>
-                      )}
-                      {r.removed && r.inclusion === "EXCLUDED" && (
-                        <button
-                          className="btn btn-small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            restore(r.id);
-                          }}
-                        >
-                          {tr('Restore')}
-                        </button>
-                      )}
-                      {r.outdoor ? (
-                        <Tag tone="good">{tr('outdoor')}</Tag>
-                      ) : (
-                        <Tag tone="info">{tr('indoor')}</Tag>
-                      )}
-                      {r.conditions === "WET" && <Tag tone="info">{tr('wet')}</Tag>}
-                      {r.incidents > 0 && (
-                        <Tag tone="bad">
-                          {r.incidents === 1
-                            ? tr('1 incident')
-                            : `${r.incidents} incidents`}
-                        </Tag>
-                      )}
-                      {r.source_kind !== "MANUAL" && (
-                        <Tag>{r.source_kind.toLowerCase()}</Tag>
-                      )}
-                      {r.flags.map((f, i) => (
-                        <Tag key={i} tone="warn" title={f.detail}>
-                          {codeText(f.code)}
-                        </Tag>
-                      ))}
-                      </span>
-                      {r.notes && (
-                        <span className="small muted ride-note-snippet" title={r.notes}>
-                          {r.notes.length > 60 ? `${r.notes.slice(0, 60)}…` : r.notes}
+                        <span className="ride-note-badges">
+                          <RideTags r={r} />
+                          {r.removed && r.inclusion === "EXCLUDED" && (
+                            <button
+                              className="btn btn-small"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                restore(r.id);
+                              }}
+                            >
+                              {tr('Restore')}
+                            </button>
+                          )}
                         </span>
-                      )}
+                        {r.notes && (
+                          <span className="small muted ride-note-snippet" title={r.notes}>
+                            {r.notes.length > 60 ? `${r.notes.slice(0, 60)}…` : r.notes}
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </section>
           )}
         </>
       )}
@@ -1200,6 +1328,6 @@ export default function RidesPage() {
           <RideDetailView id={Number(open)} onChanged={changed} />
         </Sheet>
       )}
-    </Card>
+    </div>
   );
 }

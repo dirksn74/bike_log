@@ -87,3 +87,26 @@ export function centsInput(cents: number | null | undefined): string {
 export function setupLabel(setups: { code: string; label: string }[], code: string | null): string {
   return setups.find((s) => s.code === code)?.label ?? tr('not set')
 }
+
+/** "Sat, Dec 5" / "Sa., 5. Dez." for a ride list row (date-only rides stay date-only, no invented time). */
+export function dayShort(value: string, dateOnly: boolean): string {
+  if (dateOnly || value.length === 10) return new Date(value.slice(0, 10) + 'T12:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
+  return new Date(value).toLocaleDateString(locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/** Clock time of an instant in the user's timezone ("18:30" / "6:30 PM"). */
+export function clock(value: string): string {
+  return new Date(value).toLocaleTimeString(locale, { timeZone: tz, hour: '2-digit', minute: '2-digit' })
+}
+
+/** "December 2026" / "Dezember 2026" from a YYYY-MM-DD date. */
+export function monthTitle(date: string): string {
+  return new Date(date.slice(0, 7) + '-15T12:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC', month: 'long', year: 'numeric' })
+}
+
+/** "1:05 h" for a ride's moving time; "—" when unknown. */
+export function hm(s: number | null | undefined): string {
+  if (!s) return '—'
+  const t = Math.round(s / 60)
+  return `${Math.floor(t / 60)}:${(t % 60).toString().padStart(2, '0')} h`
+}

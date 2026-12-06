@@ -1141,7 +1141,7 @@ function FrameHistoryCard({ h, kind }: { h: FrameHistory; kind: string }) {
           {tr('Inspections (')}{h.inspections.length}){h.inspections[0] ? tr(' · last {performed_on}', { performed_on: when(h.inspections[0].performed_on) }) : ''}
         </summary>
         {h.inspections.length === 0 ? (
-          <p className="small muted">{tr('None recorded. Record one on the bike with "Record work done" → Frame and fork inspection.')}</p>
+          <p className="small muted">{tr('None recorded. Record one on the bike with "Record maintenance" → Frame and fork inspection.')}</p>
         ) : (
           <ul className="list">
             {h.inspections.map((e) => (
@@ -1387,7 +1387,7 @@ export function ComponentDetailPage() {
                 </button>
               )}
               <button className={installed || (!away && !ctype?.rider_gear && (ctype?.slots.length || ctype?.parent_types.length)) ? 'btn' : 'btn btn-primary'} onClick={() => setSheet('log')} title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')}>
-                {tr('Record work done')}
+                {tr('Record maintenance')}
               </button>
               {ctype?.rider_gear && (
                 <button className={data.disposition === 'IN_USE' ? 'btn' : 'btn btn-primary'} onClick={() => setSheet('inuse')}>
@@ -1676,7 +1676,7 @@ export function ComponentDetailPage() {
       <Journal componentId={data.id} className="span-2" />
       <ChangeLog componentId={data.id} refresh={data} className="span-2" />
       {sheet === 'log' && (
-        <Sheet title={tr('Record work done · {label}', { label: data.label })} onClose={close}>
+        <Sheet title={tr('Record maintenance · {label}', { label: data.label })} onClose={close}>
           <LogMaintenance componentId={data.id} onDone={(msg) => { close(); toast(msg); reload() }} />
         </Sheet>
       )}

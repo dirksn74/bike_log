@@ -69,4 +69,5 @@ export const api = {
   put: <T,>(path: string, body: unknown) => request<T>('PUT', path, body),
   del: <T,>(path: string) => request<T>('DELETE', path),
   upload: <T,>(path: string, content: Blob, contentType = tr('text/csv')) => request<T>('POST', path, undefined, { raw: content, contentType }),
+  putFile: <T,>(path: string, content: Blob, contentType: string) => request<T>('PUT', path, undefined, { raw: content, contentType }),
 }

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, newOpId } from '../api'
 import Bundles from '../components/Bundles'
+import { BikePhoto } from '../components/BikePhoto'
+import { useBikePhoto } from '../components/useBikePhoto'
 import { BikeIncidents } from '../components/Incidents'
 import GroupsetImport from '../components/GroupsetImport'
 import ChangeLog from '../components/ChangeLog'
@@ -19,7 +21,7 @@ import { BrokenSpokes, SpokeCount } from '../components/Spokes'
 import InstallHere from '../components/InstallHere'
 import { GroupedTasks } from '../components/TaskList'
 import { PressureNote, TireSetupSelect } from '../components/TireSetup'
-import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Sheet, StatusBadge, Tag } from '../components/ui'
+import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Icon, Loading, Sheet, StatusBadge, Tag } from '../components/ui'
 import { confirmAction } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { centsInput, certaintyLabel, duration, euro, km, slotName, toCents, today, usageText, when } from '../format'
@@ -126,7 +128,8 @@ export function BikesPage() {
       {data && data.length > 0 && (
         <div className="cards">
           {data.filter((b) => b.status !== 'RETIRED').map((b) => (
-            <Link key={b.id} to={`/bikes/${b.id}`} className="tile">
+            <Link key={b.id} to={`/bikes/${b.id}`} className="tile tile-bike">
+              <BikePhoto bike={b} className="tile-photo" />
               <strong>{b.name}</strong>
               <span title={certaintyLabel(b.usage)}>{usageText(b.usage)}</span>
               <span className="muted small">
@@ -321,6 +324,7 @@ export function BikeDetailPage() {
   useCrumb(`/bikes/${id}`, data?.name)
   const incidents = useApi<RideIncident[]>(`/bikes/${id}/incidents`)
   const openIncidents = incidents.data?.filter((r) => r.open && !r.removed).length ?? 0
+  const photo = useBikePhoto(data, reload)
   const [sheet, setSheet] = useState<null | { kind: 'install' } | { kind: 'groupset'; replace?: boolean } | { kind: 'wheelset' } | { kind: 'costs' } | { kind: 'frameCost' } | { kind: 'part'; row: SetupRow } | { kind: 'swap'; title: string; rows: SetupRow[]; remove?: boolean; tube?: boolean } | { kind: 'rotate' } | { kind: 'spokes'; row: SetupRow } | { kind: 'brokenSpokes'; row: SetupRow } | { kind: 'log' } | { kind: 'retire' } | { kind: 'installType'; type: string; prefer?: number }>(params.get('add') === 'groupset' ? { kind: 'groupset', replace: true } : null)
   if (loading && !data) return <Loading />
   if (error && !data) return <ErrorBox error={error} onRetry={reload} />
@@ -350,7 +354,7 @@ export function BikeDetailPage() {
               </button>
             ) : (
               <button className="btn btn-primary" title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')} onClick={() => setSheet({ kind: 'log' })}>
-                {tr('Record work done')}
+                <Icon name="plus" /> {tr('Record maintenance')}
               </button>
             )}
             {data.status !== 'RETIRED' && (
@@ -361,6 +365,21 @@ export function BikeDetailPage() {
           </>
         }
       >
+        <div className="bike-hero">
+        <div className="bike-hero-photo">
+          <BikePhoto bike={data} />
+          {photo.input}
+          <div className="bike-photo-actions">
+            <button type="button" className="linklike" disabled={photo.busy} onClick={photo.pick}>
+              {photo.busy ? tr('Saving photo…') : data.photo_url ? tr('Change photo') : tr('Add photo')}
+            </button>
+            {data.photo_url && (
+              <button type="button" className="linklike" onClick={photo.remove}>
+                {tr('Remove photo')}
+              </button>
+            )}
+          </div>
+        </div>
         <div className="stats">
           <div>
             <span className="stat">{usageText(data.usage)}</span>
@@ -378,6 +397,7 @@ export function BikeDetailPage() {
             <span className="stat">{data.usage.hours.toFixed(0)} h</span>
             <span className="muted small">{tr('ride time')}</span>
           </div>
+        </div>
         </div>
         {data.usage.starting_km !== null && (
           <p className="small muted">
@@ -629,7 +649,7 @@ export function BikeDetailPage() {
         </Sheet>
       )}
       {sheet?.kind === 'log' && (
-        <Sheet title={tr('Record work done · {name}', { name: data.name })} onClose={() => setSheet(null)}>
+        <Sheet title={tr('Record maintenance · {name}', { name: data.name })} onClose={() => setSheet(null)}>
           <LogMaintenance
             bikeId={data.id}
             onDone={(msg) => {

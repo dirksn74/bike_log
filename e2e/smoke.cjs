@@ -158,7 +158,7 @@ async function bikeTab(page, name) {
   // hot wax via contextual log form on the bike
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
-  await page.getByRole('button', { name: 'Record work done' }).click()
+  await page.getByRole('button', { name: 'Record maintenance' }).click()
   await sheetButton(page, 'Hot wax')
   await page.locator('.sheet input[type=checkbox]:checked').first().waitFor({ timeout: 5000 }).catch(() => {})
   const preselected = await page.locator('.sheet input[type=checkbox]:checked').count()
@@ -196,20 +196,23 @@ async function bikeTab(page, name) {
   await liquid.waitFor()
   const why = await liquid.locator('.task-why').innerText()
   const shop = await page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Shopping list' }) }).innerText()
-  check('Overview: Upcoming tasks and a Shopping list with too few spare tubes and tires', (await page.getByRole('heading', { name: 'Upcoming tasks' }).count()) === 1 && /Spare tubes/.test(shop) && /Spare tires/.test(shop), shop.replace(/\s+/g, ' ').slice(0, 160))
+  check('Home: Needs attention and a Shopping list with too few spare tubes and tires', (await page.getByRole('heading', { name: /^Needs attention/ }).count()) === 1 && /Spare tubes/.test(shop) && /Spare tires/.test(shop), shop.replace(/\s+/g, ' ').slice(0, 160))
   check('260 km triggers liquid-wax task with explanation', /260 km since hot wax/.test(why) && /250–300 km/.test(why), why)
   await page.screenshot({ path: path.join(OUT, '02-overview-desktop.png'), fullPage: true })
   {
-    // layout: bike tiles first, then Upcoming tasks; a long reason shows two lines with "more"
-    const order = await page.evaluate(() => [...document.querySelectorAll('.grid > *')].map((e) => (e.classList.contains('bike-strip') ? 'bikes' : e.querySelector('h2')?.textContent)).slice(0, 2).join(','))
-    const tile = await page.locator('.bike-strip .tile').first().innerText()
-    check('Overview starts with one tile per bike (km, due), then Upcoming tasks', order === 'bikes,Upcoming tasks' && /km/.test(tile), `${order} | ${tile.replace(/\s+/g, ' ')}`)
+    // layout: the garage (one card per bike) first, then Needs attention; urgency from the backend's numbers
+    const order = await page.evaluate(() => [...document.querySelectorAll('.grid > *')].map((e) => (e.classList.contains('garage') ? 'bikes' : e.querySelector('h2')?.textContent?.replace(/\s*\d+$/, ''))).slice(0, 2).join(','))
+    const tile = await page.locator('.garage .garage-card').first().innerText()
+    check('Home starts with one garage card per bike (km, due), then Needs attention', order === 'bikes,Needs attention' && /km/.test(tile), `${order} | ${tile.replace(/\s+/g, ' ')}`)
+    const urg = await liquid.locator('.task-urgency').allInnerTexts()
+    check('task row says how urgent it is in a few words', urg.length === 1 && /(km overdue|due now|in \d)/.test(urg[0]), urg.join(' | '))
   }
 
   // snooze does not log maintenance
-  await liquid.getByRole('button', { name: 'Snooze 7 days' }).click()
-  await page.locator('details.task-group[data-group="snoozed"]').waitFor({ state: 'attached' })
-  await openTaskGroups(page)
+  await liquid.getByRole('button', { name: /^More for / }).click()
+  await liquid.getByRole('menuitem', { name: 'Snooze 7 days' }).click()
+  await page.locator('.toast').filter({ hasText: 'No maintenance recorded' }).waitFor()
+  await page.goto(BASE + '#/maintenance?show=snoozed')
   await page.locator('.task').filter({ hasText: 'Liquid-wax top-up' }).getByText('Snoozed', { exact: true }).waitFor()
   check('snooze shows snoozed state', true)
 
@@ -241,7 +244,7 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
   await setupItem(page, 'Chain A')
-  check('header keeps only "Record work done"', (await page.locator('.card').first().getByRole('button', { name: 'Install a part' }).count()) === 0)
+  check('header keeps only "Record maintenance"', (await page.locator('.card').first().getByRole('button', { name: 'Install a part' }).count()) === 0)
   const manage = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Manage parts' }) })
   check('Manage parts: Add, Remove and Change parts (with Replace whole groupset); no Add groupset there',
     (await manage.getByRole('button', { name: 'Add groupset' }).count()) === 0 && (await manage.getByRole('button', { name: 'Replace whole groupset' }).count()) === 1 && (await manage.getByRole('button', { name: 'Remove a part' }).count()) === 1 &&
@@ -462,9 +465,12 @@ async function bikeTab(page, name) {
 
   // rides area: unassign / assign a bike per ride and in bulk; the choice survives a re-import
   await page.goto(BASE + '#/rides')
+  // the bike cell is a button; a click turns it into the picker (no form fields in every row)
+  check('ride rows show no bike pickers until you click one', (await page.locator('table.rides tbody select').count()) === 0)
+  await page.getByRole('button', { name: /^Change bike for .*2026-10-05/ }).click()
   await page.getByLabel(/^Bike for .*2026-10-05/).selectOption({ label: '— no bike —' })
   await page.locator('.toast').filter({ hasText: 'now without a bike' }).waitFor()
-  await page.getByRole('tab', { name: 'No bike' }).click()
+  await page.getByRole('button', { name: 'No bike', exact: true }).click()
   const noBikeRow = page.locator('table.rides tbody tr').filter({ hasText: 'changed by you · csv: TIME NXR' })
   await noBikeRow.waitFor()
   // the tab reloads its list: wait until the old (all rides) list is replaced, at most 5 s
@@ -478,6 +484,8 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/rides?tab=unassigned')
   await page.locator('table.rides tbody tr').first().waitFor()
   check('"no bike" is kept when the CSV is imported again', (await page.locator('table.rides tbody tr').count()) === 1)
+  check('no tick boxes until Select is pressed', (await page.locator('table.rides input[type=checkbox]').count()) === 0)
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
   await page.getByLabel('Select all rides').check()
   await page.locator('.bulk-bar').getByLabel('Bike for selected rides').selectOption({ label: 'TIME NXR' })
   await page.locator('.bulk-bar').getByRole('button', { name: 'Assign bike' }).click()
@@ -486,7 +494,7 @@ async function bikeTab(page, name) {
   check('bulk assign moves rides back to a bike', true)
 
   // remove a ride: it goes to "Removed rides", is not imported again, and can be restored
-  await page.getByRole('tab', { name: 'Rides', exact: true }).click()
+  await page.getByRole('button', { name: 'All rides', exact: true }).click()
   await page.locator('table.rides tbody tr').filter({ hasText: 'Oct 6, 2026' }).locator('button.linklike').click()
   await sheetButton(page, 'Remove ride')
   await page.locator('.toast').filter({ hasText: '−20.0 km' }).waitFor()
@@ -498,7 +506,7 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/rides')
   await page.locator('table.rides tbody tr').first().waitFor()
   const activeAfter = await page.locator('table.rides tbody tr').filter({ hasText: 'Oct 6, 2026' }).count()
-  await page.getByRole('tab', { name: 'Removed rides' }).click()
+  await page.getByRole('button', { name: 'Removed rides', exact: true }).click()
   const removedRow = page.locator('table.rides tbody tr').filter({ hasText: 'Oct 6, 2026' })
   await removedRow.waitFor()
   check('removed ride is in "Removed rides" and not imported again', activeAfter === 0)
@@ -508,9 +516,10 @@ async function bikeTab(page, name) {
   check('removed ride can be restored', true)
 
   // several rides at once: tick them → Remove rides (sheet shows count, km and part change) → Removed rides → Restore rides
-  await page.getByRole('tab', { name: 'Rides', exact: true }).click()
+  await page.getByRole('button', { name: 'All rides', exact: true }).click()
   await page.locator('table.rides tbody tr').first().waitFor()
   const nRides = await page.locator('table.rides tbody tr').count()
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
   await page.getByLabel('Select all rides').click()
   await page.locator('.bulk-bar').getByRole('button', { name: 'Remove rides' }).click()
   const rmSheet = page.locator('.sheet')
@@ -521,9 +530,10 @@ async function bikeTab(page, name) {
   await rmSheet.getByRole('button', { name: nRides === 1 ? 'Remove ride' : `Remove ${nRides} rides` }).click()
   await page.locator('.toast').filter({ hasText: `${nRides} ride${nRides === 1 ? '' : 's'} removed` }).waitFor()
   await page.getByText('No rides yet').waitFor()
-  await page.getByRole('tab', { name: 'Removed rides' }).click()
+  await page.getByRole('button', { name: 'Removed rides', exact: true }).click()
   await page.locator('table.rides tbody tr').first().waitFor()
   check('removed rides are all under "Removed rides"', (await page.locator('table.rides tbody tr').count()) === nRides)
+  await page.getByRole('button', { name: 'Select', exact: true }).click()
   await page.getByLabel('Select all rides').click()
   await page.locator('.bulk-bar').getByRole('button', { name: 'Restore rides' }).click()
   await page.locator('.toast').filter({ hasText: 'restored' }).waitFor()
@@ -1075,14 +1085,14 @@ async function bikeTab(page, name) {
   await torqueTask.first().waitFor()
   const di2 = await page.locator('.task').filter({ hasText: 'Di2 check' }).first().waitFor({ timeout: 8000 }).then(() => 1, () => 0)
   check('bike page lists whole-bike reminders (torque check, Di2 check once shifting is electronic)', di2 >= 1)
-  await torqueTask.first().getByRole('button', { name: 'Log done' }).click()
+  await torqueTask.first().getByRole('button', { name: 'Log', exact: true }).click()
   await page.locator('.sheet').getByText('Logged for the whole bike.').waitFor()
   await sheetButton(page, 'Save')
   await page.locator('.toast').filter({ hasText: 'logged for TIME NXR' }).waitFor()
   check('torque check logged for the whole bike', true)
   // yearly full service: a whole-bike reminder; logging it ticks off a checklist
   const fullTask = page.locator('.task').filter({ hasText: 'Yearly full service' })
-  await fullTask.first().getByRole('button', { name: 'Log done' }).click()
+  await fullTask.first().getByRole('button', { name: 'Log', exact: true }).click()
   const checklist = page.locator('.sheet .checklist input[type=checkbox]')
   await checklist.first().waitFor()
   const items = await checklist.count()
@@ -1096,10 +1106,10 @@ async function bikeTab(page, name) {
     const evs = await (await fetch('api/maintenance/events?bike_id=' + bike.id)).json()
     return { ev: evs.find((e) => e.action_code === 'FULL_SERVICE' || /Full service/.test(e.action))?.shop, shops: await (await fetch('api/lists/SHOP')).json() }
   })
-  check('Record work done: the bike shop is saved with the work and joins the shop list', shopEv.ev === 'Radhaus Test' && shopEv.shops.includes('Radhaus Test'), JSON.stringify(shopEv))
+  check('Record maintenance: the bike shop is saved with the work and joins the shop list', shopEv.ev === 'Radhaus Test' && shopEv.shops.includes('Radhaus Test'), JSON.stringify(shopEv))
   check('yearly full service logged with its checklist', items >= 6, `${items} checklist items`)
   // a measurement says which outcome it gives (Shimano pad limits)
-  await page.getByRole('button', { name: 'Record work done' }).first().click()
+  await page.getByRole('button', { name: 'Record maintenance' }).first().click()
   await sheetButton(page, 'Measure pad material')
   await page.locator('.sheet').getByLabel('Measurement').fill('0.8')
   const hint = await page.locator('.sheet').getByText('Outcome will be: low').count()
@@ -1403,13 +1413,13 @@ async function bikeTab(page, name) {
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   phone.on('pageerror', (e) => consoleErrors.push(e.message))
   await phone.goto(BASE)
-  await phone.locator('.task').first().waitFor({ state: 'attached' })   // overview loaded (tasks may sit in a folded group)
+  await phone.locator('.garage-card').first().waitFor()   // Home loaded
   const navVisible = await phone.locator('.bottombar').isVisible()
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   check('mobile: bottom navigation visible, no horizontal overflow', navVisible && !overflow, `overflow=${overflow}`)
   await phone.screenshot({ path: path.join(OUT, '05-mobile-overview.png'), fullPage: true })
   await phone.goto(BASE + '#/maintenance')
-  await phone.getByRole('button', { name: 'Record work done' }).click()
+  await phone.getByRole('button', { name: 'Record maintenance' }).click()
   await phone.locator('.sheet').getByRole('button', { name: 'Measure chain wear' }).click()
   await phone.locator('.sheet').getByLabel('Measurement').fill('0.3')
   await phone.screenshot({ path: path.join(OUT, '06-mobile-log.png') })
@@ -1435,6 +1445,23 @@ async function bikeTab(page, name) {
     await phone.waitForTimeout(400)
     const of = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     check(`mobile: ${route} fits the screen`, !of)
+  }
+  {
+    // phone Rides: an activity list (no table), Select shows tick boxes and a bar in place of the bottom tabs
+    await phone.goto(BASE + '#/rides')
+    await phone.locator('.ride-item').first().waitFor()
+    const tables = await phone.locator('table.rides').count()
+    const first = (await phone.locator('.ride-item').first().innerText()).replace(/\s+/g, ' ')
+    check('mobile: rides are an activity list with name, km and date, no table', tables === 0 && /km/.test(first) && /\d/.test(first), first)
+    await phone.getByRole('button', { name: 'Select', exact: true }).click()
+    await phone.locator('.ride-item input[type=checkbox]').first().check()
+    const bar = await phone.locator('.select-bar').innerText()
+    const tabsHidden = !(await phone.locator('.bottombar').isVisible())
+    const of = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+    check('mobile: Select mode shows "1 selected" in a bar that replaces the bottom tabs', /1 selected/.test(bar) && tabsHidden && !of, bar.replace(/\s+/g, ' '))
+    await phone.screenshot({ path: path.join(OUT, '05b-mobile-rides-select.png') })
+    await phone.getByRole('button', { name: 'Done', exact: true }).click()
+    check('mobile: Done leaves select mode and brings the bottom tabs back', await phone.locator('.bottombar').isVisible())
   }
   // Add part → Groupset opens the same groupset dialog as on the bike page
   await page.goto(BASE + '#/inventory')

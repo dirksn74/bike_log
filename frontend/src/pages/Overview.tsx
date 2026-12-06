@@ -1,7 +1,12 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, Empty, ErrorBox, Loading, StatusBadge, Tag } from '../components/ui'
+import { Card, Empty, ErrorBox, Icon, Loading, Sheet, StatusBadge, Tag } from '../components/ui'
+import { BikePhoto } from '../components/BikePhoto'
 import { IncidentRows } from '../components/Incidents'
-import { GroupedTasks } from '../components/TaskList'
+import LogMaintenance from '../components/LogMaintenance'
+import TaskList from '../components/TaskList'
+import { urgency } from '../components/taskText'
+import { useApp } from '../context'
 import { certaintyLabel, km, usageText, when } from '../format'
 import { useApi } from '../hooks'
 import type { Bike, BrakeRow, ChainRow, RideIncident, RideRow, ShoppingItem, SpareCheck, Task } from '../types'
@@ -22,43 +27,100 @@ interface Overview {
   open_incidents: RideIncident[]
 }
 
-// Upcoming tasks: what is due now stays open; coming soon, snoozed and "needs a first entry" fold away.
-function UpcomingTasks({ tasks, incidents, note, reload }: { tasks: Task[]; incidents: RideIncident[]; note: string; reload: () => void }) {
+const NOW = ['OVERDUE', 'DUE', 'ATTENTION']
+const HOME_TASKS = 5
+
+// Needs attention: what is due now, at most five rows, the rest one tap away in Maintenance. Snoozed,
+// "need a first entry" and up-to-date reminders live in Maintenance only (Home stays short).
+function NeedsAttention({ tasks, reload }: { tasks: Task[]; reload: () => void }) {
+  const now = tasks.filter((t) => NOW.includes(t.status))
   return (
-    <Card title={tr('Upcoming tasks')} className="span-2" actions={<Link to="/todo">{tr('Print to-do list')}</Link>}>
-      <GroupedTasks
-        tasks={tasks}
-        onChange={reload}
-        foldSoon
-        nothingDue={incidents.length === 0 ? tr('Nothing due right now.') : null}
-        before={
-          incidents.length > 0 && (
-            <div className="open-incidents">
-              <h3 className="small muted">{tr('Open incidents')}</h3>
-              <IncidentRows incidents={incidents} bikeName={null} showRide showBike onChanged={reload} />
-            </div>
-          )
-        }
-      />
-      <p className="footnote">{note}</p>
+    <Card title={<>{tr('Needs attention')} {now.length > 0 && <span className="count count-bad">{now.length}</span>}</>} className="span-2 needs-attention">
+      {now.length === 0 ? (
+        <p className="all-clear">
+          <Icon name="check" /> {tr('Nothing due right now.')}
+        </p>
+      ) : (
+        <TaskList tasks={now.slice(0, HOME_TASKS)} onChange={reload} />
+      )}
+      {now.length > HOME_TASKS && (
+        <Link className="more-link" to="/maintenance">
+          {tr('{shown} of {n} · All tasks in Maintenance', { shown: HOME_TASKS, n: now.length })} <Icon name="chevronRight" size={16} />
+        </Link>
+      )}
     </Card>
   )
 }
 
-// One tile per bike at the top: name, km and how many reminders are due, one tap to the bike.
-function BikeStrip({ bikes }: { bikes: Bike[] }) {
+// Coming up next (by the backend's own order) and how many reminders still need a first entry.
+function ComingUp({ tasks }: { tasks: Task[] }) {
+  const soon = tasks.filter((t) => t.status === 'DUE_SOON')
+  const first = tasks.filter((t) => t.status === 'INSUFFICIENT_INFO').length
   return (
-    <div className="bike-strip span-2" aria-label={tr('Bikes')}>
-      {bikes.map((b) => (
-        <Link key={b.id} to={`/bikes/${b.id}`} className="tile tile-small">
-          <strong>{b.name}</strong>
-          <span title={certaintyLabel(b.usage)}>{usageText(b.usage)}</span>
-          <span>
-            {b.open_tasks > 0 ? <Tag tone="warn">{b.open_tasks} {tr('due')}</Tag> : <span className="muted small">{tr('nothing due')}</span>}
-            {b.status === 'RETIRED' && <Tag>{tr('retired')}</Tag>}
-          </span>
+    <Card title={<>{tr('Coming up')} {soon.length > 0 && <span className="count">{soon.length}</span>}</>}>
+      {soon.length === 0 ? (
+        <p className="small muted">{tr('Nothing coming up soon.')}</p>
+      ) : (
+        <ul className="list coming-up">
+          {soon.slice(0, 6).map((t) => {
+            const u = urgency(t)
+            return (
+              <li key={`${t.component_id ?? 'b' + t.bike_id}-${t.rule_code}`}>
+                <strong>{t.name}</strong>
+                <span className="small muted">
+                  {t.component ?? t.bike}
+                  {u && ` · ${u.text}`}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {first > 0 && (
+        <Link className="more-link" to="/maintenance?show=first">
+          <Icon name="clock" size={16} /> {trn('{n} reminder needs a first entry', '{n} reminders need a first entry', first)} <Icon name="chevronRight" size={16} />
         </Link>
-      ))}
+      )}
+    </Card>
+  )
+}
+
+// The garage: one card per bike with its photo, what is overdue or due, open incidents, then the km.
+function Garage({ bikes, tasks, incidents }: { bikes: Bike[]; tasks: Task[]; incidents: RideIncident[] }) {
+  return (
+    <div className="garage span-2" aria-label={tr('Bikes')}>
+      {bikes.map((b) => {
+        const mine = tasks.filter((t) => t.bike_id === b.id)
+        const overdue = mine.filter((t) => t.status === 'OVERDUE').length
+        const due = mine.filter((t) => t.status === 'DUE' || t.status === 'ATTENTION').length
+        const inc = incidents.filter((i) => i.bike_id === b.id).length
+        return (
+          <Link key={b.id} to={`/bikes/${b.id}`} className="garage-card">
+            <BikePhoto bike={b} />
+            <span className="garage-info">
+              <strong className="garage-name">{b.name}</strong>
+              <span className="garage-status">
+                {overdue > 0 && <span className="pill pill-bad">{trn('{n} overdue', '{n} overdue', overdue)}</span>}
+                {due > 0 && <span className="pill pill-warn">{trn('{n} due', '{n} due', due)}</span>}
+                {inc > 0 && (
+                  <span className="pill pill-bad">
+                    <Icon name="alert" size={14} /> {trn('{n} open incident', '{n} open incidents', inc)}
+                  </span>
+                )}
+                {overdue + due + inc === 0 && (
+                  <span className="pill pill-ok">
+                    <Icon name="check" size={14} /> {tr('Nothing due')}
+                  </span>
+                )}
+                {b.status === 'RETIRED' && <Tag>{tr('retired')}</Tag>}
+              </span>
+              <span className="garage-km" title={certaintyLabel(b.usage)}>
+                {usageText(b.usage)} · {trn('{n} ride', '{n} rides', b.usage.ride_count ?? 0)}
+              </span>
+            </span>
+          </Link>
+        )
+      })}
     </div>
   )
 }
@@ -103,6 +165,8 @@ function ShoppingCard({ items, spares }: { items: ShoppingItem[]; spares: SpareC
 
 export default function OverviewPage() {
   const { data, error, loading, reload } = useApi<Overview>('/overview')
+  const { toast } = useApp()
+  const [logging, setLogging] = useState(false)
   if (loading && !data) return <Loading what={tr('Loading overview')} />
   if (error && !data) return <ErrorBox error={error} onRetry={reload} />
   if (!data) return null
@@ -114,9 +178,27 @@ export default function OverviewPage() {
     )
   const spare = data.chains.filter((c) => c.location.state !== 'INSTALLED' && c.state !== 'RETIRED')
   return (
+    <div className="home">
+      <div className="page-head">
+        <h1 className="page-title">{tr('Home')}</h1>
+        <div className="page-actions">
+          <Link className="btn btn-ghost" to="/todo" aria-label={tr('Print to-do list')} title={tr('Print to-do list')}>
+            <Icon name="print" /> <span className="hide-phone">{tr('Print to-do list')}</span>
+          </Link>
+          <button className="btn btn-primary" onClick={() => setLogging(true)} title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')}>
+            <Icon name="plus" /> {tr('Record maintenance')}
+          </button>
+        </div>
+      </div>
     <div className="grid">
-      <BikeStrip bikes={data.bikes} />
-      <UpcomingTasks tasks={data.queue} incidents={data.open_incidents} note={data.safety_note} reload={reload} />
+      <Garage bikes={data.bikes} tasks={data.queue} incidents={data.open_incidents} />
+      <NeedsAttention tasks={data.queue} reload={reload} />
+      {data.open_incidents.length > 0 && (
+        <Card title={<>{tr('Open incidents')} <span className="count count-bad">{data.open_incidents.length}</span></>} className="span-2 open-incidents">
+          <IncidentRows incidents={data.open_incidents} bikeName={null} showRide showBike onChanged={reload} />
+        </Card>
+      )}
+      <ComingUp tasks={data.queue} />
       {data.flagged_count > 0 && (
         <Card title={tr('Rides to review ({flagged_count})', { flagged_count: data.flagged_count })}>
           <ul className="list">
@@ -197,6 +279,19 @@ export default function OverviewPage() {
           </details>
         )}
       </Card>
+      <p className="footnote span-2">{data.safety_note}</p>
+    </div>
+      {logging && (
+        <Sheet title={tr('Record maintenance')} onClose={() => setLogging(false)}>
+          <LogMaintenance
+            onDone={(msg) => {
+              setLogging(false)
+              toast(msg)
+              reload()
+            }}
+          />
+        </Sheet>
+      )}
     </div>
   )
 }

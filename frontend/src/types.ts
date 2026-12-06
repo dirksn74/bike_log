@@ -33,6 +33,7 @@ export interface Bike {
   costs: BikeCosts
   shifting: string | null
   shifting_effective: string | null
+  photo_url?: string | null
 }
 
 export interface BikeCosts {
@@ -240,6 +241,10 @@ export interface Task {
   bike?: string | null
   bike_id?: number | null
   used_km?: number | null
+  interval_km?: number | null
+  remaining_km?: number | null
+  km_at_least?: boolean
+  days_left?: number | null
   due_date?: string
   snooze_id?: number
   origin?: string

@@ -75,8 +75,8 @@ async function api(page, method, p, data) {
   ].filter(([, h]) => !/undefined/.test(h))
   // dialogs: [name, route, button name]
   const dialogs = [
-    ['d-log-done', '#/', /^(Log done|Als erledigt erfassen)$/],
-    ['d-record-work', `#/bikes/${b1}`, /^(Record work done|Erledigte Arbeit erfassen)$/],
+    ['d-log-done', '#/', /^(Log|Erfassen)$/],
+    ['d-record-work', `#/bikes/${b1}`, /(Record maintenance|Wartungsarbeit erfassen)$/],
     ['d-add-ride', '#/rides', /^(Add ride|Fahrt hinzufügen)$/],
   ]
 
