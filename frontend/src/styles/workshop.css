@@ -355,3 +355,23 @@
     }
   }
 }
+
+/* Shopping list (DECISIONS 164): your own items vs. automatic suggestions look different */
+@layer components {
+  .shop-suggest {
+    border-style: dashed;
+    background: var(--surface-subtle);
+  }
+  .inventory > section.card + section.card { margin-top: var(--space-4); }
+  .shop-suggest .card-head h2 { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+  .tag-auto {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px dashed currentColor;
+  }
+  .st-info { color: var(--info); }
+}

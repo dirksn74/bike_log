@@ -8,6 +8,13 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Added
+- **Your own shopping list items** (Dirk 2026-12-07). Inventory → Shopping list → **Add item…**: what to
+  buy, how many, optionally the product, notes. Move it **To buy → Ordered** (and back if the order is
+  cancelled). Ordering adds nothing to the inventory. **Bought…** records the purchase as usual (stock line
+  counts up, or Add part with the product filled in) and ticks the item off, once. Suggestions from your
+  minimums are a separate, dashed "automatic" card; "Put on my list…" makes one your own item, and an item
+  on your list is not suggested again. Your items also show on Home and on the printable to-do list.
+  Database upgrade 0028 adds the list; nothing changes until you add an item (DECISIONS 164).
 - **Spares to keep per product** (Dirk 2026-12-07). On a product page, **Spares to keep** says how many
   spares of exactly that product you want at home (for example 2 Shimano CN-M8100 chains). The card shows how
   many you have, which still need preparation (a chain to wax) and which don't count (installed, awaiting

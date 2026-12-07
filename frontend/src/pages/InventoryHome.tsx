@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, newOpId } from '../api'
 import FilterBar from '../components/FilterBar'
 import PartLife from '../components/PartLife'
 import ProductImport from '../components/ProductImport'
 import { Empty, ErrorBox, Field, FormError, Icon, Loading, Sheet } from '../components/ui'
 import { MoreMenu } from '../components/ui/MoreMenu'
+import { confirmAction } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { INVENTORY_TABS, OLD_INVENTORY_TABS, inventoryTab } from '../crumbs'
 import { datesIn, euro, km, usageText, when } from '../format'
 import { useApi, useIsPhone } from '../hooks'
 import { locale, tr, trn, unitWord } from '../i18n'
-import type { ComponentSummary, ShoppingItem } from '../types'
+import type { ComponentSummary, ShoppingItem, ShoppingListItem } from '../types'
 import { AddStockForm, ComponentForm, Compat, InstallFromStock, type InventoryView, type ItemRow, Sessions, type StockLine, StockTxnForm } from './Inventory'
-import { groupRows, SUPPLY_KINDS } from './inventoryData'
-import { ProductList } from './Products'
+import { groupRows, productName, SUPPLY_KINDS } from './inventoryData'
+import { type Product, ProductList } from './Products'
 
 /**
  * Inventory as a personal workshop (UX phase 5, DECISIONS 162): four sections.
@@ -256,15 +257,15 @@ function StockMenu({ l, open }: { l: StockLine; open: (s: StockSheet) => void })
   )
 }
 
-type PartPreset = { maker?: string | null; model?: string; qty?: number }
-type StockSheet = { txn: StockLine; kind: string } | { install: StockLine } | { edit: StockLine }
+type PartPreset = { maker?: string | null; model?: string; qty?: number; shoppingItem?: number }
+type StockSheet = { txn: StockLine; kind: string; qty?: number; shoppingItem?: number } | { install: StockLine } | { edit: StockLine }
 
 function StockSheets({ sheet, close, done }: { sheet: StockSheet | null; close: () => void; done: (m: string) => void }) {
   if (!sheet) return null
   if ('txn' in sheet)
     return (
       <Sheet title={sheet.txn.name} onClose={close}>
-        <StockTxnForm line={sheet.txn} kind={sheet.kind} onDone={done} />
+        <StockTxnForm line={sheet.txn} kind={sheet.kind} qty={sheet.qty} shoppingItem={sheet.shoppingItem} onDone={done} />
       </Sheet>
     )
   if ('install' in sheet)
@@ -576,6 +577,72 @@ function Consumables({ lines, phone, open }: { lines: StockLine[]; phone: boolea
   )
 }
 
+/** Add or edit an item of your own list: what, how many, optional product, notes (DECISIONS 164). */
+function ShoppingItemForm({ item, preset, onDone }: { item?: ShoppingListItem; preset?: { product_id?: number | null; consumable_id?: number | null; component_type?: string; description?: string; qty?: number }; onDone: (m: string) => void }) {
+  const products = useApi<Product[]>('/products')
+  const [f, setF] = useState({ description: item?.description ?? preset?.description ?? '', qty: (item?.qty ?? preset?.qty ?? 1).toLocaleString(locale, { useGrouping: false }), product: String(item?.product_id ?? preset?.product_id ?? ''), notes: item?.notes ?? '' })
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [opId] = useState(newOpId)
+  async function save() {
+    if (busy) return
+    setErr(null)
+    const qty = Number(f.qty.replace(',', '.'))
+    if (!(qty > 0)) return setErr(tr('Quantity: a number above 0'))
+    const product_id = f.product ? Number(f.product) : null
+    if (!f.description.trim() && !product_id && !preset?.consumable_id) return setErr(tr('Say what to buy'))
+    setBusy(true)
+    try {
+      if (item) await api.patch(`/shopping-items/${item.id}`, { description: f.description.trim() || item.description, qty, product_id, notes: f.notes.trim() || null })
+      else await api.post('/shopping-items', { description: f.description.trim() || null, qty, product_id, consumable_id: preset?.consumable_id ?? null, component_type: product_id ? null : preset?.component_type ?? null, notes: f.notes.trim() || null }, opId)
+      onDone(item ? tr('Saved.') : tr('Added to your shopping list.'))
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const list = [...(products.data ?? [])].sort((a, b) => productName(a).localeCompare(productName(b)))
+  return (
+    <div className="form">
+      <Field label={tr('What to buy')} hint={tr('Leave it empty when you pick a product: its name is used.')}>
+        <input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={tr('e.g. bar tape, chain checker')} />
+      </Field>
+      <div className="row">
+        <Field label={tr('How many?')}>
+          <input inputMode="decimal" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} />
+        </Field>
+        <Field label={tr('Product (optional)')}>
+          <select value={f.product} onChange={(e) => setF({ ...f, product: e.target.value })}>
+            <option value="">{tr('— none —')}</option>
+            {list.map((p) => (
+              <option key={p.id} value={p.id}>
+                {productName(p)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <Field label={tr('Notes (optional)')}>
+        <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder={tr('shop, size, link …')} />
+      </Field>
+      <p className="small muted">{tr('Ordering does not add anything to the inventory. When it arrives, “Bought…” records the purchase once.')}</p>
+      <FormError error={err} />
+      <div className="form-actions">
+        <button className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? tr('Saving…') : item ? tr('Save item') : tr('Add to list')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const itemStatus = (st: ShoppingListItem['status']): [string, string] => {
+  if (st === 'ORDERED') return [tr('Ordered'), 'st-info']
+  if (st === 'PURCHASED') return [tr('Bought'), 'st-ok']
+  return [tr('To buy'), 'st-warn']
+}
+
 function sourceText(s: ShoppingItem): string {
   if (s.source === 'PRODUCT') return tr('from the minimum of this product')
   if (s.also === 'PRODUCT') return tr('from the minimums of this stock line and its product (the larger one)')
@@ -583,26 +650,118 @@ function sourceText(s: ShoppingItem): string {
   return tr('from Settings → Spares to keep')
 }
 
-function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: StockSheet) => void; addPart: (type?: string, preset?: PartPreset) => void }) {
+type ShopSheet = { add: Parameters<typeof ShoppingItemForm>[0]['preset'] | null } | { edit: ShoppingListItem }
+
+function ShoppingList({ view, open, addPart, sheet, onChange }: { view: InventoryView; open: (s: StockSheet) => void; addPart: (type?: string, preset?: PartPreset) => void; sheet: (s: ShopSheet) => void; onChange: (m: string) => void }) {
   const lines = [...view.stock, ...view.supplies]
   const near = lines.filter((l) => !l.low && l.min_stock !== null && l.available_total !== null && l.available_total <= l.min_stock)
   const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)
   const bought = view.sessions.filter((w) => !w.undone_at && w.title === 'Purchase' && w.performed_at.slice(0, 10) >= since)
+  const mine = view.shopping_items.filter((i) => i.status !== 'PURCHASED')
+  const doneItems = view.shopping_items.filter((i) => i.status === 'PURCHASED')
+  const [busy, setBusy] = useState<number | null>(null)
+  const phone = useIsPhone()
+  async function move(i: ShoppingListItem, status: ShoppingListItem['status'], msg: string) {
+    if (busy) return
+    setBusy(i.id)
+    try {
+      await api.patch(`/shopping-items/${i.id}`, { status })
+      onChange(msg)
+    } catch (e) {
+      onChange((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  async function remove(i: ShoppingListItem) {
+    if (!(await confirmAction({ title: tr('Remove {name} from the list?', { name: i.description }), confirmLabel: tr('Remove'), danger: true }))) return
+    await api.del(`/shopping-items/${i.id}`)
+    onChange(tr('Removed from your shopping list.'))
+  }
+  function receive(i: ShoppingListItem) {
+    const line = i.consumable_id ? lines.find((l) => l.id === i.consumable_id) : undefined
+    if (line) return open({ txn: line, kind: 'PURCHASE', qty: i.qty, shoppingItem: i.id })
+    if (i.product_id) return addPart(i.component_type ?? undefined, { maker: i.maker, model: i.model ?? undefined, qty: Math.max(1, Math.round(i.qty)), shoppingItem: i.id })
+    return move(i, 'PURCHASED', tr('{name} marked as bought.', { name: i.description }))
+  }
   return (
     <>
-      <section className="card">
+      <section className="card shop-mine">
         <header className="card-head">
           <h2>
-            {tr('To buy')} {view.shopping_list.length > 0 && <span className="count count-bad">{view.shopping_list.length}</span>}
+            {tr('Your list')} {mine.length > 0 && <span className="count">{mine.length}</span>}
+          </h2>
+          <div className="card-actions">
+            <button className="btn btn-small" onClick={() => sheet({ add: null })}>
+              <Icon name="plus" size={16} /> {tr('Add item…')}
+            </button>
+          </div>
+        </header>
+        {mine.length === 0 ? (
+          <p className="small muted">{tr('Nothing on your own list. Add anything you want to buy; suggestions from your minimums are below.')}</p>
+        ) : (
+          <ul className="inv-list inv-list-plain">
+            {mine.map((i) => {
+              const [label, tone] = itemStatus(i.status)
+              return (
+                <li key={i.id}>
+                  <div className="inv-item">
+                    <span className="inv-name">
+                      {i.product_id ? <Link to={`/inventory/products/${i.product_id}`}>{i.description}</Link> : i.description}
+                      <span className="muted"> · {i.qty.toLocaleString(locale)}×</span>
+                    </span>
+                    <span className="inv-meta">
+                      <span className={`st ${tone}`}>{label}</span>
+                      {i.status === 'ORDERED' && i.ordered_on ? ` ${tr('on {date}', { date: when(i.ordered_on) })}` : ''}
+                      {i.notes ? ` · ${i.notes}` : ''}
+                    </span>
+                    <span className="inv-acts">
+                      <button className="btn btn-small btn-log" disabled={busy === i.id} onClick={() => receive(i)}>
+                        {tr('Bought…')}
+                      </button>
+                      <MoreMenu label={tr('More for {name}', { name: i.description })}>
+                        {i.status === 'TO_BUY' ? (
+                          <button type="button" role="menuitem" onClick={() => move(i, 'ORDERED', tr('{name} marked as ordered.', { name: i.description }))}>
+                            {tr('Mark as ordered')}
+                          </button>
+                        ) : (
+                          <button type="button" role="menuitem" onClick={() => move(i, 'TO_BUY', tr('{name} is back on To buy.', { name: i.description }))}>
+                            {tr('Order cancelled: back to To buy')}
+                          </button>
+                        )}
+                        {(i.consumable_id || i.product_id) && (
+                          <button type="button" role="menuitem" onClick={() => move(i, 'PURCHASED', tr('{name} marked as bought.', { name: i.description }))}>
+                            {tr('Bought, without adding to the inventory')}
+                          </button>
+                        )}
+                        <button type="button" role="menuitem" onClick={() => sheet({ edit: i })}>
+                          {tr('Edit…')}
+                        </button>
+                        <button type="button" role="menuitem" className="danger" onClick={() => remove(i)}>
+                          {tr('Remove from list')}
+                        </button>
+                      </MoreMenu>
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+      <section className="card shop-suggest">
+        <header className="card-head">
+          <h2>
+            {phone ? tr('Suggested') : tr('Suggested from your minimums')} <span className="tag tag-auto">{tr('automatic')}</span> {view.shopping_list.length > 0 && <span className="count count-bad">{view.shopping_list.length}</span>}
           </h2>
           <div className="card-actions">
             <Link to="/settings?section=spares" className="small">
-              {tr('Change minimums')}
+              {phone ? tr('Minimums') : tr('Change minimums')}
             </Link>
           </div>
         </header>
         {view.shopping_list.length === 0 ? (
-          <Empty title={tr('Nothing below minimum')}>{tr('Set a minimum on a stock line (⋯ → Edit) or under Settings → Spares to keep.')}</Empty>
+          <Empty title={tr('Nothing below minimum')}>{tr('Set a minimum on a stock line (⋯ → Edit), on a product page, or under Settings → Spares to keep.')}</Empty>
         ) : (
           <ul className="inv-list inv-list-plain">
             {view.shopping_list.map((s) => {
@@ -614,11 +773,17 @@ function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: 
                       {s.source === 'PRODUCT' && s.product_id ? <Link to={`/inventory/products/${s.product_id}`}>{s.name}</Link> : s.name}
                     </span>
                     <span className="inv-meta">{datesIn(s.text)}</span>
+                    {s.on_list ? <span className="inv-meta">{tr('{n} already on your list, {more} more suggested', { n: s.on_list.toLocaleString(locale), more: s.suggested_qty.toLocaleString(locale) })}</span> : null}
                     <span className="inv-meta muted">{sourceText(s)}</span>
                     <span className="inv-acts">
-                      <button className="btn btn-small btn-log" onClick={() => (line ? open({ txn: line, kind: 'PURCHASE' }) : addPart(s.component_type, s.source === 'PRODUCT' ? { maker: s.maker, model: s.model, qty: s.suggested_qty } : undefined))}>
+                      <button className="btn btn-small btn-log" onClick={() => (line ? open({ txn: line, kind: 'PURCHASE', qty: s.suggested_qty }) : addPart(s.component_type, s.source === 'PRODUCT' ? { maker: s.maker, model: s.model, qty: s.suggested_qty } : undefined))}>
                         {tr('Bought…')}
                       </button>
+                      <MoreMenu label={tr('More for {name}', { name: s.name })}>
+                        <button type="button" role="menuitem" onClick={() => sheet({ add: { product_id: s.product_id, consumable_id: s.consumable_id, component_type: s.component_type, description: s.product_id || s.consumable_id ? '' : s.name, qty: s.suggested_qty } })}>
+                          {tr('Put on my list…')}
+                        </button>
+                      </MoreMenu>
                     </span>
                   </div>
                 </li>
@@ -649,12 +814,24 @@ function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: 
           </ul>
         </section>
       )}
-      {bought.length > 0 && (
+      {(bought.length > 0 || doneItems.length > 0) && (
         <section className="card">
           <header className="card-head">
             <h2>{tr('Bought in the last 30 days')}</h2>
           </header>
           <ul className="inv-list inv-list-plain">
+            {doneItems.map((i) => (
+              <li key={`i${i.id}`}>
+                <div className="inv-item">
+                  <span className="inv-name">
+                    {i.description} <span className="muted">· {i.qty.toLocaleString(locale)}×</span>
+                  </span>
+                  <span className="inv-meta">
+                    {i.purchased_on ? when(i.purchased_on) : ''} · {tr('from your list')}
+                  </span>
+                </div>
+              </li>
+            ))}
             {bought.map((w) => (
               <li key={w.id}>
                 <div className="inv-item">
@@ -669,7 +846,7 @@ function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: 
           </ul>
         </section>
       )}
-      <p className="footnote">{tr('Suggestions only, from the minimums you set. Nothing is ordered. “Bought…” records the purchase: a stock line counts up; a part type opens Add part.')}</p>
+      <p className="footnote">{tr('Suggestions come from the minimums you set; your own items are on Your list. Nothing is ordered by the app. “Bought…” records the purchase once: a stock line counts up, a part opens Add part.')}</p>
     </>
   )
 }
@@ -768,14 +945,17 @@ export default function InventoryPage() {
   const parts = useApi<ComponentSummary[]>(tab === 'parts' || tab === 'records' ? '/components' : null)
   const [sheet, setSheet] = useState<null | { part: string | undefined; preset?: PartPreset } | 'stock' | 'supply' | 'json'>(null)
   const [stockSheet, setStockSheet] = useState<StockSheet | null>(null)
+  const [shopSheet, setShopSheet] = useState<ShopSheet | null>(null)
   const changed = (msg: string) => {
     setSheet(null)
     setStockSheet(null)
+    setShopSheet(null)
     toast(msg)
     view.reload()
     parts.reload()
   }
   const v = view.data
+  const toBuy = v ? v.shopping_list.length + v.shopping_items.filter((i) => i.status !== 'PURCHASED').length : 0
   const go = (t: string) => setParams(t === 'parts' ? {} : { tab: t })
   const physical = v ? [...v.available, ...v.needs_service.filter((r) => !v.available.some((a) => a.id === r.id))] : []
   const ready = physical.filter((r) => r.readiness === 'READY').length
@@ -814,7 +994,7 @@ export default function InventoryPage() {
         {INVENTORY_TABS.map(([k, l, short]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'tab-on' : ''}`} onClick={() => go(k)}>
             {phone ? short : l}
-            {k === 'shopping' && v && v.shopping_list.length > 0 && <span className="count count-bad">{v.shopping_list.length}</span>}
+            {k === 'shopping' && toBuy > 0 && <span className="count count-bad">{toBuy}</span>}
           </button>
         ))}
       </div>
@@ -835,9 +1015,9 @@ export default function InventoryPage() {
                 <b>{v.stock.length}</b> {trn('counted line', 'counted lines', v.stock.length)}
               </span>
             )}
-            {v.shopping_list.length > 0 && (
+            {toBuy > 0 && (
               <button type="button" onClick={() => go('shopping')}>
-                <b className="low">{v.shopping_list.length}</b> {tr('to buy')}
+                <b className="low">{toBuy}</b> {tr('to buy')}
               </button>
             )}
           </div>
@@ -849,7 +1029,12 @@ export default function InventoryPage() {
           <Consumables lines={v.supplies} phone={phone} open={setStockSheet} />
         </>
       )}
-      {v && tab === 'shopping' && <ShoppingList view={v} open={setStockSheet} addPart={(t, preset) => setSheet({ part: t, preset })} />}
+      {v && tab === 'shopping' && <ShoppingList view={v} open={setStockSheet} addPart={(t, preset) => setSheet({ part: t, preset })} sheet={setShopSheet} onChange={changed} />}
+      {shopSheet && (
+        <Sheet title={'edit' in shopSheet ? tr('Edit {name}', { name: shopSheet.edit.description }) : tr('Add to your shopping list')} onClose={() => setShopSheet(null)}>
+          <ShoppingItemForm item={'edit' in shopSheet ? shopSheet.edit : undefined} preset={'add' in shopSheet ? shopSheet.add ?? undefined : undefined} onDone={changed} />
+        </Sheet>
+      )}
       {v && tab === 'records' && <Records view={v} parts={parts.data} seg={params.get('seg') ?? 'products'} setSeg={(s) => setParams(s === 'products' ? { tab: 'records' } : { tab: 'records', seg: s })} onChange={changed} />}
       <StockSheets sheet={stockSheet} close={() => setStockSheet(null)} done={changed} />
       {sheet && typeof sheet === 'object' && (

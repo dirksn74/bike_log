@@ -1024,3 +1024,24 @@ you disagree. Dates are 2026-10-24 unless noted.
    stricter product rule applies only where a product minimum is set. Without product minimums the list is
    exactly what it was. Product JSON export (`bikelog.products.v1`) does not carry the minimum: it is a
    personal setting, not a product spec; the full export (whole database) does.
+
+164. **Shopping list items you add yourself** (Dirk 2026-12-07, approved backend extra of UX phase 5).
+   Migration 0028 adds table `shopping_item` (uuid, description, qty > 0, optional product_id, optional
+   consumable_id = the stock line it fills, optional component_type, notes, status TO_BUY / ORDERED /
+   PURCHASED, ordered_on, purchased_on, received_txn_id, received_component_id, voided_at). Service
+   `services/shopping.py`; API GET/POST `/api/shopping-items`, PATCH `/api/shopping-items/{id}` (fields and
+   `status`), DELETE (sets voided_at; the row stays). **Lifecycle**: To buy ↔ Ordered (cancel = back to To
+   buy); Purchased is final. **Ordering never changes stock.** **Receiving** is the normal purchase with
+   `?shopping_item={id}`: POST `/api/consumables/{id}/txn` (kind PURCHASE only) or POST `/api/components`
+   (Add part, also several at once). Purchase and status change are one transaction; an item already
+   purchased refuses the whole purchase (409), and the usual operation id makes a double click one purchase.
+   "Bought, without adding to the inventory" (PATCH status PURCHASED) is for things the app doesn't track.
+   An item whose purchase was undone (work session undo voids its txn) or whose part was deleted as entered
+   by mistake shows as open again (status derived on read; no stored change). **No double asking**: an open
+   item (To buy or Ordered) covers the automatic suggestion it names: first its stock line, else its product;
+   each item covers one row; what is left is suggested (`on_list` on the row). Open items with a part type
+   also count toward that type's minimum. Duplicate open items are refused: same product, same stock line,
+   or the same description (case-insensitive) without a product. UI: Shopping list → **Your list** (own
+   items) above **Suggested from your minimums** (dashed card, "automatic" tag), "Put on my list…" turns a
+   suggestion into an item. Open items also show on Home and on the printable to-do list. Without items the
+   list and stock behave exactly as before.

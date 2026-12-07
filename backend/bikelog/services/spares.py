@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from bikelog.catalog import COMPONENT_TYPES, DISPOSITIONS, ON_BIKE_TOO, OUT_OF_USE
 from bikelog.models import Bike, Component, ComponentDisposition, Installation, ProductCompatibility
 from bikelog.services import maintenance as m
-from bikelog.services import stock
+from bikelog.services import shopping, stock
 from bikelog.services import worksessions
 from bikelog.services.errors import DomainError, NotFound
 from bikelog.services.inventory import get_component, location, open_installation
@@ -81,6 +81,14 @@ def item_row(session: Session, comp: Component, chains: dict[int, dict] | None =
             "compatibility": compatibility(session, comp.product_id), "price_cents": comp.price_cents}
 
 
+
+def _days_ago(session: Session, days: int) -> str:
+    from datetime import timedelta
+    from bikelog.services import settings
+    from bikelog.timeutil import today_local
+    return (today_local(settings.get(session, "timezone")) - timedelta(days=days)).isoformat()
+
+
 def inventory(session: Session) -> dict:
     chains = {c["component_id"]: c for c in m.chain_overview(session)}
     items = [item_row(session, c, chains) for c in session.scalars(select(Component).order_by(
@@ -104,6 +112,7 @@ def inventory(session: Session) -> dict:
         "installed": [i for i in items if i["state"] == "INSTALLED"],
         "out_of_use": [i for i in items if i["state"] in OUT_OF_USE or i["state"] in ("RETIRED", "VOIDED")],
         "shopping_list": stock.shopping_list(session),
+        "shopping_items": shopping.list_items(session, _days_ago(session, 30)),
         "history": history,
         "sessions": worksessions.recent(session, limit=30),
     }

@@ -289,7 +289,8 @@ def shopping_list(session: Session) -> list[dict]:
        product row, the two become one row that asks for the larger number, never the sum.
     3. A part type below Settings → Spares to keep (source TYPE) asks only for what the product rows of that
        type do not already cover, so buying the suggested chains is never asked for twice.
-    Without product minimums the list is exactly what it was before.
+    4. Items you added yourself (open: To buy or Ordered) cover the row they name, and the part type.
+    Without product minimums and items of your own the list is exactly what it was before.
     """
     out = []
     products: dict[int, dict] = {}
@@ -326,18 +327,39 @@ def shopping_list(session: Session) -> list[dict]:
                 line["also"] = "PRODUCT"
                 del products[row["product_id"]]
             out.append(line)
-    # only needs that come from product minimums cover a type minimum; plain stock lines never did
-    covered: dict[str, int] = {}
+    # 4. items you put on the list yourself (open: To buy or Ordered) cover the suggestion they name
+    #    (DECISIONS 164): each item once, for its stock line or else its product; what's left is suggested.
+    from bikelog.services import shopping
+    manual = shopping.open_cover(session)
+    used: set[int] = set()
+    rows = out + list(products.values())
+    for r in rows:
+        mine = [it for it in manual if it.id not in used and (
+            (r["consumable_id"] and it.consumable_id == r["consumable_id"])
+            or (r.get("product_id") and it.product_id == r["product_id"]))]
+        if mine:
+            used.update(it.id for it in mine)
+            r["on_list"] = sum(it.qty for it in mine)
+            r["suggested_qty"] = max(0, r["suggested_qty"] - r["on_list"])
+    out = [r for r in out if r["suggested_qty"] > 0]
+    products = {k: r for k, r in products.items() if r["suggested_qty"] > 0}
+    # only needs that come from product minimums cover a type minimum; plain stock lines never did.
+    # Items on your list of that type count too (they will be spares of that type once bought).
+    covered: dict[str, float] = {}
     for r in out + list(products.values()):
         if r["source"] == "PRODUCT" or r.get("also") == "PRODUCT":
             covered[r["component_type"]] = covered.get(r["component_type"], 0) + int(r["suggested_qty"])
+    for it in manual:
+        if it.component_type:
+            covered[it.component_type] = covered.get(it.component_type, 0) + it.qty
     spares = []
     for row in spare_check(session):
         if row["low"]:
-            need = row["minimum"] - row["have"] - covered.get(row["component_type"], 0)
+            need = int(row["minimum"] - row["have"] - covered.get(row["component_type"], 0))
             if need <= 0:
                 continue
-            spares.append({"source": "TYPE", "consumable_id": None, "product_id": None,
+            on = sum(it.qty for it in manual if it.component_type == row["component_type"])
+            spares.append({**({"on_list": on} if on else {}), "source": "TYPE", "consumable_id": None, "product_id": None,
                            "component_type": row["component_type"],
                            "name": tr("Spare {units}", units=unit_word(row['unit'], 2)), "unit": row["unit"], "available": row["have"],
                            "min_stock": row["minimum"], "suggested_qty": need,

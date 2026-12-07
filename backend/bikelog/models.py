@@ -648,3 +648,30 @@ class StravaConnection(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[str] = mapped_column(String(20), default=utc_now, onupdate=utc_now)
 
+
+class ShoppingItem(Base):
+    """A thing you put on the shopping list yourself (DECISIONS 164), next to the automatic suggestions from
+    minimums. To buy → Ordered (can go back) → Purchased. Ordering never changes stock; receiving goes through
+    the normal purchase (a stock line purchase or Add part) in the same transaction, linked here so it can't be
+    received twice. Removed items keep their row (voided_at)."""
+    __tablename__ = "shopping_item"
+    __table_args__ = (
+        CheckConstraint("status IN ('TO_BUY','ORDERED','PURCHASED')", name="ck_shopping_item_status"),
+        CheckConstraint("qty > 0", name="ck_shopping_item_qty"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    uuid: Mapped[str] = mapped_column(String(36), unique=True, default=new_uuid)
+    description: Mapped[str] = mapped_column(Text)
+    qty: Mapped[float] = mapped_column(Float, default=1)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("product.id"), index=True)
+    consumable_id: Mapped[int | None] = mapped_column(ForeignKey("consumable.id"))   # a stock line it fills
+    component_type: Mapped[str | None] = mapped_column(String(32))                 # covers a type minimum
+    notes: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="TO_BUY", server_default="TO_BUY")
+    ordered_on: Mapped[str | None] = mapped_column(String(10))
+    purchased_on: Mapped[str | None] = mapped_column(String(10))
+    received_txn_id: Mapped[int | None] = mapped_column(Integer)        # consumable_txn of the purchase
+    received_component_id: Mapped[int | None] = mapped_column(Integer)  # first part made by Add part
+    created_at: Mapped[str] = mapped_column(String(20), default=utc_now)
+    updated_at: Mapped[str] = mapped_column(String(20), default=utc_now)
+    voided_at: Mapped[str | None] = mapped_column(String(20))

@@ -27,7 +27,7 @@ import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, to
 import { setHome, useCrumb } from '../crumbs'
 import { useApi } from '../hooks'
 import { SUPPLY_KINDS } from './inventoryData'
-import type { Bike, Change, ChainRow, ComponentSummary, EventRow, OpResult, PartNode, Rule, ServiceOrder, ShoppingItem, SpokeInfo, Task } from '../types'
+import type { Bike, Change, ChainRow, ComponentSummary, EventRow, OpResult, PartNode, Rule, ServiceOrder, ShoppingItem, ShoppingListItem, SpokeInfo, Task } from '../types'
 import { tr, locale, codeText, trn, lc, unitWord } from '../i18n'
 
 // "g" and "ml" stay as they are; "tube" becomes "tubes"
@@ -52,9 +52,9 @@ const GROUPSET = 'GROUPSET'
 
 // Add part. With bikeId (bike page → Install a part → A new part) the part is created and installed on that
 // bike in one step: "Where does it go?" lists only that bike and is required.
-export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeId, preset }: { onSaved: (c: ComponentSummary, typedLabel?: string) => void; presetType?: string; onGroupset?: (msg: string) => void; onCancel?: () => void; bikeId?: number; /** a product (and how many) already known: from a product page or the shopping list */ preset?: { maker?: string | null; model?: string; qty?: number } }) {
+export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeId, preset }: { onSaved: (c: ComponentSummary, typedLabel?: string) => void; presetType?: string; onGroupset?: (msg: string) => void; onCancel?: () => void; bikeId?: number; /** a product (and how many) already known: from a product page or the shopping list */ preset?: { maker?: string | null; model?: string; qty?: number; /** receive this shopping list item with the new parts (DECISIONS 164) */ shoppingItem?: number } }) {
   const { meta } = useApp()
-  const [f, setF] = useState({ component_type: presetType ?? 'CHAIN', label: preset?.model ? [preset.maker, preset.model].filter(Boolean).join(' ') : '', mark: '', history: 'NEW', start_km: '', start_date: today(), start_estimate: true, install_slot: '', install_at: today(), notes: '', price: '', purchase_date: '', shop: '', qty: String(preset?.qty ?? 1), price_total: false, maker: preset?.maker ?? '', model: preset?.model ?? '' })
+  const [f, setF] = useState({ component_type: presetType ?? 'CHAIN', label: preset?.model ? [preset.maker, preset.model].filter(Boolean).join(' ') : '', mark: '', history: 'NEW', start_km: '', start_date: today(), start_estimate: true, install_slot: '', install_at: today(), notes: '', price: '', purchase_date: preset?.shoppingItem ? today() : '', shop: '', qty: String(preset?.qty ?? 1), price_total: false, maker: preset?.maker ?? '', model: preset?.model ?? '' })
   const [props, setProps] = useState<Record<string, string>>({})
   const [propsOpen, setPropsOpen] = useState(presetType === 'COCKPIT' || presetType === 'WHEELSET')
   const [mount, setMount] = useState<MountTarget | null>(null)
@@ -83,7 +83,7 @@ export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeI
         if (!slot) throw new Error(tr('Name the position on the bike, e.g. bottle cage 1'))
         body.install = { at: f.install_at, slot, ...(mount.parent_component_id ? { parent_component_id: mount.parent_component_id } : { bike_id: mount.bike_id }) }
       }
-      onSaved(await api.post<ComponentSummary>('/components', body, opId), f.label.trim())
+      onSaved(await api.post<ComponentSummary>(preset?.shoppingItem ? `/components?shopping_item=${preset.shoppingItem}` : '/components', body, opId), f.label.trim())
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -126,6 +126,7 @@ export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeI
   }
   return (
     <div className="form">
+      {preset?.shoppingItem && <p className="notice small">{tr('Saving adds the part and ticks it off your shopping list.')}</p>}
       <div className="row">
         {typeField}
         <div className="row">
@@ -283,6 +284,7 @@ export interface InventoryView {
   installed: ItemRow[]
   out_of_use: ItemRow[]
   shopping_list: ShoppingItem[]
+  shopping_items: ShoppingListItem[]
   history: { component_id: number; label: string; text: string; on: string; note: string | null; voided: boolean }[]
   sessions: WorkSessionRow[]
 }
@@ -303,8 +305,8 @@ export function Compat({ rows }: { rows: { bike: string | null; verified: boolea
   )
 }
 
-export function StockTxnForm({ line, onDone, kind = 'PURCHASE' }: { line: StockLine; onDone: (msg: string) => void; kind?: string }) {
-  const [f, setF] = useState({ kind, qty: '', packages: '', price: '', note: '', on: today(), shop: '' })
+export function StockTxnForm({ line, onDone, kind = 'PURCHASE', qty: presetQty, shoppingItem }: { line: StockLine; onDone: (msg: string) => void; kind?: string; /** prefilled amount (from the shopping list) */ qty?: number; /** receive this shopping list item with the purchase (DECISIONS 164) */ shoppingItem?: number }) {
+  const [f, setF] = useState({ kind, qty: presetQty ? presetQty.toLocaleString(locale, { useGrouping: false }) : '', packages: '', price: '', note: '', on: today(), shop: '' })
   const [err, setErr] = useState<string | null>(null)
   const [opId, setOpId] = useState(newOpId)
   const [busy, setBusy] = useState(false)
@@ -315,7 +317,7 @@ export function StockTxnForm({ line, onDone, kind = 'PURCHASE' }: { line: StockL
     try {
       const qty = f.qty === '' ? null : Number(f.qty.replace(',', '.'))
       if (qty !== null && Number.isNaN(qty)) throw new Error(tr('Quantity: enter a number such as 2 or 0,5'))
-      await api.post(`/consumables/${line.id}/txn`, { kind: f.kind, qty, on: f.on, note: f.note || null, packages: f.packages ? Number(f.packages) : null, cost_cents: f.price ? Math.round(Number(f.price.replace(',', '.')) * 100) : null, shop: ['PURCHASE', 'RETURN'].includes(f.kind) ? f.shop.trim() || null : null }, opId)
+      await api.post(`/consumables/${line.id}/txn${shoppingItem && f.kind === 'PURCHASE' ? `?shopping_item=${shoppingItem}` : ''}`, { kind: f.kind, qty, on: f.on, note: f.note || null, packages: f.packages ? Number(f.packages) : null, cost_cents: f.price ? Math.round(Number(f.price.replace(',', '.')) * 100) : null, shop: ['PURCHASE', 'RETURN'].includes(f.kind) ? f.shop.trim() || null : null }, opId)
       setOpId(newOpId())
       onDone({ PURCHASE: tr('Purchase recorded.'), RETURN: tr('Return recorded.'), ADJUST: tr('Stock corrected.'), USE: tr('Use recorded.') }[f.kind] ?? tr('Saved.'))
     } catch (e) {
@@ -326,6 +328,7 @@ export function StockTxnForm({ line, onDone, kind = 'PURCHASE' }: { line: StockL
   }
   return (
     <div className="form">
+      {shoppingItem && <p className="notice small">{tr('Saving the purchase ticks it off your shopping list.')}</p>}
       <div className="chips">
         {[
           ['PURCHASE', tr('Bought')],

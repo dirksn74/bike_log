@@ -1189,5 +1189,15 @@
  "Buy {need} {unit}: {detail}": "{need} {unit} kaufen: {detail}",
  "Spares to keep: a whole number from 0 to 99": "Ersatzteil-Vorrat: ganze Zahl von 0 bis 99",
  "{have} spare (minimum {minimum})": "{have} Ersatzteil (Minimum {minimum})",
- "{have} spares (minimum {minimum})": "{have} Ersatzteile (Minimum {minimum})"
+ "{have} spares (minimum {minimum})": "{have} Ersatzteile (Minimum {minimum})",
+ "Only a purchase can receive a shopping list item": "Nur ein Kauf kann einen Eintrag der Einkaufsliste als erhalten markieren",
+ "Quantity: a number above 0": "Menge: eine Zahl über 0",
+ "Say what to buy": "Gib an, was gekauft werden soll",
+ "Shopping list item not found": "Eintrag der Einkaufsliste nicht gefunden",
+ "Stock line not found": "Bestandszeile nicht gefunden",
+ "This item was already bought; it can't be changed any more": "Dieser Eintrag ist schon gekauft und lässt sich nicht mehr ändern",
+ "Unknown part type {ctype}": "Unbekannte Teileart {ctype}",
+ "Unknown status {status}": "Unbekannter Status {status}",
+ "{name} is already on your shopping list: change its quantity there": "{name} steht schon auf deiner Einkaufsliste: ändere dort die Menge",
+ "{name} was already received; record another purchase without the shopping list item": "{name} wurde schon erhalten; erfasse einen weiteren Kauf ohne den Eintrag der Einkaufsliste"
 }
