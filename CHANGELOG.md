@@ -7,7 +7,35 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 
 ## Unreleased
 
+### Added
+- **Your own shopping list items** (Dirk 2026-12-07). Inventory → Shopping list → **Add item…**: what to
+  buy, how many, optionally the product, notes. Move it **To buy → Ordered** (and back if the order is
+  cancelled). Ordering adds nothing to the inventory. **Bought…** records the purchase as usual (stock line
+  counts up, or Add part with the product filled in) and ticks the item off, once. Suggestions from your
+  minimums are a separate, dashed "automatic" card; "Put on my list…" makes one your own item, and an item
+  on your list is not suggested again. Your items also show on Home and on the printable to-do list.
+  Database upgrade 0028 adds the list; nothing changes until you add an item (DECISIONS 164).
+- **Spares to keep per product** (Dirk 2026-12-07). On a product page, **Spares to keep** says how many
+  spares of exactly that product you want at home (for example 2 Shimano CN-M8100 chains). The card shows how
+  many you have, which still need preparation (a chain to wax) and which don't count (installed, awaiting
+  repair, worn, retired). When you run low the shopping list asks for the product, linked to its page.
+  Minimums per part type (Settings) and per stock line still work; where they overlap the list asks only
+  once (DECISIONS 163). Database upgrade 0027 adds the setting; nothing changes until you set one.
+
 ### Changed
+- **New look, phase 5 finishing** (Dirk 2026-12-07). On phones Inventory's **Add** is in the header and no
+  longer floats over the list. The shopping list has one Add (Add → Item to buy…), and its words are
+  clearer: ordered items are "Ordered, on its way" and are taken in with **Received…**, things bought in a
+  shop with **Bought…**. Section tabs and the Products and records parts fit on 320 px phones; the Filter
+  button shows how many filters are set and a line says what is shown. Dialogs use one column on narrow
+  phones. Long explanations moved behind small (i) buttons. German texts no longer show English units
+  ("Stück", "Satz"), and "50 g" is no longer "50 gs".
+- **New look, phase 5: Inventory** (Dirk 2026-12-07). Inventory now has four sections: **Spare parts**
+  (search, one Filter: spares, ready to install, needs attention, installed, out of use, all; type and sort),
+  **Consumables**, **Shopping list** and **Products and records** (products, part history, part life,
+  changes with Undo). One **Add** menu. Each product has its own page with its specs and every part of it
+  with its own km. Old Inventory links and bookmarks still open the right place. Spare states and the
+  "Preview:" note now appear in German too.
 - **New look, phase 4 finishing** (Dirk 2026-12-07). A part opened from a bike keeps Bikes highlighted in the
   menu (from Inventory: Inventory). The Replace dialog fits small phones and an open keyboard: the form
   scrolls, Cancel and Replace stay visible, "What happens" stays short and shows "updating…" while it

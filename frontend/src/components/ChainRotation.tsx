@@ -311,7 +311,7 @@ function WaxForm({ data, onDone }: { data: ChainRotationData; onDone: (text: str
         label={tr('Wax used (optional)')}
         hint={
           <>
-            {tr('Your wax is kept under')} <Link to="/inventory?tab=supplies">{tr('Inventory → Supplies')}</Link> {tr('(add one there with Add supply).')}
+            {tr('Your wax is kept under')} <Link to="/inventory?tab=consumables">{tr('Inventory → Consumables')}</Link> {tr('(add one there with Add → Consumable).')}
           </>
         }
       >

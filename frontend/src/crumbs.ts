@@ -15,17 +15,30 @@ export const MAIN: Record<string, string> = {
   '/settings': tr('Settings'),
 }
 
-export const INVENTORY_TABS: [string, string][] = [
-  ['available', tr('Available spares')],
-  ['service', tr('Needs prep / repair')],
-  ['installed', tr('Installed')],
-  ['shopping', tr('Shopping list')],
-  ['history', tr('History')],
-  ['life', tr('Part life')],
-  ['chains', tr('Chains')],
-  ['supplies', tr('Supplies')],
-  ['all', tr('All parts')],
+// Inventory's four sections (Phase 5, DECISIONS 162); the nine older tabs (?tab=available, chains …) open the
+// section and the filter that hold that content now, so bookmarks keep working
+// [key, label, short label for a phone]
+export const INVENTORY_TABS: [string, string, string][] = [
+  ['parts', tr('Spare parts'), tr('Spares')],
+  ['consumables', tr('Consumables'), tr('Materials')],
+  ['shopping', tr('Shopping list'), tr('Shopping')],
+  ['records', tr('Products and records'), tr('Products')],
 ]
+/** old ?tab= of Inventory → [section, extra parameters] */
+export const OLD_INVENTORY_TABS: Record<string, [string, Record<string, string>]> = {
+  available: ['parts', {}],
+  service: ['parts', { show: 'work' }],
+  installed: ['parts', { show: 'installed' }],
+  all: ['parts', { show: 'all' }],
+  chains: ['parts', { show: 'all', type: 'CHAIN' }],
+  supplies: ['consumables', {}],
+  history: ['records', { seg: 'changes' }],
+  life: ['records', { seg: 'life' }],
+}
+export const inventoryTab = (tab: string | null): string => {
+  const t = tab ? (OLD_INVENTORY_TABS[tab]?.[0] ?? tab) : 'parts'
+  return INVENTORY_TABS.some(([k]) => k === t) ? t : 'parts'
+}
 
 // the bike page's five sections (Phase 3, DECISIONS 159); older links (?tab=incidents, maintenance, timeline)
 // open the section that holds that content now
@@ -44,11 +57,15 @@ export const bikeTab = (tab: string | null): string => {
 }
 
 // the tab a page was on is a crumb of its own (Inventory › Installed), so going back opens that tab again
+// Inventory's part filter is a crumb too (Inventory › Installed › part)
+const INVENTORY_SHOW: Record<string, string> = { ready: tr('Ready to install'), work: tr('Needs attention'), installed: tr('Installed'), retired: tr('Out of use'), all: tr('All parts') }
 export function tabLabel(pathname: string, search: string): string | null {
-  const raw = new URLSearchParams(search).get('tab')
+  const q = new URLSearchParams(search)
+  const raw = q.get('tab')
+  if (pathname === '/inventory' && (!raw || raw === 'parts') && q.get('show')) return INVENTORY_SHOW[q.get('show') ?? ''] ?? null
   if (!raw) return null
-  const tab = /^\/bikes\/\d+$/.test(pathname) ? bikeTab(raw) : raw
-  if (tab === 'overview') return null
+  const tab = /^\/bikes\/\d+$/.test(pathname) ? bikeTab(raw) : pathname === '/inventory' ? inventoryTab(raw) : raw
+  if (tab === 'overview' || (pathname === '/inventory' && tab === 'parts')) return null
   const tabs = pathname === '/inventory' ? INVENTORY_TABS : /^\/bikes\/\d+$/.test(pathname) ? BIKE_TABS : null
   return tabs?.find(([k]) => k === tab)?.[1] ?? null
 }

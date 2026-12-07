@@ -50,6 +50,7 @@ from bikelog.services import bike_purge
 from bikelog.services import bike_photos
 from bikelog.services import incidents as incidents_svc
 from bikelog.services import repairs as repairs_svc
+from bikelog.services import shopping as shopping_svc
 from bikelog.services import inventory as inv
 from bikelog.services import maintenance as m
 from bikelog.services import rides as rides_svc
@@ -121,6 +122,7 @@ class ProductPatch(Body):
     model: str | None = None
     notes: str | None = None
     list_price_cents: int | None = None
+    min_spares: int | None = None
 
 
 class InstallIn(Body):
@@ -614,6 +616,24 @@ class ConsumablePatch(Body):
     notes: str | None = None
 
 
+class ShoppingItemIn(Body):
+    description: str | None = None
+    qty: float = 1
+    product_id: int | None = None
+    consumable_id: int | None = None
+    component_type: str | None = None
+    notes: str | None = None
+
+
+class ShoppingItemPatch(Body):
+    description: str | None = None
+    qty: float | None = None
+    product_id: int | None = None
+    notes: str | None = None
+    status: str | None = None     # TO_BUY | ORDERED | PURCHASED (bought, nothing added to the inventory)
+    on: str | None = None
+
+
 class TxnIn(Body):
     kind: str
     qty: float | None = None
@@ -790,6 +810,7 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
                 "recent_rides": recent, "flagged_rides": flagged[:20], "flagged_count": len(flagged),
                 "safety_note": m.SAFETY_NOTE, "demo": demo.is_demo(s),
                 "shopping_list": stock.shopping_list(s), "spares": stock.spare_check(s),
+                "shopping_items": [r for r in shopping_svc.list_items(s) if r["status"] != "PURCHASED"],
                 "open_incidents": incidents_svc.all_incidents(s, open_only=True)}
 
     # ------------------------------------------------------------ bikes
@@ -939,6 +960,12 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
     def patch_product(product_id: int, body: ProductPatch, s: Session = Depends(db)):
         return _product(inv.update_product(s, product_id, **body.model_dump(exclude_unset=True)))
 
+    @app.get("/api/products/{product_id}/spares")
+    def product_spares(product_id: int, s: Session = Depends(db)):
+        if not s.get(Product, product_id):
+            raise NotFound(tr("Product not found"))
+        return stock.product_spares(s, product_id)
+
     @app.get("/api/components")
     def components(state: str | None = None, component_type: str | None = None, s: Session = Depends(db)):
         q = select(Component).order_by(Component.component_type, Component.label)
@@ -950,7 +977,8 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
         return rows
 
     @app.post("/api/components", status_code=201)
-    def create_component(body: ComponentIn, s: Session = Depends(db), op_id: str | None = OpId):
+    def create_component(body: ComponentIn, shopping_item: int | None = None, s: Session = Depends(db),
+                         op_id: str | None = OpId):
         data = body.model_dump(exclude={"install", "quantity", "price_is_total", "product_maker", "product_model"})
         if body.install and body.quantity > 1:
             raise DomainError(tr("Several parts at once go to the spares; install them one by one"))
@@ -967,6 +995,8 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
                 from bikelog.services import wheels
                 for w in created:
                     wheels.ensure_wheels(s, w.id)
+            if shopping_item is not None:      # receiving an item of your shopping list (DECISIONS 164)
+                shopping_svc.receive(s, shopping_item, on=body.purchase_date, component_id=c.id)
             # the first part as before, plus every part made (several when a quantity was given)
             return {**_component_summary(s, c), "created": [{"id": w.id, "label": w.label} for w in created]}
         return run_once(s, op_id, "component.create", fn)
@@ -1019,7 +1049,7 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
                              "outcomes": list(a.outcomes), "unit": a.unit, "limits_source": a.limits_source}
                             for a in ACTIONS.values() if action_applies(a, c.component_type)],
                 "product_detail": _product(c.product) if c.product else None, "specs": json.loads(c.specs_json or "{}"),
-                "dispositions": inv.disposition_history(s, c), "inventory": spares.item_row(s, c),
+                "dispositions": inv.disposition_history(s, c), "inventory": spares.item_row(s, c, {c.id: m.chain_row(s, c)} if c.component_type == "CHAIN" else None),
                 "parts": assemblies.tree(s, c), "groupset_bike_id": assemblies.groupset_bike(s, c),
                 "chain": ({**m.chain_row(s, c), "cycles": chains_svc.chain_history(s, c),
                            "wax": chains_svc.wax_applications(s, c)}
@@ -1373,12 +1403,17 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
         return stock.txn_history(s, consumable_id)
 
     @app.post("/api/consumables/{consumable_id}/txn", status_code=201)
-    def consumable_txn(consumable_id: int, body: TxnIn, s: Session = Depends(db), op_id: str | None = OpId):
+    def consumable_txn(consumable_id: int, body: TxnIn, shopping_item: int | None = None, s: Session = Depends(db),
+                       op_id: str | None = OpId):
         def fn():
             ws = ws_svc.begin(s, at=body.on, title={"PURCHASE": "Purchase", "RETURN": "Return to shop",
                                                    "ADJUST": "Stock correction", "USE": "Used supplies"}
                               .get(body.kind, "Stock"))
             t = stock.consumable_txn(s, consumable_id, work_session_id=ws.id, **body.model_dump())
+            if shopping_item is not None:      # receiving an item of your shopping list (DECISIONS 164)
+                if body.kind != "PURCHASE":
+                    raise DomainError(tr("Only a purchase can receive a shopping list item"))
+                shopping_svc.receive(s, shopping_item, on=body.on, txn_id=t.id)
             return {"id": t.id, "work_session_id": ws.id}
         return run_once(s, op_id, "stock.txn", fn)
 
@@ -1432,6 +1467,29 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
     @app.get("/api/shopping-list")
     def shopping_list(s: Session = Depends(db)):
         return stock.shopping_list(s)
+
+    # ---- shopping list items you add yourself (DECISIONS 164)
+    @app.get("/api/shopping-items")
+    def shopping_items(purchased_since: str | None = None, s: Session = Depends(db)):
+        return shopping_svc.list_items(s, purchased_since)
+
+    @app.post("/api/shopping-items", status_code=201)
+    def add_shopping_item(body: ShoppingItemIn, s: Session = Depends(db), op_id: str | None = OpId):
+        return run_once(s, op_id, "shopping.create", lambda: shopping_svc.row(s, shopping_svc.create(s, **body.model_dump())))
+
+    @app.patch("/api/shopping-items/{item_id}")
+    def patch_shopping_item(item_id: int, body: ShoppingItemPatch, s: Session = Depends(db)):
+        data = body.model_dump(exclude_unset=True)
+        new_status, on = data.pop("status", None), data.pop("on", None)
+        it = shopping_svc.update(s, item_id, **data) if data else None
+        if new_status:
+            it = shopping_svc.set_status(s, item_id, new_status, on)
+        return shopping_svc.row(s, it or shopping_svc._get(s, item_id))
+
+    @app.delete("/api/shopping-items/{item_id}")
+    def remove_shopping_item(item_id: int, s: Session = Depends(db)):
+        shopping_svc.void(s, item_id)
+        return {"ok": True}
 
     @app.post("/api/products/{product_id}/compatibility")
     def product_compat(product_id: int, body: CompatIn, s: Session = Depends(db)):
@@ -1874,7 +1932,7 @@ def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
 def _product(p: Product) -> dict:
     return {"compatibility": spares.compatibility(object_session(p), p.id),"id": p.id, "uuid": p.uuid, "component_type": p.component_type, "maker": p.maker, "model": p.model,
             "specs": json.loads(p.specs_json or "{}"), "spec_source": p.spec_source, "spec_version": p.spec_version,
-            "notes": p.notes, "list_price_cents": p.list_price_cents}
+            "notes": p.notes, "list_price_cents": p.list_price_cents, "min_spares": p.min_spares}
 
 
 def _bundle_ref(s: Session, c: Component) -> dict | None:

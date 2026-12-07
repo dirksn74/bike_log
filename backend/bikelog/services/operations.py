@@ -33,7 +33,7 @@ def _deltas(session: Session, before: dict[int, float], after: dict[int, float])
 
 
 def notice(deltas: list[dict], preview: bool) -> str:
-    prefix = "Preview: " if preview else ""
+    prefix = tr("Preview: ") if preview else ""
     # frame and fork follow every ride of the bike: name them only when nothing else changed
     others = [d for d in deltas if d.get("component_type") not in ("FRAME", "FORK")]
     deltas = others or deltas

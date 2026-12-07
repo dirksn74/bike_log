@@ -217,5 +217,5 @@ export function FormError({ error, form = true }: { error: string | null; form?:
 
 export function ChangeNotice({ change }: { change: Change | null | undefined }) {
   if (!change) return null
-  return <div className={`notice ${change.preview ? 'notice-preview' : ''}`}>{change.notice.startsWith('Preview: ') ? `${tr('Preview')}: ${change.notice.slice(9)}` : change.notice}</div>
+  return <div className={`notice ${change.preview ? 'notice-preview' : ''}`}>{change.notice}</div>
 }

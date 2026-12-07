@@ -9,9 +9,9 @@ import { prioritise, urgency } from '../components/taskText'
 import { useApp } from '../context'
 import { certaintyLabel, km, usageText, when } from '../format'
 import { useApi } from '../hooks'
-import type { Bike, BrakeRow, ChainRow, RideIncident, RideRow, ShoppingItem, SpareCheck, Task } from '../types'
+import type { Bike, BrakeRow, ChainRow, RideIncident, RideRow, ShoppingItem, ShoppingListItem, SpareCheck, Task } from '../types'
 import { ChainStateTag } from './Inventory'
-import { tr, trn, unitWord } from '../i18n'
+import { locale, tr, trn, unitWord } from '../i18n'
 
 interface Overview {
   bikes: Bike[]
@@ -23,6 +23,7 @@ interface Overview {
   flagged_count: number
   safety_note: string
   shopping_list: ShoppingItem[]
+  shopping_items?: ShoppingListItem[]
   spares: SpareCheck[]
   open_incidents: RideIncident[]
 }
@@ -146,15 +147,23 @@ function Garage({ bikes, tasks, incidents }: { bikes: Bike[]; tasks: Task[]; inc
   )
 }
 
-function ShoppingCard({ items, spares }: { items: ShoppingItem[]; spares: SpareCheck[] }) {
+function ShoppingCard({ items, own, spares }: { items: ShoppingItem[]; own: ShoppingListItem[]; spares: SpareCheck[] }) {
   return (
     <Card title={tr('Shopping list')} actions={<Link to="/inventory?tab=shopping">{tr('Inventory')}</Link>}>
-      {items.length === 0 ? (
+      {items.length + own.length === 0 ? (
         <p className="small muted">{tr('Nothing to buy: stock and spares are above their minimum.')}</p>
       ) : (
         <ul className="list">
+          {own.map((i) => (
+            <li key={`i${i.id}`}>
+              <strong>{i.description}</strong>
+              <span className="small">
+                {i.qty.toLocaleString(locale)}× · {i.status === 'ORDERED' ? tr('ordered') : tr('your list')}
+              </span>
+            </li>
+          ))}
           {items.map((s) => (
-            <li key={s.consumable_id ?? s.component_type}>
+            <li key={`${s.source ?? ''}${s.consumable_id ?? s.product_id ?? s.component_type}`}>
               <strong>{s.name}</strong>
               <span className="small">
                 {tr('buy {qty} · {available} at home, keep {min}', { qty: s.suggested_qty, available: s.available, min: s.min_stock })}
@@ -257,8 +266,8 @@ export default function OverviewPage() {
           </details>
         )}
       </Card>
-      <ShoppingCard items={data.shopping_list} spares={data.spares} />
-      <Card title={tr('Chains')} actions={<Link to="/inventory?tab=chains">{tr('All chains')}</Link>}>
+      <ShoppingCard items={data.shopping_list} own={data.shopping_items ?? []} spares={data.spares} />
+      <Card title={tr('Chains')} actions={<Link to="/inventory?show=all&type=CHAIN">{tr('All chains')}</Link>}>
         {data.chains.length === 0 ? (
           <Empty title={tr('No chains yet')} />
         ) : (

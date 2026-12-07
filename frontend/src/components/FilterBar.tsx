@@ -37,7 +37,7 @@ function Chips({ g }: { g: FilterGroup }) {
  * that says what is chosen, opening a sheet with every choice (no half-visible chips; Dirk 2026-12-06).
  * The first option of each group is its default ("All").
  */
-export default function FilterBar({ groups }: { groups: FilterGroup[] }) {
+export default function FilterBar({ groups, compact }: { groups: FilterGroup[]; /** phone: the button says only "Filter" and how many are set; the page shows what is set (Inventory, DECISIONS 165) */ compact?: boolean }) {
   const phone = useIsPhone()
   const [open, setOpen] = useState(false)
   const active = groups.filter((g) => g.value !== g.options[0]?.key)
@@ -47,13 +47,17 @@ export default function FilterBar({ groups }: { groups: FilterGroup[] }) {
       <div className="fbar fbar-phone">
         <button type="button" className={`btn fbutton ${active.length ? 'fbutton-on' : ''}`} onClick={() => setOpen(true)} aria-haspopup="dialog">
           <Icon name="filter" />
-          <span className="fbutton-text">
-            <span className="fbutton-label">{tr('Filter')}</span>
-            <span className="fbutton-summary">{summary}</span>
-          </span>
+          {compact ? (
+            <span className="fbutton-summary">{tr('Filter')}</span>
+          ) : (
+            <span className="fbutton-text">
+              <span className="fbutton-label">{tr('Filter')}</span>
+              <span className="fbutton-summary">{summary}</span>
+            </span>
+          )}
           {active.length > 0 && <span className="count count-bad">{active.length}</span>}
         </button>
-        {active.length > 0 && (
+        {active.length > 0 && !compact && (
           <button type="button" className="btn btn-ghost btn-small" onClick={() => groups.forEach((g) => g.onChange(g.options[0].key))}>
             {tr('Reset')}
           </button>

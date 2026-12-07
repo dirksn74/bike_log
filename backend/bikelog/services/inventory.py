@@ -271,7 +271,12 @@ def update_product(session: Session, product_id: int, **fields) -> Product:
     if not p:
         raise NotFound(tr("Product {product_id} not found", product_id=product_id))
     _check_price(fields.get("list_price_cents"))
-    for k in ("maker", "model", "notes", "list_price_cents", "spec_source", "spec_version"):
+    if "min_spares" in fields:
+        ms = fields["min_spares"]
+        if ms is not None and (int(ms) != ms or ms < 0 or ms > 99):
+            raise DomainError(tr("Spares to keep: a whole number from 0 to 99"))
+        fields["min_spares"] = None if not ms else int(ms)     # 0 = no product minimum
+    for k in ("maker", "model", "notes", "list_price_cents", "spec_source", "spec_version", "min_spares"):
         if k in fields:
             setattr(p, k, fields[k])
     if "specs" in fields:

@@ -10,7 +10,9 @@ import { setTimezone } from './format'
 import { useApi } from './hooks'
 import { BikeDetailPage, BikesPage } from './pages/Bikes'
 import { GroupsetPage } from './pages/Groupset'
-import InventoryPage, { ComponentDetailPage } from './pages/Inventory'
+import { ComponentDetailPage } from './pages/Inventory'
+import InventoryPage from './pages/InventoryHome'
+import { ProductPage } from './pages/Products'
 import MaintenancePage from './pages/Maintenance'
 import OverviewPage from './pages/Overview'
 import RidesPage from './pages/Rides'
@@ -77,6 +79,8 @@ function TopBar() {
             </NavLink>
           ))}
         </nav>
+        {/* a page's main action on phones (Inventory's Add), so nothing floats over the content */}
+        <div className="topbar-actions" id="topbar-actions" />
         <NavLink to="/settings" className={({ isActive }) => `navlink navlink-settings ${isActive ? 'active' : ''}`} aria-label={tr('Settings')}>
           <Icon name="settings" size={20} />
           <span className="navlabel">{tr('Settings')}</span>
@@ -167,6 +171,7 @@ export default function App() {
               <Route path="/maintenance" element={<MaintenancePage />} />
               <Route path="/rides" element={<RidesPage />} />
               <Route path="/inventory" element={<InventoryPage />} />
+              <Route path="/inventory/products/:id" element={<ProductPage />} />
               <Route path="/inventory/:id" element={<ComponentDetailPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/todo" element={<TodoPrintPage />} />

@@ -105,14 +105,42 @@ export interface SpareCheck {
 }
 
 export interface ShoppingItem {
+  /** where the need comes from (DECISIONS 163): a product minimum, a stock line minimum or a part type minimum */
+  source?: 'PRODUCT' | 'STOCK_LINE' | 'TYPE'
+  /** a stock line row that also covers its product's minimum */
+  also?: 'PRODUCT'
   consumable_id: number | null
+  product_id?: number | null
+  maker?: string | null
+  model?: string
   component_type?: string
+  /** how much of it your own open shopping list items already cover (DECISIONS 164) */
+  on_list?: number
   name: string
   unit: string
   available: number
   min_stock: number
   suggested_qty: number
   text: string
+}
+
+/** A shopping list item you added yourself (DECISIONS 164). */
+export interface ShoppingListItem {
+  id: number
+  uuid: string
+  description: string
+  qty: number
+  notes: string | null
+  product_id: number | null
+  product: string | null
+  maker: string | null
+  model: string | null
+  consumable_id: number | null
+  component_type: string | null
+  status: 'TO_BUY' | 'ORDERED' | 'PURCHASED'
+  ordered_on: string | null
+  purchased_on: string | null
+  created_at: string
 }
 
 export interface RideIncident {

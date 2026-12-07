@@ -4,11 +4,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, newOpId } from '../api'
 import { useApp } from '../context'
-import { today, usageText, datesIn, spareState } from '../format'
+import { today, usageText, datesIn } from '../format'
 import { useApi } from '../hooks'
 import type { Change, OpResult } from '../types'
 import { ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Tag } from './ui'
-import { tr } from '../i18n'
+import { tr, unitWord } from '../i18n'
 
 export interface Disposition {
   code: string
@@ -177,7 +177,7 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
                 <strong>{tr('One from stock:')} {s.name}</strong>
                 <span className="small muted">
                   {' '}
-                  {s.stock?.qty ?? 0} {s.unit}
+                  {s.stock?.qty ?? 0} {unitWord(s.unit, s.stock?.qty ?? 0)}
                   {tr('left')}{s.storage_location ? ` · ${s.storage_location}` : ''}
                 </span>
                 <br />
@@ -192,7 +192,7 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
                 <strong>{s.label}</strong> <span className="small muted">{s.product ?? ''}</span>
                 <br />
                 <span className="small">
-                  {spareState(s.state_text)} · {datesIn(s.readiness_text)} · {usageText(s.usage)} {tr('lifetime')}
+                  {s.state_text} · {datesIn(s.readiness_text)} · {usageText(s.usage)} {tr('lifetime')}
                   {s.mounted.length > 0 && tr(' · comes with {join}', { join: s.mounted.map((m) => m.label).join(', ') })}
                 </span>{' '}
                 <FitTag fit={s.fit} />

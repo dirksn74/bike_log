@@ -7,14 +7,15 @@ import { useCrumb } from '../crumbs'
 import { ErrorBox, Loading } from '../components/ui'
 import { STATUS_LABEL, datesIn, today, when } from '../format'
 import { useApi } from '../hooks'
-import type { Bike, RideIncident, ShoppingItem, Task } from '../types'
-import { tr, trn } from '../i18n'
+import type { Bike, RideIncident, ShoppingItem, ShoppingListItem, Task } from '../types'
+import { locale, tr, trn } from '../i18n'
 
 interface Overview {
   bikes: Bike[]
   queue: Task[]
   safety_note: string
   shopping_list: ShoppingItem[]
+  shopping_items?: ShoppingListItem[]
   open_incidents: RideIncident[]
 }
 
@@ -102,8 +103,9 @@ export default function TodoPrintPage() {
   const shown = new Set(bikes.map((b) => b.id))
   const otherIncidents = withIncidents && bikeId === null ? data.open_incidents.filter((r) => r.bike_id === null || !shown.has(r.bike_id)) : []
   const shopping = withShopping ? data.shopping_list : []
+  const own = withShopping ? (data.shopping_items ?? []) : []
   const filled = groups.filter((g) => g.now.length + g.soon.length + g.incidents.length > 0)
-  const total = filled.reduce((n, g) => n + g.now.length + g.soon.length + g.incidents.length, 0) + otherIncidents.length + shopping.length
+  const total = filled.reduce((n, g) => n + g.now.length + g.soon.length + g.incidents.length, 0) + otherIncidents.length + shopping.length + own.length
   const scope = bikeId === null ? tr('All bikes') : (bikes[0]?.name ?? '')
 
   return (
@@ -174,12 +176,26 @@ export default function TodoPrintPage() {
             </Section>
           </section>
         )}
-        {shopping.length > 0 && (
+        {shopping.length + own.length > 0 && (
           <section className="todo-bike">
             <h2>{tr('Shopping list')}</h2>
             <ul className="todo-list">
+              {own.map((i) => (
+                <li key={`i${i.id}`} className="todo-item">
+                  <Box />
+                  <div>
+                    <strong>
+                      {i.description} · {i.qty.toLocaleString(locale)}×
+                    </strong>
+                    <div className="todo-why">
+                      {i.status === 'ORDERED' ? tr('ordered') : tr('your list')}
+                      {i.notes ? ` · ${i.notes}` : ''}
+                    </div>
+                  </div>
+                </li>
+              ))}
               {shopping.map((s) => (
-                <li key={s.consumable_id ?? s.component_type} className="todo-item">
+                <li key={`${s.source ?? ''}${s.consumable_id ?? s.product_id ?? s.component_type}`} className="todo-item">
                   <Box />
                   <div>
                     <strong>{s.name}</strong>

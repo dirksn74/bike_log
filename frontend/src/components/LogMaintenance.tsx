@@ -437,7 +437,7 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
                   label={tr('Product used (optional)')}
                   hint={
                     <>
-                      {tr('Your wax, lube and other supplies are kept under')} <Link to="/inventory?tab=supplies">{tr('Inventory → Supplies')}</Link> {tr('(add one there with Add supply).')}
+                      {tr('Your wax, lube and other supplies are kept under')} <Link to="/inventory?tab=consumables">{tr('Inventory → Consumables')}</Link> {tr('(add one there with Add → Consumable).')}
                     </>
                   }
                 >

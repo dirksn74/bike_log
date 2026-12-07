@@ -1002,3 +1002,83 @@ you disagree. Dates are 2026-10-24 unless noted.
    text and the API stay unchanged). (e) One inspection result for several ticked parts is kept; the dialog
    says so instead of offering per-part results.
 
+
+162. **UX phase 5: Inventory as a personal workshop** (Dirk 2026-12-07 10:54, wireframes approved). Frontend,
+   plus the approved translation fix. Inventory has four sections (crumbs.ts `INVENTORY_TABS`): Spare parts
+   (`?show=spares|ready|work|installed|retired|all`, `&type=`, `&sort=`), Consumables (`?tab=consumables`),
+   Shopping list (`?tab=shopping`), Products and records (`?tab=records&seg=products|history|life|changes`).
+   The nine old `?tab=` values redirect (`OLD_INVENTORY_TABS`): available → parts, service → show=work,
+   installed → show=installed, all → show=all, chains → show=all&type=CHAIN, supplies → consumables, history
+   → records&seg=changes, life → records&seg=life. One Add menu (floating button on phones). Readiness on
+   the spare list is derived from existing state only (`readiness` from `spares.item_row`, chain state,
+   prior usage, disposition): an unknown condition is never "Ready to install", and "Ready" never means
+   compatible (that check stays in the install flow). Counted stock shows amounts, individual parts km; the
+   counts say which is which. Product page `#/inventory/products/:id` (pages/Products.tsx): shared specs
+   apart from each part's own km and history; no km per product. German: "Produkte & Historie",
+   "Einbaubereit", "Handlungsbedarf", "Heißwachs nötig", "Reparatur nötig", "Ersatzteile suchen …",
+   "Bestand nach Stückzahl". Backend: spare `state_text` and the "Preview: " notice now go through `tr()`
+   (frontend workarounds removed), and the part page's `inventory` row gets the chain state like the list,
+   so both agree on readiness. Server-side paging/search: not approved; lists stay client-side.
+
+163. **Spares to keep per product** (Dirk 2026-12-07, approved backend extra of UX phase 5). Migration 0027
+   adds `product.min_spares` (NULL = none; every existing product). Set on the product page (PATCH
+   `/api/products/{id}` `min_spares`, whole number 0–99, 0 clears); status from GET
+   `/api/products/{id}/spares` (`stock.product_spares`). **What counts** for a product: counted stock of
+   that product (COUNTED stock lines with `track_stock`) plus its individually tracked parts that are ACTIVE,
+   off the bike and `disposition = STORED`. Stored parts that still need preparation (chain NEEDS_HOT_WAX,
+   NEW_UNWAXED, UNKNOWN) count and are reported apart (`needs_preparation`). **Never counted**: installed or
+   worn by the rider, awaiting inspection or repair (also away at a shop), worn chains, retired / sold /
+   discarded; reported under `not_counted`. "Counted" never means compatible: that check stays in the
+   install flow. **Overlap rule** (`stock.shopping_list`, rows carry `source`):
+   (1) PRODUCT: a product below its minimum is one row.
+   (2) STOCK_LINE: a stock line below its own `min_stock` is one row; if its product also has a PRODUCT row,
+   the two become ONE row (the stock line's, `also = "PRODUCT"`) asking for the LARGER of the two needs,
+   never the sum.
+   (3) TYPE: a part type below Settings → Spares to keep asks only for `minimum − have − (needs of PRODUCT
+   rows and merged rows of that type)`; plain stock-line needs never reduce it (unchanged behaviour). So
+   buying what the product rows suggest also counts toward the type minimum, and nothing is asked twice.
+   The type check itself (`spare_check`) is unchanged (it still counts every stored spare of the type); the
+   stricter product rule applies only where a product minimum is set. Without product minimums the list is
+   exactly what it was. Product JSON export (`bikelog.products.v1`) does not carry the minimum: it is a
+   personal setting, not a product spec; the full export (whole database) does.
+
+164. **Shopping list items you add yourself** (Dirk 2026-12-07, approved backend extra of UX phase 5).
+   Migration 0028 adds table `shopping_item` (uuid, description, qty > 0, optional product_id, optional
+   consumable_id = the stock line it fills, optional component_type, notes, status TO_BUY / ORDERED /
+   PURCHASED, ordered_on, purchased_on, received_txn_id, received_component_id, voided_at). Service
+   `services/shopping.py`; API GET/POST `/api/shopping-items`, PATCH `/api/shopping-items/{id}` (fields and
+   `status`), DELETE (sets voided_at; the row stays). **Lifecycle**: To buy ↔ Ordered (cancel = back to To
+   buy); Purchased is final. **Ordering never changes stock.** **Receiving** is the normal purchase with
+   `?shopping_item={id}`: POST `/api/consumables/{id}/txn` (kind PURCHASE only) or POST `/api/components`
+   (Add part, also several at once). Purchase and status change are one transaction; an item already
+   purchased refuses the whole purchase (409), and the usual operation id makes a double click one purchase.
+   "Bought, without adding to the inventory" (PATCH status PURCHASED) is for things the app doesn't track.
+   An item whose purchase was undone (work session undo voids its txn) or whose part was deleted as entered
+   by mistake shows as open again (status derived on read; no stored change). **No double asking**: an open
+   item (To buy or Ordered) covers the automatic suggestion it names: first its stock line, else its product;
+   each item covers one row; what is left is suggested (`on_list` on the row). Open items with a part type
+   also count toward that type's minimum. Duplicate open items are refused: same product, same stock line,
+   or the same description (case-insensitive) without a product. UI: Shopping list → **Your list** (own
+   items) above **Suggested from your minimums** (dashed card, "automatic" tag), "Put on my list…" turns a
+   suggestion into an item. Open items also show on Home and on the printable to-do list. Without items the
+   list and stock behave exactly as before.
+
+165. **UX phase 5b finishing** (Dirk 2026-12-07 16:10, Phase 5 conditionally approved). (a) No floating
+   button: on phones Inventory's Add menu sits in the phone header (`#topbar-actions` slot in App.tsx,
+   filled by a portal; the top bar is z-index 11 so its menu sheet covers the bottom bar); below 370 px it
+   shows "+ ▾" with the label kept for screen readers. (b) One Add: the shopping list's own "Add item…"
+   button is gone; the Add menu has "Item to buy…" (first on the Shopping list tab). (c) Wording, logic
+   unchanged: To buy → **Ordered, on its way** ("Ordered (adds nothing yet)") → **Received…** for an
+   ordered item / **Bought…** for one bought in the shop → status **Received**; "Cancel order (back to To
+   buy)"; "Done, nothing to add to the inventory". German: Bestellt, unterwegs · Erhalten… · Gekauft… ·
+   Bestellung storniert (wieder zu kaufen). (d) Phone: the four section tabs are a 4-column grid (short DE
+   labels Ersatzteile · Material · Einkauf · Produkte), Products and records parts a 2 × 2 grid; Inventory's
+   Filter button (`FilterBar compact`) says only "Filter" plus the number set (icon + number below 370 px),
+   and a "Showing: … · Show all spares" line names what is set. (e) Dialog fields one per row in sheets up
+   to 430 px. (f) Repeated explanations moved into (i) help tips (`components/ui/Help.tsx`): individual
+   parts, counted stock, consumables, suggestions, product parts. (g) Units: backend `unit_word` uses
+   `unit:` entries, never pluralises ml/g ("50 g", not "50 gs"), and in German falls back to "Stück" for a
+   unit it can't translate; product rows without a stock unit say "piece"; the stock-line shopping text uses
+   `unit_word` (new key "Buy {need} {unit} of {name}: …"). Frontend quantity labels use `unitWord`.
+   (h) `scripts/seed_large_inventory.py` builds ≈100 parts / 50 products / 20 stock lines / 15 consumables /
+   20 own items with overlapping minimums (used by tests/test_large_inventory.py and the screenshots).

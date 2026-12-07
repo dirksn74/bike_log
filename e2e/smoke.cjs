@@ -46,6 +46,15 @@ async function confirmYes(page, text) {
 }
 
 // Cancel / Close at the bottom of a dialog; with something typed it asks "Discard what you entered?": Discard
+// Inventory's one Add menu (UX phase 5): Part…, Counted stock…, Consumable…, Import products (JSON)…
+async function invAdd(page, item) {
+  await page.locator('.add-menu > button').first().click()
+  await page.getByRole('menuitem', { name: new RegExp('^' + item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }).click()
+}
+async function addPart(page) {
+  if (/#\/inventory(\?|$)/.test(page.url())) return invAdd(page, 'Part…')
+  await page.getByRole('button', { name: 'Add part' }).first().click()
+}
 async function closeSheet(page) {
   await page.locator('.sheet:not(.confirm) .sheet-foot').last().getByRole('button', { name: /^(Close|Cancel)$/ }).click()
   const ask = page.locator('.sheet.confirm')
@@ -173,7 +182,7 @@ async function bikeTab(page, name) {
   // three chains: A installed, B and C spare
   for (const [label, install] of [['Chain A', true], ['Chain B', false], ['Chain C', false]]) {
     await page.goto(BASE + '#/inventory')
-    await page.getByRole('button', { name: 'Add part' }).click()
+    await addPart(page)
     await page.locator('.sheet').getByLabel('Name / label').fill(label)
     if (install) {
       await page.locator('.sheet').getByLabel('Where does it go?').selectOption({ label: 'On the bike · chain' })
@@ -183,8 +192,8 @@ async function bikeTab(page, name) {
     await page.getByRole('heading', { name: new RegExp(label) }).waitFor()
   }
   await page.goto(BASE + '#/inventory?tab=chains')
-  await page.locator('.tile').filter({ hasText: 'Chain C' }).waitFor()
-  check('three labelled chains', (await page.locator('.tile').count()) === 3)
+  await page.locator('.inv-table tbody tr').filter({ hasText: 'Chain C' }).waitFor()
+  check('three labelled chains (old ?tab=chains link opens Spare parts with All parts · Chain)', (await page.locator('.inv-table tbody tr').filter({ hasText: /Chain [ABC]/ }).count()) === 3 && /show=all/.test(page.url()) && /type=CHAIN/.test(page.url()), page.url())
 
   // hot wax via contextual log form on the bike
   await page.goto(BASE + '#/bikes')
@@ -198,7 +207,7 @@ async function bikeTab(page, name) {
     const waxForm = page.locator('.sheet')
     await waxForm.locator('.log-more > summary').click() // optional fields are folded (Phase 3)
     const fieldsShown = await waxForm.locator('.field-label').allInnerTexts()
-    const supplyLink = await waxForm.getByRole('link', { name: 'Inventory → Supplies' }).count()
+    const supplyLink = await waxForm.getByRole('link', { name: 'Inventory → Consumables' }).count()
     check('Hot wax form: product used, no Amount and no Cost; link to the supplies', fieldsShown.includes('Product used (optional)') && !fieldsShown.includes('Amount') && !fieldsShown.some((t) => t.startsWith('Cost')) && supplyLink === 1, fieldsShown.join(' | '))
   }
   await page.locator('.sheet').getByLabel('Date').fill('2026-10-01')
@@ -415,7 +424,7 @@ async function bikeTab(page, name) {
   await page.keyboard.press('Escape')
 
   // component detail: contributions behind the mileage
-  await page.goto(BASE + '#/inventory')
+  await page.goto(BASE + '#/inventory?show=all')
   await page.getByRole('link', { name: 'Chain A' }).click()
   await page.getByText('Where the kilometres come from').waitFor()
   const ledgerRows = await page.locator('.card').filter({ hasText: 'Where the kilometres come from' }).locator('tbody tr').count()
@@ -580,17 +589,17 @@ async function bikeTab(page, name) {
 
   // spare stock: rear pads from stock 3 -> 2, old pads discarded, then undo restores
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add spare stock' }).click()
+  await invAdd(page, 'Counted stock…')
   await page.locator('.sheet').getByLabel('What').selectOption('BRAKE_PADS')
   await page.locator('.sheet').getByLabel('Model (optional)').fill('L05A-RF')
   await page.locator('.sheet').getByLabel('In stock now (optional)').fill('3')
   await page.locator('.sheet').getByLabel('Storage location (optional)').fill('Workshop drawer')
   await page.locator('.sheet').getByLabel('Minimum stock (optional)').fill('1')
   await sheetButton(page, 'Add')
-  const padRow = page.locator('.list.rows li').filter({ hasText: 'L05A-RF' })
-  await padRow.filter({ hasText: '3 new sets' }).waitFor()
-  check('stock row reads "3 new sets · Workshop drawer · Minimum: 1"', /3 new sets · Workshop drawer · Minimum: 1/.test(await padRow.innerText()))
-  await page.getByRole('button', { name: 'Add part' }).click()
+  const padRow = page.locator('.inv-counted tr').filter({ hasText: 'L05A-RF' })
+  await padRow.filter({ hasText: '3 sets' }).waitFor()
+  check('stock row reads "3 sets · minimum 1 · Workshop drawer"', /3 sets[\s\S]*minimum 1[\s\S]*Workshop drawer/.test(await padRow.innerText()), (await padRow.innerText()).replace(/\s+/g, ' '))
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Type').selectOption('BRAKE_PADS')
   await page.locator('.sheet').getByLabel('Name / label').fill('Rear pads')
   await page.locator('.sheet').getByLabel('Where does it go?').selectOption({ label: 'On the bike · rear pads' })
@@ -605,16 +614,17 @@ async function bikeTab(page, name) {
   await sheetButton(page, /^Replace /, page.locator('.sheet .form-actions'))
   await page.locator('.toast').filter({ hasText: 'installed' }).waitFor()
   await page.goto(BASE + '#/inventory')
-  await padRow.filter({ hasText: '2 new sets' }).waitFor()
+  await padRow.filter({ hasText: '2 sets' }).waitFor()
   check('stock goes from 3 to 2 sets after replacement', true)
-  await page.goto(BASE + '#/inventory?tab=history')
+  await page.goto(BASE + '#/inventory?tab=records&seg=history')
   await page.locator('.list li').filter({ hasText: 'Rear pads' }).filter({ hasText: 'Discarded' }).first().waitFor()
   check('old pads shown as discarded in history', true)
+  await page.goto(BASE + '#/inventory?tab=history')
   await page.locator('.list.rows li').filter({ hasText: 'Replace Rear pads' }).getByRole('button', { name: 'Undo' }).click()
   await confirmYes(page, 'test undo')
   await page.locator('.toast').filter({ hasText: 'Undone' }).waitFor()
   await page.goto(BASE + '#/inventory')
-  await padRow.filter({ hasText: '3 new sets' }).waitFor()
+  await padRow.filter({ hasText: '3 sets' }).waitFor()
   check('undo restores stock to 3 and reinstalls old pads', true)
   await page.screenshot({ path: path.join(OUT, '08-inventory.png'), fullPage: true })
 
@@ -874,7 +884,7 @@ async function bikeTab(page, name) {
 
   // JSON product import: check, see errors per file, import valid file, re-import changes nothing
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Import JSON' }).click()
+  await invAdd(page, 'Import products (JSON)…')
   const fixtures = path.join(__dirname, 'fixtures')
   await page.locator('.sheet').getByLabel('JSON files').setInputFiles([path.join(fixtures, 'products-ok.json'), path.join(fixtures, 'products-bad.json')])
   await sheetButton(page, 'Check files')
@@ -883,7 +893,7 @@ async function bikeTab(page, name) {
   check('JSON check lists errors per file and accepts the valid one', /ready: 2 new/.test(okRow) && /read as a number/.test(okRow), okRow.replace(/\s+/g, ' ').slice(0, 140))
   await sheetButton(page, /^Import/)
   await page.locator('.toast').filter({ hasText: '1 of 1 file imported: 2 new' }).waitFor()
-  await page.getByRole('button', { name: 'Import JSON' }).click()
+  await invAdd(page, 'Import products (JSON)…')
   await page.locator('.sheet').getByLabel('JSON files').setInputFiles([path.join(fixtures, 'products-ok.json')])
   await sheetButton(page, 'Check files')
   const again = await page.locator('.sheet .import-results li').innerText()
@@ -945,7 +955,7 @@ async function bikeTab(page, name) {
   const tile = await page.locator('.tile').filter({ hasText: 'TIME NXR' }).innerText()
   check('bike list shows initial and running cost', /Initial €3,499\.00/.test(tile) && /running/.test(tile), tile.replace(/\s+/g, ' '))
   await page.goto(BASE + '#/inventory?tab=chains')
-  await page.locator('.tile').filter({ hasText: 'Chain B' }).click()
+  await page.locator('.inv-table').getByRole('link', { name: 'Chain B' }).click()
   await page.getByLabel('Journal kind').selectOption('ISSUE')
   await page.getByLabel('Journal note').fill('Skips on the 15T under load')
   await page.getByRole('button', { name: 'Add note' }).click()
@@ -958,7 +968,7 @@ async function bikeTab(page, name) {
 
   // tube / tubeless on the wheel; the tire follows it and the sealant reminder only runs for tubeless
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Type').selectOption('FRONT_WHEEL')
   await page.locator('.sheet').getByLabel('Name / label').fill('Zipp 303 front')
   await page.locator('.sheet').getByLabel('Where does it go?').selectOption({ label: 'On the bike · front wheel' })
@@ -1009,7 +1019,7 @@ async function bikeTab(page, name) {
     check('Change parts → Swap tube takes one from stock', true)
     // Add part: a hub goes on a wheel, listed with the wheelset it sits in
     await page.goto(BASE + '#/inventory')
-    await page.getByRole('button', { name: 'Add part' }).click()
+    await addPart(page)
     await page.locator('.sheet').getByLabel('Type').selectOption('HUB')
     await page.locator('.sheet').getByLabel('Name / label').fill('DT 240 front hub')
     await page.locator('.sheet').getByLabel('Where does it go?').locator('option', { hasText: 'Zipp 303 front' }).waitFor({ state: 'attached' })
@@ -1168,7 +1178,7 @@ async function bikeTab(page, name) {
 
   // shoes count every ride once in use
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Type').selectOption('SHOES')
   await page.locator('.sheet').getByLabel('Name / label').fill('Test shoes')
   await saveNewPart(page, 'Test shoes')
@@ -1180,7 +1190,7 @@ async function bikeTab(page, name) {
   check('shoes can be put in use (they count every ride)', true)
   // a second identical part: same name is fine, it is its own part (names are not unique, DECISIONS 145)
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Type').selectOption('SHOES')
   await page.locator('.sheet').getByLabel('Name / label').fill('Test shoes')
   await sheetButton(page, 'Save')
@@ -1191,7 +1201,7 @@ async function bikeTab(page, name) {
   // Cockpit (bar and stem as one part) with its properties (Dirk 2026-11-01)
   {
     await page.goto(BASE + '#/inventory')
-    await page.getByRole('button', { name: 'Add part' }).click()
+    await addPart(page)
     const sh = page.locator('.sheet')
     await sh.getByLabel('Type').selectOption('COCKPIT')
     await sh.getByLabel('Name / label').fill('Test cockpit')
@@ -1219,7 +1229,7 @@ async function bikeTab(page, name) {
   // wheelset properties: rim outer / inner width, depth, tire size range, and notes (Dirk 2026-11-01)
   {
     await page.goto(BASE + '#/inventory')
-    await page.getByRole('button', { name: 'Add part' }).click()
+    await addPart(page)
     const sh = page.locator('.sheet')
     await sh.getByLabel('Type').selectOption('WHEELSET')
     await sh.getByLabel('Name / label').fill('Test props wheelset')
@@ -1246,7 +1256,7 @@ async function bikeTab(page, name) {
 
   // headset and power meter exist as part types
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   const typeOptions = await page.locator('.sheet').getByLabel('Type').locator('option').allInnerTexts()
   check('headset and power meter can be added', typeOptions.includes('Headset') && typeOptions.includes('Power meter'))
   await page.locator('.sheet').getByLabel('Name / label').fill('Not kept')
@@ -1263,19 +1273,19 @@ async function bikeTab(page, name) {
 
   // breadcrumbs from Inventory › Installed: back to the tab you came from
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('tab', { name: 'Installed' }).click()
-  await page.locator('main .list a[href*="#/inventory/"]').first().click()
+  await page.locator('.fbar').getByRole('button', { name: /^Installed/ }).click()
+  await page.locator('main .inv-table a[href*="#/inventory/"]').first().click()
   await page.locator('nav.breadcrumbs [aria-current=page]').filter({ hasNotText: 'Part' }).waitFor()
   const invTrail = (await page.locator('nav.breadcrumbs li').allInnerTexts()).join(' › ')
   check('breadcrumbs: Inventory › Installed › the part', /^Inventory › Installed › .+/.test(invTrail), invTrail)
   await page.screenshot({ path: path.join(OUT, '13-breadcrumbs.png') })
   await page.locator('nav.breadcrumbs').getByRole('link', { name: 'Installed' }).click()
-  await page.getByRole('tab', { name: 'Installed', selected: true }).waitFor()
-  check('breadcrumbs: "Installed" opens Inventory on the Installed tab, breadcrumbs gone on the main page', /tab=installed/.test(page.url()) && (await page.locator('nav.breadcrumbs').count()) === 0, page.url())
+  await page.locator('.fbar').getByRole('button', { name: /^Installed/, pressed: true }).waitFor()
+  check('breadcrumbs: "Installed" opens Inventory with the Installed filter, breadcrumbs gone on the main page', /show=installed/.test(page.url()) && (await page.locator('nav.breadcrumbs').count()) === 0, page.url())
 
   // shops: typed once on Add part, then offered in the dropdown; Settings → Lists renames, merges, hides
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Type').selectOption('BOTTOM_BRACKET')
   await page.locator('.sheet').getByLabel('Name / label').fill('Spare BB')
   await pickShop(page, 'Bought from (optional)', 'Bike24')
@@ -1283,7 +1293,7 @@ async function bikeTab(page, name) {
   await page.getByText(/from Bike24/).waitFor()
   check('Add part: "Bought from" is saved and shown on the part', true)
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Bought from (optional)').locator('option', { hasText: 'Bike24' }).waitFor({ state: 'attached' })
   const shopOptions = await page.locator('.sheet').getByLabel('Bought from (optional)').locator('option').allInnerTexts()
   check('Add part: the shop dropdown offers shops used before', shopOptions.includes('Bike24') && shopOptions.includes('bike-components.de') && shopOptions.includes('Carbon repair shop'), shopOptions.join(' | '))
@@ -1324,7 +1334,7 @@ async function bikeTab(page, name) {
   await page.goto(BASE + `#/inventory/${bbId}`)
   await page.getByText(/from Bike24\.de/).waitFor()
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).click()
+  await addPart(page)
   await page.locator('.sheet').getByLabel('Bought from (optional)').locator('option', { hasText: 'Bike24.de' }).waitFor({ state: 'attached' })
   const after = await page.locator('.sheet').getByLabel('Bought from (optional)').locator('option').allInnerTexts()
   check('Settings → Lists: rename follows on the parts, merged and hidden names leave the dropdown', after.includes('Bike24.de') && !after.includes('Bike 24') && !after.includes('Carbon repair shop'), after.join(' | '))
@@ -1522,7 +1532,7 @@ async function bikeTab(page, name) {
   }
   // Add part → Groupset opens the same groupset dialog as on the bike page
   await page.goto(BASE + '#/inventory')
-  await page.getByRole('button', { name: 'Add part' }).first().click()
+  await addPart(page)
   const typeNames = await page.locator('.sheet').getByLabel('Type').locator('option').allInnerTexts()
   const rest = typeNames.slice(1)
   check('Add part: Groupset first, then part types A–Z', typeNames[0].startsWith('Groupset') && rest.every((n, i) => i === 0 || rest[i - 1].localeCompare(n) <= 0), typeNames.slice(0, 4).join(' | '))
@@ -1771,6 +1781,120 @@ async function bikeTab(page, name) {
     await page.locator('.rotation-card').waitFor()
     const rotText = await page.locator('.rotation-card').innerText()
     check('chain texts show dates like the rest of the app (no ISO dates)', !/\b\d{4}-\d{2}-\d{2}\b/.test(rotText), (rotText.match(/\d{4}-\d{2}-\d{2}/) ?? [''])[0])
+  }
+
+  // ---- Phase 5: Inventory as a workshop, product minimums, your own shopping list (Dirk 2026-12-07) ----
+  {
+    const api = (method, url, body) => page.evaluate(async ([m, u, b]) => {
+      const t = document.querySelector('meta[name="bikelog-token"]')?.getAttribute('content') ?? ''
+      const r = await fetch('api/' + u, { method: m, headers: { 'Content-Type': 'application/json', 'X-BikeLog-Token': t }, body: b === undefined ? undefined : JSON.stringify(b) })
+      return { status: r.status, body: await r.json().catch(() => null) }
+    }, [method, url, body])
+    await page.goto(BASE + '#/inventory')
+    await page.locator('.inv-tabs').waitFor()
+    // old bookmarks (?tab= of the nine old tabs) land on the right section and filter
+    const old = { available: ['Spare parts', null], service: ['Spare parts', 'show=work'], installed: ['Spare parts', 'show=installed'], all: ['Spare parts', 'show=all'], chains: ['Spare parts', 'type=CHAIN'], supplies: ['Consumables', 'tab=consumables'], history: ['Products and records', 'seg=changes'], life: ['Products and records', 'seg=life'] }
+    const wrong = []
+    for (const [tab, [label, param]] of Object.entries(old)) {
+      await page.goto(BASE + `#/inventory?tab=${tab}`)
+      await page.locator('.inv-tabs [role=tab][aria-selected=true]').waitFor()
+      await page.waitForTimeout(150)
+      const on = await page.locator('.inv-tabs [role=tab][aria-selected=true]').innerText()
+      if (!on.startsWith(label) || (param && !page.url().includes(param))) wrong.push(`${tab} → ${on} ${page.url().split('#')[1]}`)
+    }
+    check('old Inventory bookmarks (?tab=available/service/installed/all/chains/supplies/history/life) open the new section', wrong.length === 0, wrong.join(' | '))
+    // counted stock shows amounts, individual parts show km
+    await page.goto(BASE + '#/inventory?show=all')
+    await page.locator('.inv-counted').waitFor()
+    const countedText = (await page.locator('.inv-counted tbody tr, .inv-counted .inv-item').allInnerTexts()).join(' | ')
+    const tableText = await page.locator('.inv-table').first().innerText()
+    check('counted stock rows show amounts, not km; individual parts show km', /\bsets?\b/.test(countedText) && !/\bkm\b/.test(countedText) && /\bkm\b/.test(tableText), countedText.replace(/\s+/g, ' ').slice(0, 120))
+    // one product, several parts: installed, stored, awaiting repair and retired; minimum on the product page
+    const bikes = (await api('GET', 'bikes')).body
+    const prod = (await api('POST', 'products', { component_type: 'BRAKE_PADS', maker: 'Shimano', model: 'L05A-E2E' })).body
+    const mk = async (label, extra = {}) => (await api('POST', 'components', { component_type: 'BRAKE_PADS', label, product_id: prod.id, prior_usage: 'NEW', ...extra })).body
+    await mk('E2E pads A')
+    await mk('E2E pads B', { install: { at: '2026-11-01', bike_id: bikes.find((b) => b.name === 'TIME NXR').id, slot: 'FRONT_PADS' } }).catch(() => null)
+    const rep = await mk('E2E pads C')
+    await api('POST', `components/${rep.id}/disposition`, { disposition: 'AWAITING_SERVICE', on: '2026-11-02' })
+    const old1 = await mk('E2E pads D')
+    await api('POST', `components/${old1.id}/retire`, { on: '2026-11-02' })
+    await page.goto(BASE + `#/inventory/products/${prod.id}`)
+    await page.locator('.product-min').waitFor()
+    check('product page lists each part of the product separately with its own km', (await page.locator('.product-page .inv-list li').count()) >= 3 && /\bkm\b/.test(await page.locator('.product-page .inv-list').innerText()))
+    await page.locator('.product-min .btn-small').click()
+    await page.locator('.sheet').getByLabel('Spares to keep of this product').fill('3')
+    await sheetButton(page, 'Save minimum')
+    await page.locator('.product-min').filter({ hasText: 'Keep 3' }).waitFor()
+    const minText = await page.locator('.product-min').innerText()
+    check('Spares to keep 3: only the stored spare counts (installed, repair, retired listed as not counted)', /1 spare\b/.test(minText) && /buy 2 more/.test(minText) && /Not counted:.*installed.*awaiting inspection or repair.*retired/s.test(minText), minText.replace(/\s+/g, ' '))
+    await page.goto(BASE + '#/inventory?tab=shopping')
+    const sug = page.locator('.shop-suggest li').filter({ hasText: 'Shimano L05A-E2E' })
+    await sug.waitFor()
+    check('the product minimum is an automatic suggestion that links to the product', (await sug.locator(`a[href="#/inventory/products/${prod.id}"]`).count()) === 1 && /from the minimum of this product/.test(await sug.innerText()))
+    // put the suggestion on your own list: it is not suggested twice
+    await sug.getByRole('button', { name: /^More for / }).click()
+    await page.getByRole('menuitem', { name: 'Put on my list…' }).click()
+    await sheetButton(page, 'Add to list')
+    await page.locator('.shop-mine li').filter({ hasText: 'Shimano L05A-E2E' }).waitFor()
+    check('a suggestion put on your list leaves the suggestions (nothing asked twice)', (await page.locator('.shop-suggest li').filter({ hasText: 'Shimano L05A-E2E' }).count()) === 0)
+    // a manual item without a product: To buy → Ordered → back → Bought
+    await invAdd(page, 'Item to buy…')
+    await page.locator('.sheet').getByLabel('What to buy').fill('Chain checker')
+    await page.locator('.sheet').getByLabel('Notes (optional)').fill('Park Tool')
+    await sheetButton(page, 'Add to list')
+    const item = page.locator('.shop-mine li').filter({ hasText: 'Chain checker' })
+    await item.filter({ hasText: 'To buy' }).waitFor()
+    await invAdd(page, 'Item to buy…')
+    await page.locator('.sheet').getByLabel('What to buy').fill('chain CHECKER')
+    await sheetButton(page, 'Add to list')
+    const dup = await page.locator('.sheet .form-error, .sheet .error').first().innerText().catch(() => '')
+    check('the same item twice is refused ("already on your shopping list")', /already on your shopping list/.test(dup), dup)
+    await closeSheet(page)
+    await item.getByRole('button', { name: /^More for / }).click()
+    await page.getByRole('menuitem', { name: 'Ordered (adds nothing yet)' }).click()
+    await item.filter({ hasText: 'Ordered' }).waitFor()
+    await item.getByRole('button', { name: /^More for / }).click()
+    await page.getByRole('menuitem', { name: 'Cancel order (back to To buy)' }).click()
+    await item.filter({ hasText: 'To buy' }).waitFor()
+    check('manual item: To buy → Ordered → back to To buy; the global Add menu holds "Item to buy…" (no second Add button)', (await page.locator('.shop-mine .card-actions').count()) === 0)
+    await item.getByRole('button', { name: 'Bought…' }).click()
+    await page.locator('.toast').filter({ hasText: 'Chain checker bought.' }).waitFor()
+    await page.locator('section.card').filter({ hasText: 'Bought in the last 30 days' }).filter({ hasText: 'Chain checker' }).waitFor().catch(() => {})
+    check('an item without a product is ticked off and listed under Bought in the last 30 days', (await page.locator('.shop-mine li').filter({ hasText: 'Chain checker' }).count()) === 0 && (await page.locator('section.card').filter({ hasText: 'Bought in the last 30 days' }).filter({ hasText: 'Chain checker' }).count()) === 1)
+    // receiving into a counted stock line: ordering adds nothing, Bought… adds the amount once
+    const line = (await page.evaluate(async () => (await (await fetch('api/consumables')).json()))).find((l) => l.name.includes('L05A-RF'))
+    const before = line.stock.qty
+    const it = (await api('POST', 'shopping-items', { consumable_id: line.id, qty: 2 })).body
+    await api('PATCH', `shopping-items/${it.id}`, { status: 'ORDERED' })
+    const afterOrder = (await page.evaluate(async (id) => (await (await fetch('api/consumables')).json()).find((l) => l.id === id).stock.qty, line.id))
+    await page.reload()
+    const lineItem = page.locator('.shop-mine li').filter({ hasText: 'L05A-RF' })
+    await lineItem.getByRole('button', { name: 'Received…' }).click()
+    const qtyField = await page.locator('.sheet input[inputmode=decimal]').first().inputValue()
+    await sheetButton(page, 'Save purchase')
+    await page.locator('.toast').filter({ hasText: 'Purchase recorded.' }).waitFor()
+    const afterBuy = (await page.evaluate(async (id) => (await (await fetch('api/consumables')).json()).find((l) => l.id === id).stock.qty, line.id))
+    const again = await api('POST', `consumables/${line.id}/txn?shopping_item=${it.id}`, { kind: 'PURCHASE', qty: 2, on: '2026-12-07' })
+    check('ordered item: stock unchanged until Bought…, then +2 once (a second receipt is refused)', afterOrder === before && afterBuy === before + 2 && qtyField === '2' && again.status === 409, `${before} → ${afterOrder} → ${afterBuy}, field ${qtyField}, again ${again.status}`)
+    // phone: one row for search + filter, all four sections reachable, no sideways scroll, nothing clipped
+    const ph = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    ph.on('pageerror', (e) => consoleErrors.push(e.message))
+    const bad = []
+    for (const t of ['', '?tab=consumables', '?tab=shopping', '?tab=records']) {
+      await ph.goto(BASE + '#/inventory' + t)
+      await ph.locator('.inv-tabs').waitFor()
+      await ph.waitForTimeout(300)
+      const m = await ph.evaluate(() => {
+        const tabs = [...document.querySelectorAll('.inv-tabs [role=tab]')].map((e) => e.getBoundingClientRect())
+        const s = document.querySelector('.inv-search')?.getBoundingClientRect(), f = document.querySelector('.inv-tools .fbutton')?.getBoundingClientRect()
+        const title = [...document.querySelectorAll('main h1.page-title')].filter((h) => h.offsetParent !== null).length
+        return { over: document.documentElement.scrollWidth > innerWidth, tabsIn: tabs.length === 4 && tabs.every((r) => r.left >= 0 && r.right <= innerWidth + 1), oneRow: !s || !f || Math.abs(s.top - f.top) < 12, title }
+      })
+      if (m.over || !m.tabsIn || !m.oneRow || m.title) bad.push(`${t || 'parts'} ${JSON.stringify(m)}`)
+    }
+    check('phone 390: four sections in view, search and Filter on one row, no repeated title, no sideways scroll', bad.length === 0, bad.join(' | '))
+    await ph.close()
   }
 
   check('no version mismatch bar (app and screens from the same commit)', (await page.locator('.version-banner').count()) === 0)

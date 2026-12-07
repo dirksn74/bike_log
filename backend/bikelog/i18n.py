@@ -100,9 +100,12 @@ def dec(v: float | int | None, digits: int = 1) -> str:
 def unit_word(unit: str, n: int | float) -> str:
     """A stock unit for a count: "1 tube", "2 tubes" / "1 Schlauch", "2 Schläuche" ("plural:<unit>" entries)."""
     if _lang == "en":
-        return unit if abs(n) == 1 or unit.endswith("s") else unit + "s"
+        return unit if abs(n) == 1 or unit.endswith("s") or len(unit) <= 2 else unit + "s"   # ml, g stay
     d = dictionary(_lang)
-    return d.get(unit, unit) if abs(n) == 1 else d.get("plural:" + unit, d.get(unit, unit))
+    if "unit:" + unit not in d and unit not in d and "plural:" + unit not in d and len(unit) > 2:
+        unit = "piece"     # an English part name has no place in a German sentence ("2 Stück"); ml, g stay
+    one = d.get("unit:" + unit, d.get(unit, unit))
+    return one if abs(n) == 1 else d.get("plural:" + unit, one)
 
 
 def code_text(code: str | None) -> str:
