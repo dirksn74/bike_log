@@ -1718,6 +1718,61 @@ async function bikeTab(page, name) {
     }
   }
 
+  // ---- Phase 4 finishing (Dirk 2026-12-07) ----
+  {
+    const bikeId = (await page.evaluate(async () => (await (await fetch('api/bikes')).json()))).find((b) => b.name === 'TIME NXR').id
+    // a part opened from the bike keeps Bikes active in the menu; from Inventory it stays under Inventory
+    await page.goto(BASE + `#/bikes/${bikeId}?tab=components`)
+    await openGroups(page)
+    await page.locator('details.part-group[open] a.part-link').first().click()
+    await page.locator('.part-head').waitFor()
+    const navFromBike = await page.locator('.topnav .navlink.active').innerText()
+    await page.goto(BASE + '#/inventory')
+    await page.goto(BASE + '#/inventory?tab=all')
+    await page.locator('main a[href^="#/inventory/"]').first().click()
+    await page.locator('.part-head').waitFor()
+    const navFromInv = await page.locator('.topnav .navlink.active').innerText()
+    check('a part opened from a bike keeps Bikes active; from Inventory, Inventory', navFromBike === 'Bikes' && navFromInv === 'Inventory', `${navFromBike} / ${navFromInv}`)
+    // Replace on small screens and with the keyboard open: the form scrolls, the buttons stay in view
+    const allParts = await page.evaluate(async () => (await (await fetch('api/components')).json()))
+    const fitted = allParts.filter((c) => c.status === 'ACTIVE' && c.location?.state === 'INSTALLED' && !c.location?.parent_component_id && c.location?.since < new Date().toISOString().slice(0, 10))
+    const chainOn = { component_id: (fitted.find((c) => c.component_type === 'CHAIN') ?? fitted.find((c) => c.component_type === 'BRAKE_PADS')).id }
+    for (const [w, h] of [[390, 844], [360, 640], [390, 420], [768, 1024]]) {
+      const ph = await browser.newPage({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 500 })
+      ph.on('pageerror', (e) => consoleErrors.push(e.message))
+      await ph.goto(BASE + `#/inventory/${chainOn.component_id}`)
+      await ph.locator('.part-head').waitFor()
+      await ph.locator('.part-head').getByRole('button', { name: /^More for / }).click()
+      await ph.getByRole('menuitem', { name: 'Replace…', exact: true }).click()
+      await ph.locator('.sheet .replace-preview .notice-preview').waitFor()
+      const box = await ph.evaluate(() => {
+        const r = (sel) => document.querySelector(sel)?.getBoundingClientRect()
+        const ok = r('.sheet-foot .sheet-ok'), cancel = r('.sheet-foot .btn:not(.sheet-ok)'), prev = r('.sheet .replace-preview'), body = document.querySelector('.sheet-body')
+        return { okIn: !!ok && ok.bottom <= innerHeight + 1 && ok.top >= 0, cancelIn: !!cancel && cancel.bottom <= innerHeight + 1, prevAboveFoot: !!prev && !!ok && prev.bottom <= ok.top + 1, prevH: prev ? Math.round(prev.height) : 0, scrolls: body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY === 'auto', h: innerHeight }
+      })
+      // the first field can still be reached by scrolling the form
+      await ph.locator('.sheet .pick input').first().scrollIntoViewIfNeeded()
+      const firstVisible = await ph.locator('.sheet .pick input').first().isVisible()
+      check(`Replace at ${w}×${h}: Cancel and Replace in view, "What happens" above them (≤ ${Math.round(h / 4)} px), form scrolls`, box.okIn && box.cancelIn && box.prevAboveFoot && box.prevH <= Math.max(h / 4 + 2, 120) && firstVisible && (box.scrolls || h > 900), JSON.stringify(box))
+      await ph.close()
+    }
+    // several parts in one inspection: the dialog says the result goes to all of them
+    await page.goto(BASE + `#/bikes/${bikeId}`)
+    await page.locator('.bike-head .btn-primary').first().click()
+    await sheetButton(page, 'Record inspection')
+    const boxes = page.locator('.sheet .pick-list input[type=checkbox]')
+    await boxes.nth(0).check()
+    await boxes.nth(1).check()
+    const same = await page.locator('.sheet .log-same').innerText()
+    check('inspection with two parts ticked: "This result is saved for all 2 ticked parts"', /all 2 ticked parts/.test(same), same)
+    await closeSheet(page)
+    // dates inside the app's sentences use the normal date format, not 2026-10-02
+    await page.goto(BASE + `#/bikes/${bikeId}?tab=components&part=chains`)
+    await page.locator('.rotation-card').waitFor()
+    const rotText = await page.locator('.rotation-card').innerText()
+    check('chain texts show dates like the rest of the app (no ISO dates)', !/\b\d{4}-\d{2}-\d{2}\b/.test(rotText), (rotText.match(/\d{4}-\d{2}-\d{2}/) ?? [''])[0])
+  }
+
   check('no version mismatch bar (app and screens from the same commit)', (await page.locator('.version-banner').count()) === 0)
   check('no uncaught page errors', consoleErrors.length === 0, consoleErrors.join(' | '))
   await browser.close()

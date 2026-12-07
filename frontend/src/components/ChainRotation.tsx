@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, newOpId } from '../api'
 import { useApp } from '../context'
-import { km, today, when } from '../format'
+import { km, today, when, datesIn } from '../format'
 import { useApi } from '../hooks'
 import type { ChainRotationData, ChainRow } from '../types'
 import { Card, ErrorBox, Field, FormError, Loading, Sheet, Tag } from './ui'
@@ -92,7 +92,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
           <ul>
             {data.elsewhere.map((c) => (
               <li key={c.component_id}>
-                <Link to={`/inventory/${c.component_id}`}>{c.label}</Link>: {c.text}
+                <Link to={`/inventory/${c.component_id}`}>{c.label}</Link>: {datesIn(c.text)}
               </li>
             ))}
           </ul>
@@ -124,7 +124,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
       <p className="small muted">{tr('Chains that take turns on this bike. Each chain keeps its own km, wax cycles and wear; a swap never resets them.')}</p>
       {p && (
         <div className={`rotation-prompt ${p.kind === 'WAX' ? 'warn' : ''}`}>
-          <span>{p.text}</span>
+          <span>{datesIn(p.text)}</span>
           {p.to ? (
             <button className="btn btn-primary btn-small" onClick={() => setPutOn(data.chains.find((c) => c.component_id === p.to) ?? null)}>
               {p.kind === 'INSTALL' ? tr('Install {label}', { label: p.to_label }) : tr('Swap to {to_label}', { to_label: p.to_label })}

@@ -79,7 +79,7 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
     ['27-log-backdated', `#/inventory/${chain}`, async (p) => {
       await p.locator('.part-record button').first().click()
       const d = p.locator('.sheet input[type=date]').first()
-      await d.fill('2026-11-01')
+      await d.fill('2026-11-28')
     }],
     ['28-log-cancel-asks', `#/inventory/${chain}`, async (p) => {
       await p.locator('.part-record button').first().click()
@@ -106,7 +106,7 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
     ['32-replace-backdated', `#/inventory/${chain}`, async (p) => {
       await partMore(p); await menuItem(p, 'Replace…')
       await p.locator('.sheet .pick').first().click()
-      await p.locator('.sheet input[type=date]').first().fill('2026-11-01')
+      await p.locator('.sheet input[type=date]').first().fill('2026-11-28')
       await p.waitForTimeout(900)
       await p.locator('.sheet .replace-preview .notice-preview').waitFor({ timeout: 6000 }).catch(() => {})
       await p.waitForTimeout(1500)

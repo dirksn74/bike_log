@@ -19,6 +19,28 @@ export function when(value: string | null | undefined): string {
   return d.toLocaleString(locale, { timeZone: tz, year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+/**
+ * Dates inside a sentence the backend wrote ("339 km since hot wax on 2026-10-02") shown the way dates are shown
+ * everywhere else ("Oct 2, 2026" / "2. Okt. 2026"). Only for display of app-made texts, never for user notes or
+ * values that are edited and saved again (Dirk 2026-12-07).
+ */
+/** Spare-part state from the backend (sent in English): shown in the app language. */
+export function spareState(text: string | null | undefined): string {
+  switch (text) {
+    case 'New spare': return tr('New spare')
+    case 'Used spare': return tr('Used spare')
+    case 'Installed': return tr('Installed')
+    case 'In use (worn)': return tr('In use (worn)')
+    case 'Awaiting preparation or repair': return tr('Awaiting preparation or repair')
+    default: return text ?? ''
+  }
+}
+
+export function datesIn(text: string | null | undefined): string {
+  if (!text) return ''
+  return text.replace(/\b(\d{4}-\d{2}-\d{2})(?![T\d:])/g, (d) => when(d))
+}
+
 export function duration(s: number | null | undefined): string {
   if (!s) return '—'
   const h = Math.floor(s / 3600)

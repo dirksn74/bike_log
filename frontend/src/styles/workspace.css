@@ -294,6 +294,21 @@
     margin: 0 0 4px;
   }
 
+  /* Replace (every size): "What happens" stays in view above the buttons while the form scrolls, so the
+     consequences are seen before Replace (Dirk 2026-12-07) */
+  .sheet-body .replace-preview {
+    position: sticky;
+    bottom: calc(-1 * var(--space-5));
+    z-index: 1;
+    /* never more than a quarter of the screen, so the fields above stay reachable; it scrolls itself */
+    max-height: min(25dvh, 11rem);
+    overflow: auto;
+    background: var(--accent-soft);
+    box-shadow: 0 -6px 12px -8px rgba(15, 23, 42, 0.25);
+  }
+  .replace-preview.is-calc .notice {
+    opacity: 0.55;
+  }
   /* ---------- part page ---------- */
   .part-head {
     display: flex;
@@ -547,17 +562,6 @@
     }
     .part-head:not(:has(.part-head-actions .btn-primary, .part-head-actions .btn:not(.btn-icon))) .part-kind {
       padding-right: 3rem;
-    }
-    /* Replace on a phone: "What happens" stays in view above the buttons while the form scrolls, so the
-       consequences are seen before Replace (Dirk 2026-12-07) */
-    .sheet-body .replace-preview {
-      position: sticky;
-      bottom: calc(-1 * var(--space-5));
-      z-index: 1;
-      max-height: 32vh;
-      overflow: auto;
-      background: var(--accent-soft);
-      box-shadow: 0 -6px 12px -8px rgba(15, 23, 42, 0.25);
     }
     /* the action button gets more room than Cancel in a phone sheet */
     .sheet-foot .btn-primary {

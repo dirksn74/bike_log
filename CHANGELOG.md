@@ -8,6 +8,11 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Changed
+- **New look, phase 4 finishing** (Dirk 2026-12-07). A part opened from a bike keeps Bikes highlighted in the
+  menu (from Inventory: Inventory). The Replace dialog fits small phones and an open keyboard: the form
+  scrolls, Cancel and Replace stay visible, "What happens" stays short and shows "updating…" while it
+  recalculates. Inspecting several parts at once now says that the one result is saved for all ticked parts.
+  Dates inside sentences (for example "since hot wax on …") use the normal date format.
 - **New look, phase 4: Record maintenance** (Dirk 2026-12-07). "What did you do?" now shows only what is due
   on the bike, the jobs you log most and the quick ones; **All actions** opens a search field and the jobs by
   kind. Once you pick a job the list folds away: the job stays with **Change action**, then the parts (tick or

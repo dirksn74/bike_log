@@ -369,7 +369,9 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
                 hint={
                   implied(act, form.measurement_value, form.measurement_unit) && !form.outcome
                     ? tr('Outcome will be: {toLowerCase}', { toLowerCase: codeText(implied(act, form.measurement_value, form.measurement_unit)) })
-                    : act.limits_source ?? undefined
+                    : !componentId && !bikeLevel && selected.length > 1
+                      ? tr('The same value is saved for all {n} ticked parts; measure them one by one for different values.', { n: selected.length })
+                      : act.limits_source ?? undefined
                 }
               >
                 <input inputMode="decimal" aria-label={tr('Measurement')} aria-invalid={valueBad || undefined} value={form.measurement_value} onChange={set('measurement_value')} placeholder={(0.5).toLocaleString(locale)} />
@@ -384,6 +386,10 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
               // the result as buttons, always in view; an inspection must say how it went (Dirk 2026-12-07)
               <fieldset className="field log-outcome">
                 <legend className="field-label">{needOutcome ? tr('Result') : tr('Result (optional)')}</legend>
+                {/* one entry per part, all with the same result; different results = record them one by one */}
+                {!componentId && !bikeLevel && selected.length > 1 && (
+                  <p className="small muted log-same">{tr('This result is saved for all {n} ticked parts. If one of them looks different, untick it and record it on its own.', { n: selected.length })}</p>
+                )}
                 <div className="chips" role="radiogroup" aria-label={tr('Outcome')}>
                   {act.outcomes.map((o) => (
                     <button key={o} type="button" role="radio" aria-checked={form.outcome === o} className={`chip ${form.outcome === o ? 'chip-on' : ''}`} onClick={() => setForm({ ...form, outcome: form.outcome === o && !needOutcome ? '' : o })}>

@@ -992,3 +992,13 @@ you disagree. Dates are 2026-10-24 unless noted.
     MEASURE actions need a numeric value. Save label by kind (`saveLabel`). Service history Edit/Delete in a
     per-entry MoreMenu.
 
+161. **Phase 4 finishing** (Dirk 2026-12-07 09:56). Frontend only. (a) The active main section on a part
+   page follows the first step of the breadcrumb trail (`setRoot` in crumbs.ts), so the same `/inventory/:id`
+   page shows Bikes or Inventory as context; no new route. (b) Sheets are a flex column: header and footer
+   fixed, body scrolls (`min-height:0; overflow-y:auto`), height capped by `100dvh`; the viewport uses
+   `interactive-widget=resizes-content` so an open phone keyboard shrinks the sheet instead of covering the
+   buttons. (c) The Replace preview ignores late answers (sequence number) and shows a calculating state.
+   (d) ISO dates inside backend sentences are reformatted on screen by `datesIn` (display only; the backend
+   text and the API stay unchanged). (e) One inspection result for several ticked parts is kept; the dialog
+   says so instead of offering per-part results.
+

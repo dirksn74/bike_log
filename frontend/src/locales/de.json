@@ -2010,5 +2010,13 @@
  "Wax and lube": "Wachs und Schmierung",
  "Save hot wax": "Heißwachs speichern",
  "Save top-up": "Auffrischung speichern",
- "Save lube": "Schmierung speichern"
+ "Save lube": "Schmierung speichern",
+ "updating…": "wird aktualisiert…",
+ "No preview: see the message below.": "Keine Vorschau: siehe Meldung unten.",
+ "This result is saved for all {n} ticked parts. If one of them looks different, untick it and record it on its own.": "Dieses Ergebnis wird für alle {n} angehakten Teile gespeichert. Sieht eines anders aus, nimm den Haken weg und erfasse es einzeln.",
+ "The same value is saved for all {n} ticked parts; measure them one by one for different values.": "Derselbe Wert wird für alle {n} angehakten Teile gespeichert; für verschiedene Werte einzeln messen.",
+ "New spare": "Neues Ersatzteil",
+ "Used spare": "Gebrauchtes Ersatzteil",
+ "In use (worn)": "In Gebrauch (getragen)",
+ "Awaiting preparation or repair": "Wartet auf Vorbereitung oder Reparatur"
 }

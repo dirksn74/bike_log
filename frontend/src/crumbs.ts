@@ -137,6 +137,24 @@ export function useHomes(): Record<string, string[]> {
   )
 }
 
+// The main section the current trail starts in: a part opened from a bike stays under Bikes in the menus,
+// the same part opened from Inventory under Inventory (Dirk 2026-12-07)
+let root = ''
+export function setRoot(r: string) {
+  if (r === root) return
+  root = r
+  listeners.forEach((l) => l())
+}
+export function useRoot(): string {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => root,
+  )
+}
+
 export function loadTrail(): string[] {
   try {
     const t = JSON.parse(sessionStorage.getItem(KEY) ?? '[]')

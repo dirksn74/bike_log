@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { MAIN, isMain, loadTrail, nextTrail, saveTrail, tabLabel, useHomes, useLabels } from '../crumbs'
+import { MAIN, isMain, loadTrail, nextTrail, saveTrail, setRoot, tabLabel, useHomes, useLabels } from '../crumbs'
 import { tr } from '../i18n'
 
 // shown until the page has loaded its name
@@ -32,6 +32,8 @@ export default function Breadcrumbs() {
     setState({ at: here, trail, direct: false })
     saveTrail(trail)
   }
+  const first = isMain(pathname) ? pathname : (trail[0] ?? '').split('?')[0]
+  useEffect(() => setRoot(first), [first])
   if (isMain(pathname)) return null
   const crumbs: { to: string; label: string }[] = []
   for (const step of trail) {

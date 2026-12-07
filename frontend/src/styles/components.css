@@ -633,10 +633,14 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  /* the dialog never grows past the screen: its content scrolls, title and buttons stay in view
+     (Dirk 2026-12-07: Replace on a phone hid its buttons) */
   .sheet {
     background: var(--surface);
     border-radius: var(--radius-lg);
     width: min(680px, 100%);
+    max-height: calc(100vh - 12vh);
+    max-height: calc(100dvh - 12vh);
     box-shadow: var(--shadow-overlay);
     display: flex;
     flex-direction: column;
@@ -657,6 +661,14 @@
   }
   .sheet-body {
     padding: var(--space-2) var(--space-6) var(--space-6);
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet-head,
+  .sheet-foot {
+    flex: none;
   }
   .sheet-foot {
     position: sticky;
@@ -806,8 +818,12 @@
     }
     .sheet {
       border-radius: 0;
-      min-height: 100%;
       width: 100%;
+      /* the whole screen, and only the visible part of it when the keyboard is open (dvh +
+         interactive-widget=resizes-content in index.html) */
+      height: 100vh;
+      height: 100dvh;
+      max-height: none;
     }
     .sheet-head {
       padding: var(--space-4) var(--space-4) var(--space-2);

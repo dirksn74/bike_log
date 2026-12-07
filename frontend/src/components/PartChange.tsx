@@ -1,10 +1,10 @@
 // Replace, remove, move and "what happened to it" forms. Each one asks for the effective date and
 // keeps what was typed after a recoverable error. The server records each step as its own
 // transaction inside one work session, which the Inventory history can undo as a whole.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, newOpId } from '../api'
 import { useApp } from '../context'
-import { today, usageText } from '../format'
+import { today, usageText, datesIn, spareState } from '../format'
 import { useApi } from '../hooks'
 import type { Change, OpResult } from '../types'
 import { ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Tag } from './ui'
@@ -112,8 +112,12 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
   // the consequences (km, what moves, what the old part becomes) follow every change: a dry run of the same
   // request, so the preview is the server's own calculation (Phase 3)
   const carryKey = [...(carry ?? [])].sort().join(',')
+  // while a new answer is on its way the old one is marked as out of date; only the latest answer counts
+  const [calc, setCalc] = useState(false)
+  const seq = useRef(0)
   useEffect(() => {
     if (!opts.data || !source) return
+    setCalc(true)
     const t = setTimeout(() => void run(true), 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,17 +139,25 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
   }
   async function run(dry: boolean) {
     if (!dry && busy) return
+    const mine = ++seq.current
     setError(null)
     if (!dry) setBusy(true)
     try {
       const r = await api.post<OpResult<{ new_label: string }>>(`/components/${componentId}/replace${dry ? '?dry_run=true' : ''}`, body(), dry ? undefined : opId)
-      if (dry) setPreview(r.change)
-      else onDone(r.change, r.result.new_label)
+      if (dry) {
+        if (mine === seq.current) {
+          setPreview(r.change)
+          setCalc(false)
+        }
+      } else onDone(r.change, r.result.new_label)
     } catch (e) {
       setError((e as Error).message)
-      setPreview(null)
+      if (dry && mine === seq.current) {
+        setPreview(null)
+        setCalc(false)
+      }
     } finally {
-      setBusy(false)
+      if (!dry) setBusy(false)
     }
   }
   const is = (k: Source['kind'], id?: number) => source.kind === k && (id === undefined || ('id' in source && source.id === id))
@@ -180,7 +192,7 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
                 <strong>{s.label}</strong> <span className="small muted">{s.product ?? ''}</span>
                 <br />
                 <span className="small">
-                  {s.state_text} · {s.readiness_text} · {usageText(s.usage)} {tr('lifetime')}
+                  {spareState(s.state_text)} · {datesIn(s.readiness_text)} · {usageText(s.usage)} {tr('lifetime')}
                   {s.mounted.length > 0 && tr(' · comes with {join}', { join: s.mounted.map((m) => m.label).join(', ') })}
                 </span>{' '}
                 <FitTag fit={s.fit} />
@@ -264,9 +276,11 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
           {taken.size > 0 && <p className="small muted">{tr('{spare} comes with its own parts, so the parts on {label} stay with it.', { spare: spare?.label, label: d.component.label })}</p>}
         </fieldset>
       )}
-      <div className="replace-preview" aria-live="polite">
-        <span className="field-label">{tr('What happens')}</span>
-        {preview ? <ChangeNotice change={preview} /> : <p className="small muted">{tr('Working it out…')}</p>}
+      <div className={`replace-preview ${calc ? 'is-calc' : ''}`} aria-live="polite" aria-busy={calc || undefined}>
+        <span className="field-label">
+          {tr('What happens')} {calc && preview && <span className="muted small">· {tr('updating…')}</span>}
+        </span>
+        {preview ? <ChangeNotice change={preview} /> : <p className="small muted">{error ? tr('No preview: see the message below.') : tr('Working it out…')}</p>}
       </div>
       <FormError error={error} />
       <div className="form-actions">

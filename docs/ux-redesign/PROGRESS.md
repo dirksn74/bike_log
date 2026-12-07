@@ -10,8 +10,8 @@ pages became Phase 3).
 | 1 Design foundation | Complete | #75 | 2026-12-06 (conditionally; refinements in Phase 2) |
 | 2 Home, maintenance and rides | Approved | #76 | 2026-12-06 22:43 |
 | 3 Bicycles and components | Approved | #77 | 2026-12-07 06:43 (finishing refinements below) |
-| 4 Maintenance workflows and finishing | In progress | | approved for implementation 2026-12-07 |
-| 5 Inventory, spare parts and records | Planned | | |
+| 4 Maintenance workflows and finishing | Approved | #77 | 2026-12-07 09:56 (finishing refinements below) |
+| 5 Inventory, spare parts and records | In progress (discovery and wireframes) | | wireframes first, then review |
 | 6 Settings, printing and final regression | Planned | | |
 
 ## Phase 0 (2026-12-06)
@@ -184,7 +184,7 @@ decisions"). Finishing done:
   browser + German app). Service history Edit/Delete in a ⋯ menu per entry. Replace on a phone keeps "What
   happens" in view above the buttons (sticky).
 
-## Phase 4: maintenance workflows (2026-12-07, in progress)
+## Phase 4: maintenance workflows (2026-12-07, approved 09:56)
 
 Scope from Dirk: the generic Record maintenance dialog and a review of the remaining maintenance and
 incident dialogs; component dialogs from Phase 3 are not redesigned again; no new backend preview (accepted
@@ -215,3 +215,23 @@ history without overlap, chain order, Install keeps every chain's km and wax cyc
 Known limitations: the reminder preview in the log sheet lists open reminders (no server dry run, accepted);
 "Often" is counted from the last 200 events of the bike or part; PHP version unchanged.
 
+
+### Phase 4 approval and finishing (2026-12-07)
+
+Dirk approved Phase 4 at 09:56 and asked for four small corrections, done before Phase 5:
+- **Navigation context**: a part page opened from a bike keeps **Bikes** active in the top bar and phone tabs
+  (the breadcrumb trail's first step decides, `crumbs.ts` setRoot/useRoot); opened from Inventory it keeps
+  **Inventory**. Same part page in both cases.
+- **Replace dialog on phones and tablets**: the sheet body scrolls on its own between a fixed header and
+  footer; Cancel and Replace stay in view at 360×640, 390×420 (keyboard open, viewport
+  `interactive-widget=resizes-content`) and 768×1024; "What happens" sticks above the buttons at most a quarter
+  of the screen high and scrolls inside; while it recalculates it is dimmed and says "updating…"; with an error
+  it says "No preview: see the message below." instead of staying on "Working it out…".
+- **Several parts in one inspection or measurement**: the dialog says "This result is saved for all n ticked
+  parts. If one of them looks different, untick it and record it on its own." (no multi-result editor).
+- **Dates inside sentences** from the backend (spare chain "since hot wax on …", reminder explanations,
+  forecasts, chain rotation, Print list) are shown in the normal date format (`datesIn` in format.ts). Unknown
+  condition, unused parts and parts without maintenance requirements keep their own wording.
+
+Tests: e2e smoke 223/223 (7 new: nav context from bike and from Inventory, Replace layout at 390×844,
+360×640, 390×420 and 768×1024, multi-part note, no ISO dates in chain texts).

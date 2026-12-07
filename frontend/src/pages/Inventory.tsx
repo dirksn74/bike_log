@@ -25,7 +25,7 @@ import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Icon, Loading, S
 import { MoreMenu } from '../components/ui/MoreMenu'
 import { confirmAction, askText } from '../components/ui/confirm'
 import { useApp } from '../context'
-import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when } from '../format'
+import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when, datesIn, spareState } from '../format'
 import { INVENTORY_TABS, setHome, useCrumb } from '../crumbs'
 import { useApi } from '../hooks'
 import type { Bike, Change, ChainRow, ComponentSummary, EventRow, OpResult, PartNode, Rule, ServiceOrder, ShoppingItem, SpokeInfo, Task } from '../types'
@@ -342,7 +342,7 @@ function ItemList({ rows, empty }: { rows: ItemRow[]; empty: string }) {
                 {r.product && <span className="muted"> — {r.product}</span>}
                 <br />
                 <span className="small">
-                  {r.state === 'INSTALLED' ? r.location.text : r.state_text}
+                  {r.state === 'INSTALLED' ? r.location.text : spareState(r.state_text)}
                   {r.readiness_text && r.state !== 'INSTALLED' && ` · ${r.readiness_text}`}
                   {g.length > 1 ? tr(' · {usage} lifetime each', { usage: usageText(r.usage) }) : tr(' · {usage} lifetime', { usage: usageText(r.usage) })}
                   {r.storage_location && ` · ${r.storage_location}`}
@@ -839,7 +839,7 @@ export default function InventoryPage() {
                   {c.label}
                 </strong>
                 <ChainStateTag state={c.state} />
-                <span className="small">{c.text}</span>
+                <span className="small">{datesIn(c.text)}</span>
                 <span className="muted small">
                   {tr('Lifetime')} {km(c.lifetime_km, 0)}
                   {c.last_wear ? tr(' · wear {x}{x2} on {date}', { x: c.last_wear.value ?? '?', x2: c.last_wear.unit ?? '', date: when(c.last_wear.date) }) : tr(' · wear not measured')}
@@ -1409,7 +1409,7 @@ export function ComponentDetailPage() {
     ...data.actions.filter((a) => dueCodes.includes(a.code)),
     ...routine.map((c) => data.actions.find((a) => a.code === c && !dueCodes.includes(c))).filter((a): a is { code: string; name: string } => !!a),
   ].slice(0, 3)
-  const where = installed || away ? data.location.text : [inv.state_text, inv.readiness_text, data.storage_location].filter(Boolean).join(' · ')
+  const where = installed || away ? data.location.text : [spareState(inv.state_text), inv.readiness_text, data.storage_location].filter(Boolean).join(' · ')
   return (
     <div className="grid part-page">
       <section className="card span-2 part-head">
@@ -2026,7 +2026,7 @@ function ChainCard({ comp, chain, onChanged }: { comp: ComponentSummary; chain: 
   return (
     <Card title={tr('Chain rotation and wax cycles')} className="span-2">
       <p className="small">
-        <ChainStateTag state={chain.state} /> {chain.text}
+        <ChainStateTag state={chain.state} /> {datesIn(chain.text)}
       </p>
       <label className="inline-field small">
         {tr('Chain rotation of')}{' '}

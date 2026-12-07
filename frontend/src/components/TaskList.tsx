@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, newOpId } from '../api'
 import { useApp } from '../context'
-import { today } from '../format'
+import { today, datesIn } from '../format'
 import { isSafety, measurement, prioritise, urgency } from './taskText'
 import { Icon } from './ui/Icon'
 import type { Task } from '../types'
@@ -136,8 +136,8 @@ export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due 
                 {meas && <span className="task-measure">{meas}</span>}
               </div>
             )}
-            <Why text={t.explanation} />
-            {t.forecast && !['DUE', 'OVERDUE'].includes(t.status) && <div className="task-forecast small muted">{t.forecast.text}</div>}
+            <Why text={datesIn(t.explanation)} />
+            {t.forecast && !['DUE', 'OVERDUE'].includes(t.status) && <div className="task-forecast small muted">{datesIn(t.forecast.text)}</div>}
           </div>
         </div>
         <div className="task-actions">
