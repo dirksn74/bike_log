@@ -121,6 +121,7 @@ class ProductPatch(Body):
     model: str | None = None
     notes: str | None = None
     list_price_cents: int | None = None
+    min_spares: int | None = None
 
 
 class InstallIn(Body):
@@ -938,6 +939,12 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
     @app.patch("/api/products/{product_id}")
     def patch_product(product_id: int, body: ProductPatch, s: Session = Depends(db)):
         return _product(inv.update_product(s, product_id, **body.model_dump(exclude_unset=True)))
+
+    @app.get("/api/products/{product_id}/spares")
+    def product_spares(product_id: int, s: Session = Depends(db)):
+        if not s.get(Product, product_id):
+            raise NotFound(tr("Product not found"))
+        return stock.product_spares(s, product_id)
 
     @app.get("/api/components")
     def components(state: str | None = None, component_type: str | None = None, s: Session = Depends(db)):
@@ -1874,7 +1881,7 @@ def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
 def _product(p: Product) -> dict:
     return {"compatibility": spares.compatibility(object_session(p), p.id),"id": p.id, "uuid": p.uuid, "component_type": p.component_type, "maker": p.maker, "model": p.model,
             "specs": json.loads(p.specs_json or "{}"), "spec_source": p.spec_source, "spec_version": p.spec_version,
-            "notes": p.notes, "list_price_cents": p.list_price_cents}
+            "notes": p.notes, "list_price_cents": p.list_price_cents, "min_spares": p.min_spares}
 
 
 def _bundle_ref(s: Session, c: Component) -> dict | None:

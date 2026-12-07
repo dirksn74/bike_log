@@ -1184,5 +1184,10 @@
  "Used spare": "Gebrauchtes Ersatzteil",
  "In use (worn)": "In Gebrauch (getragen)",
  "Installed": "Montiert",
- "Preview: ": "Vorschau: "
+ "Preview: ": "Vorschau: ",
+ "; {n} of them still needs preparation": "; davon {n} noch vorzubereiten",
+ "Buy {need} {unit}: {detail}": "{need} {unit} kaufen: {detail}",
+ "Spares to keep: a whole number from 0 to 99": "Ersatzteil-Vorrat: ganze Zahl von 0 bis 99",
+ "{have} spare (minimum {minimum})": "{have} Ersatzteil (Minimum {minimum})",
+ "{have} spares (minimum {minimum})": "{have} Ersatzteile (Minimum {minimum})"
 }

@@ -11,7 +11,7 @@ import { INVENTORY_TABS, OLD_INVENTORY_TABS, inventoryTab } from '../crumbs'
 import { datesIn, euro, km, usageText, when } from '../format'
 import { useApi, useIsPhone } from '../hooks'
 import { locale, tr, trn, unitWord } from '../i18n'
-import type { ComponentSummary } from '../types'
+import type { ComponentSummary, ShoppingItem } from '../types'
 import { AddStockForm, ComponentForm, Compat, InstallFromStock, type InventoryView, type ItemRow, Sessions, type StockLine, StockTxnForm } from './Inventory'
 import { groupRows, SUPPLY_KINDS } from './inventoryData'
 import { ProductList } from './Products'
@@ -256,6 +256,7 @@ function StockMenu({ l, open }: { l: StockLine; open: (s: StockSheet) => void })
   )
 }
 
+type PartPreset = { maker?: string | null; model?: string; qty?: number }
 type StockSheet = { txn: StockLine; kind: string } | { install: StockLine } | { edit: StockLine }
 
 function StockSheets({ sheet, close, done }: { sheet: StockSheet | null; close: () => void; done: (m: string) => void }) {
@@ -575,7 +576,14 @@ function Consumables({ lines, phone, open }: { lines: StockLine[]; phone: boolea
   )
 }
 
-function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: StockSheet) => void; addPart: (type?: string) => void }) {
+function sourceText(s: ShoppingItem): string {
+  if (s.source === 'PRODUCT') return tr('from the minimum of this product')
+  if (s.also === 'PRODUCT') return tr('from the minimums of this stock line and its product (the larger one)')
+  if (s.consumable_id) return tr('from the minimum of this stock line')
+  return tr('from Settings → Spares to keep')
+}
+
+function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: StockSheet) => void; addPart: (type?: string, preset?: PartPreset) => void }) {
   const lines = [...view.stock, ...view.supplies]
   const near = lines.filter((l) => !l.low && l.min_stock !== null && l.available_total !== null && l.available_total <= l.min_stock)
   const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)
@@ -600,13 +608,15 @@ function ShoppingList({ view, open, addPart }: { view: InventoryView; open: (s: 
             {view.shopping_list.map((s) => {
               const line = s.consumable_id ? lines.find((l) => l.id === s.consumable_id) : undefined
               return (
-                <li key={s.consumable_id ?? s.component_type}>
+                <li key={`${s.source ?? ''}${s.consumable_id ?? s.product_id ?? s.component_type}`}>
                   <div className="inv-item">
-                    <span className="inv-name">{s.name}</span>
+                    <span className="inv-name">
+                      {s.source === 'PRODUCT' && s.product_id ? <Link to={`/inventory/products/${s.product_id}`}>{s.name}</Link> : s.name}
+                    </span>
                     <span className="inv-meta">{datesIn(s.text)}</span>
-                    <span className="inv-meta muted">{s.consumable_id ? tr('from the minimum of this stock line') : tr('from Settings → Spares to keep')}</span>
+                    <span className="inv-meta muted">{sourceText(s)}</span>
                     <span className="inv-acts">
-                      <button className="btn btn-small btn-log" onClick={() => (line ? open({ txn: line, kind: 'PURCHASE' }) : addPart(s.component_type))}>
+                      <button className="btn btn-small btn-log" onClick={() => (line ? open({ txn: line, kind: 'PURCHASE' }) : addPart(s.component_type, s.source === 'PRODUCT' ? { maker: s.maker, model: s.model, qty: s.suggested_qty } : undefined))}>
                         {tr('Bought…')}
                       </button>
                     </span>
@@ -756,7 +766,7 @@ export default function InventoryPage() {
   const tab = inventoryTab(raw)
   const view = useApi<InventoryView>('/inventory')
   const parts = useApi<ComponentSummary[]>(tab === 'parts' || tab === 'records' ? '/components' : null)
-  const [sheet, setSheet] = useState<null | { part: string | undefined } | 'stock' | 'supply' | 'json'>(null)
+  const [sheet, setSheet] = useState<null | { part: string | undefined; preset?: PartPreset } | 'stock' | 'supply' | 'json'>(null)
   const [stockSheet, setStockSheet] = useState<StockSheet | null>(null)
   const changed = (msg: string) => {
     setSheet(null)
@@ -839,13 +849,14 @@ export default function InventoryPage() {
           <Consumables lines={v.supplies} phone={phone} open={setStockSheet} />
         </>
       )}
-      {v && tab === 'shopping' && <ShoppingList view={v} open={setStockSheet} addPart={(t) => setSheet({ part: t })} />}
+      {v && tab === 'shopping' && <ShoppingList view={v} open={setStockSheet} addPart={(t, preset) => setSheet({ part: t, preset })} />}
       {v && tab === 'records' && <Records view={v} parts={parts.data} seg={params.get('seg') ?? 'products'} setSeg={(s) => setParams(s === 'products' ? { tab: 'records' } : { tab: 'records', seg: s })} onChange={changed} />}
       <StockSheets sheet={stockSheet} close={() => setStockSheet(null)} done={changed} />
       {sheet && typeof sheet === 'object' && (
         <Sheet title={tr('Add part')} onClose={() => setSheet(null)}>
           <ComponentForm
             presetType={sheet.part}
+            preset={sheet.preset}
             onSaved={(c, typed) => {
               const n = c.created?.length ?? 1
               if (n > 1) changed(tr('{n} × {label} added as separate spares.', { n, label: typed || c.label }))

@@ -48,6 +48,7 @@ class Product(Base):
     list_price_cents: Mapped[int | None] = mapped_column(Integer)  # reference price, not money spent
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(String(20), default=utc_now)
+    min_spares: Mapped[int | None] = mapped_column(Integer)   # spares to keep of this product (DECISIONS 163)
 
 
 class Bike(Base):
@@ -646,3 +647,4 @@ class StravaConnection(Base):
     last_success_at: Mapped[str | None] = mapped_column(String(20))
     last_error: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[str] = mapped_column(String(20), default=utc_now, onupdate=utc_now)
+

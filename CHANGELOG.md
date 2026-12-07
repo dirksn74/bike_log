@@ -7,6 +7,14 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 
 ## Unreleased
 
+### Added
+- **Spares to keep per product** (Dirk 2026-12-07). On a product page, **Spares to keep** says how many
+  spares of exactly that product you want at home (for example 2 Shimano CN-M8100 chains). The card shows how
+  many you have, which still need preparation (a chain to wax) and which don't count (installed, awaiting
+  repair, worn, retired). When you run low the shopping list asks for the product, linked to its page.
+  Minimums per part type (Settings) and per stock line still work; where they overlap the list asks only
+  once (DECISIONS 163). Database upgrade 0027 adds the setting; nothing changes until you set one.
+
 ### Changed
 - **New look, phase 4 finishing** (Dirk 2026-12-07). A part opened from a bike keeps Bikes highlighted in the
   menu (from Inventory: Inventory). The Replace dialog fits small phones and an open keyboard: the form

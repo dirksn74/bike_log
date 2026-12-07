@@ -1002,3 +1002,25 @@ you disagree. Dates are 2026-10-24 unless noted.
    text and the API stay unchanged). (e) One inspection result for several ticked parts is kept; the dialog
    says so instead of offering per-part results.
 
+
+163. **Spares to keep per product** (Dirk 2026-12-07, approved backend extra of UX phase 5). Migration 0027
+   adds `product.min_spares` (NULL = none; every existing product). Set on the product page (PATCH
+   `/api/products/{id}` `min_spares`, whole number 0–99, 0 clears); status from GET
+   `/api/products/{id}/spares` (`stock.product_spares`). **What counts** for a product: counted stock of
+   that product (COUNTED stock lines with `track_stock`) plus its individually tracked parts that are ACTIVE,
+   off the bike and `disposition = STORED`. Stored parts that still need preparation (chain NEEDS_HOT_WAX,
+   NEW_UNWAXED, UNKNOWN) count and are reported apart (`needs_preparation`). **Never counted**: installed or
+   worn by the rider, awaiting inspection or repair (also away at a shop), worn chains, retired / sold /
+   discarded; reported under `not_counted`. "Counted" never means compatible: that check stays in the
+   install flow. **Overlap rule** (`stock.shopping_list`, rows carry `source`):
+   (1) PRODUCT: a product below its minimum is one row.
+   (2) STOCK_LINE: a stock line below its own `min_stock` is one row; if its product also has a PRODUCT row,
+   the two become ONE row (the stock line's, `also = "PRODUCT"`) asking for the LARGER of the two needs,
+   never the sum.
+   (3) TYPE: a part type below Settings → Spares to keep asks only for `minimum − have − (needs of PRODUCT
+   rows and merged rows of that type)`; plain stock-line needs never reduce it (unchanged behaviour). So
+   buying what the product rows suggest also counts toward the type minimum, and nothing is asked twice.
+   The type check itself (`spare_check`) is unchanged (it still counts every stored spare of the type); the
+   stricter product rule applies only where a product minimum is set. Without product minimums the list is
+   exactly what it was. Product JSON export (`bikelog.products.v1`) does not carry the minimum: it is a
+   personal setting, not a product spec; the full export (whole database) does.

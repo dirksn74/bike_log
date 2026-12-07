@@ -32,6 +32,69 @@ export interface Product {
   min_spares?: number | null
 }
 
+interface ProductSpares {
+  minimum: number | null
+  have: number
+  counted: number
+  ready: number
+  needs_preparation: number
+  not_counted: { installed: number; awaiting_repair: number; worn: number; retired: number }
+  low: boolean
+  need: number
+}
+
+function sparesText(sp: ProductSpares): string {
+  const parts = [trn('{n} spare', '{n} spares', sp.have)]
+  if (sp.counted) parts.push(tr('{n} of them counted stock', { n: sp.counted }))
+  if (sp.needs_preparation) parts.push(tr('{n} still needs preparation', { n: sp.needs_preparation }))
+  return parts.join(' · ')
+}
+
+function notCountedText(sp: ProductSpares): string | null {
+  const n = sp.not_counted
+  const out = [
+    n.installed ? tr('{n} installed', { n: n.installed }) : '',
+    n.awaiting_repair ? tr('{n} awaiting inspection or repair', { n: n.awaiting_repair }) : '',
+    n.worn ? tr('{n} worn', { n: n.worn }) : '',
+    n.retired ? tr('{n} retired', { n: n.retired }) : '',
+  ].filter(Boolean)
+  return out.length ? tr('Not counted: {list}', { list: out.join(', ') }) : null
+}
+
+function MinSparesForm({ p, onDone }: { p: Product; onDone: (m: string) => void }) {
+  const [v, setV] = useState(p.min_spares ? String(p.min_spares) : '')
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  async function save() {
+    setErr(null)
+    const n = v.trim() === '' ? 0 : Number(v)
+    if (!Number.isInteger(n) || n < 0 || n > 99) return setErr(tr('Spares to keep: a whole number from 0 to 99'))
+    setBusy(true)
+    try {
+      await api.patch(`/products/${p.id}`, { min_spares: n })
+      onDone(n ? trn('Keeping {n} spare.', 'Keeping {n} spares.', n) : tr('No minimum for this product.'))
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="form">
+      <Field label={tr('Spares to keep of this product')} hint={tr('Empty or 0: no minimum. Counted: spares off the bike that you can use, also ones that still need preparation such as waxing. Not counted: installed, awaiting repair, worn or retired parts.')}>
+        <input inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} placeholder="0" />
+      </Field>
+      <p className="small muted">{tr('A minimum for the part type (Settings → Spares to keep) still applies. The shopping list asks only once for what both need.')}</p>
+      <FormError error={err} />
+      <div className="form-actions">
+        <button className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? tr('Saving…') : tr('Save minimum')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 const isOwned = (c: ComponentSummary) => c.status === 'ACTIVE'
 
 function compatText(p: Product): string {
@@ -270,7 +333,8 @@ export function ProductPage() {
   const phone = useIsPhone()
   const products = useApi<Product[]>('/products')
   const parts = useApi<ComponentSummary[]>('/components')
-  const [sheet, setSheet] = useState<null | 'edit' | 'compat' | 'add'>(null)
+  const spares = useApi<ProductSpares>(`/products/${id}/spares`)
+  const [sheet, setSheet] = useState<null | 'edit' | 'compat' | 'add' | 'min'>(null)
   const p = products.data?.find((x) => String(x.id) === id) ?? null
   const path = `/inventory/products/${id}`
   useCrumb(path, p ? productName(p) : null)
@@ -290,7 +354,9 @@ export function ProductPage() {
     toast(m)
     products.reload()
     parts.reload()
+    spares.reload()
   }
+  const sp = spares.data
   const priced = mine.filter((c) => c.price_cents !== null)
   return (
     <div className="product-page">
@@ -306,6 +372,9 @@ export function ProductPage() {
             </button>
             <button type="button" role="menuitem" onClick={() => setSheet('compat')}>
               {tr('Record compatibility…')}
+            </button>
+            <button type="button" role="menuitem" onClick={() => setSheet('min')}>
+              {tr('Spares to keep…')}
             </button>
           </MoreMenu>
         </div>
@@ -335,6 +404,21 @@ export function ProductPage() {
                 </li>
               ))}
             </ul>
+          )}
+        </Card>
+        <Card title={tr('Spares to keep')} className="product-min" actions={<button className="btn btn-small" onClick={() => setSheet('min')}>{p.min_spares ? tr('Change…') : tr('Set…')}</button>}>
+          {sp ? (
+            <>
+              <p className={sp.low ? 'st st-warn' : 'small'}>
+                {sp.minimum ? tr('Keep {n}', { n: sp.minimum }) + ' · ' : ''}
+                {sparesText(sp)}
+                {sp.low && ` · ${trn('buy {n} more', 'buy {n} more', sp.need)}`}
+              </p>
+              {!sp.minimum && <p className="small muted">{tr('No minimum for this product. Set one to see it on the shopping list when you run low.')}</p>}
+              {notCountedText(sp) && <p className="small muted">{notCountedText(sp)}</p>}
+            </>
+          ) : (
+            <p className="small muted">{tr('Loading…')}</p>
           )}
         </Card>
         <Card title={tr('Product specs')}>
@@ -396,6 +480,11 @@ export function ProductPage() {
       {sheet === 'compat' && (
         <Sheet title={tr('Record compatibility · {name}', { name: productName(p) })} onClose={() => setSheet(null)}>
           <CompatForm p={p} onDone={done} />
+        </Sheet>
+      )}
+      {sheet === 'min' && (
+        <Sheet title={tr('Spares to keep · {name}', { name: productName(p) })} onClose={() => setSheet(null)}>
+          <MinSparesForm p={p} onDone={done} />
         </Sheet>
       )}
       {sheet === 'add' && (

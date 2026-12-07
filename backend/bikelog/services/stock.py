@@ -19,7 +19,7 @@ from bikelog.catalog import COMPONENT_TYPES, LETTER_TYPES, SAME_NAME_TYPES, STOC
 from bikelog.models import Component, Consumable, ConsumableTxn, Product
 from bikelog.services.errors import DomainError, NotFound
 from bikelog.services.inventory import create_component, open_installation
-from bikelog.i18n import tr, unit_word
+from bikelog.i18n import tr, trn, unit_word
 
 TXN_SIGN = {"PURCHASE": 1, "ADJUST": 1, "USE": -1, "RETURN": -1}
 
@@ -239,25 +239,110 @@ def spare_check(session: Session) -> list[dict]:
     return out
 
 
+def product_spares(session: Session, product_id: int) -> dict:
+    """Spares of one product against its "spares to keep" (DECISIONS 163).
+
+    Counts: counted stock of this product (stock lines that track their amount) plus its individually
+    tracked parts that are off the bike, active and stored. A stored part that still needs preparation (a
+    chain to wax) counts, because it is yours and ready after the job; it is reported apart. Parts that are
+    installed, awaiting inspection or repair (also away at a shop), worn chains and retired parts never count.
+    """
+    from bikelog.services import maintenance as m
+    p = session.get(Product, product_id)
+    if not p:
+        raise NotFound(tr("Product not found"))
+    counted = sum(int(level(session, c)["qty"]) for c in session.scalars(select(Consumable).where(
+        Consumable.product_id == product_id, Consumable.tracking_mode == "COUNTED", Consumable.track_stock)))
+    ready = prep = worn = installed = repair = retired = 0
+    for c in session.scalars(select(Component).where(Component.product_id == product_id)):
+        if c.status != "ACTIVE":
+            retired += 1
+        elif open_installation(session, c.id) or c.disposition == "IN_USE":
+            installed += 1
+        elif c.disposition != "STORED":
+            repair += 1
+        else:
+            state = m.chain_row(session, c)["state"] if c.component_type == "CHAIN" else None
+            if state == "WORN":
+                worn += 1
+            elif state in ("NEEDS_HOT_WAX", "NEW_UNWAXED", "UNKNOWN"):
+                prep += 1
+            else:
+                ready += 1
+    have = counted + ready + prep
+    minimum = p.min_spares or 0
+    return {"product_id": p.id, "component_type": p.component_type, "minimum": p.min_spares, "have": have,
+            "counted": counted, "ready": ready, "needs_preparation": prep, "not_counted": {
+                "installed": installed, "awaiting_repair": repair, "worn": worn, "retired": retired},
+            "low": bool(minimum) and have < minimum, "need": max(0, minimum - have)}
+
+
+def _product_label(p: Product) -> str:
+    return " ".join(x for x in (p.maker, p.model) if x)
+
+
 def shopping_list(session: Session) -> list[dict]:
-    """Suggestions only: spare part types below the number to keep, and stock lines below their minimum."""
+    """Suggestions only: products, stock lines and part types below what you keep (DECISIONS 163).
+
+    1. A product with "spares to keep" below its minimum is one row (source PRODUCT).
+    2. A stock line below its own minimum is one row (source STOCK_LINE); if the same product also has a
+       product row, the two become one row that asks for the larger number, never the sum.
+    3. A part type below Settings → Spares to keep (source TYPE) asks only for what the product rows of that
+       type do not already cover, so buying the suggested chains is never asked for twice.
+    Without product minimums the list is exactly what it was before.
+    """
     out = []
-    spares = []
-    for row in spare_check(session):
-        if row["low"]:
-            need = row["minimum"] - row["have"]
-            spares.append({"consumable_id": None, "component_type": row["component_type"],
-                        "name": tr("Spare {units}", units=unit_word(row['unit'], 2)), "unit": row["unit"], "available": row["have"],
-                        "min_stock": row["minimum"], "suggested_qty": need,
-                        "text": tr("Buy {need} {unit}: {text}", need=need, unit=unit_word(row['unit'], need), text=row['text'])})
+    products: dict[int, dict] = {}
+    for p in session.scalars(select(Product).where(Product.min_spares.is_not(None), Product.min_spares > 0)):
+        row = product_spares(session, p.id)
+        if not row["low"]:
+            continue
+        unit = STOCK_UNITS.get(p.component_type, (COMPONENT_TYPES[p.component_type].name.lower()
+                                                  if p.component_type in COMPONENT_TYPES else "piece", ""))[0]
+        detail = trn("{have} spare (minimum {minimum})", "{have} spares (minimum {minimum})", row["have"],
+                     have=row["have"], minimum=row["minimum"])
+        if row["needs_preparation"]:
+            detail += tr("; {n} of them still needs preparation", n=row["needs_preparation"])
+        products[p.id] = {"source": "PRODUCT", "consumable_id": None, "product_id": p.id,
+                          "component_type": p.component_type, "name": _product_label(p), "unit": unit,
+                          "maker": p.maker, "model": p.model,
+                          "available": row["have"], "min_stock": row["minimum"], "suggested_qty": row["need"],
+                          "text": tr("Buy {need} {unit}: {detail}", need=row["need"], unit=unit_word(unit, row["need"]),
+                                     detail=detail)}
     for row in consumable_stock(session):
         if row["low"]:
             need = row["min_stock"] - row["available_total"]
-            out.append({"consumable_id": row["id"], "name": row["name"], "unit": row["unit"],
-                        "available": row["available_total"], "min_stock": row["min_stock"],
-                        "suggested_qty": need if row["tracking_mode"] != "COUNTED" else int(-(-need // 1)),
-                        "text": tr("Buy {need} {row}(s) of {row2}: {row3} available, minimum {row4}", need=format(need, 'g'), row=row['unit'], row2=row['name'], row3=format(row['available_total'], 'g'), row4=format(row['min_stock'], 'g'))})
-    return out + spares
+            qty = need if row["tracking_mode"] != "COUNTED" else int(-(-need // 1))
+            line = {"source": "STOCK_LINE", "consumable_id": row["id"], "product_id": row["product_id"],
+                    "component_type": row["component_type"], "name": row["name"], "unit": row["unit"],
+                    "available": row["available_total"], "min_stock": row["min_stock"],
+                    "suggested_qty": qty,
+                    "text": tr("Buy {need} {row}(s) of {row2}: {row3} available, minimum {row4}", need=format(need, 'g'), row=row['unit'], row2=row['name'], row3=format(row['available_total'], 'g'), row4=format(row['min_stock'], 'g'))}
+            prod = products.get(row["product_id"]) if row["product_id"] else None
+            if prod:
+                # one product, two minimums: one row with the larger need (the stock line knows how to buy it)
+                if prod["suggested_qty"] > qty:
+                    line.update(suggested_qty=prod["suggested_qty"], text=prod["text"], min_stock=prod["min_stock"])
+                line["also"] = "PRODUCT"
+                del products[row["product_id"]]
+            out.append(line)
+    # only needs that come from product minimums cover a type minimum; plain stock lines never did
+    covered: dict[str, int] = {}
+    for r in out + list(products.values()):
+        if r["source"] == "PRODUCT" or r.get("also") == "PRODUCT":
+            covered[r["component_type"]] = covered.get(r["component_type"], 0) + int(r["suggested_qty"])
+    spares = []
+    for row in spare_check(session):
+        if row["low"]:
+            need = row["minimum"] - row["have"] - covered.get(row["component_type"], 0)
+            if need <= 0:
+                continue
+            spares.append({"source": "TYPE", "consumable_id": None, "product_id": None,
+                           "component_type": row["component_type"],
+                           "name": tr("Spare {units}", units=unit_word(row['unit'], 2)), "unit": row["unit"], "available": row["have"],
+                           "min_stock": row["minimum"], "suggested_qty": need,
+                           "text": tr("Buy {need} {unit}: {text}", need=need, unit=unit_word(row['unit'], need), text=row['text'])})
+    return out + list(products.values()) + spares
 
 
 def txn_history(session: Session, consumable_id: int) -> list[dict]:

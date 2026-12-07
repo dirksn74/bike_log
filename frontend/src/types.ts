@@ -105,7 +105,14 @@ export interface SpareCheck {
 }
 
 export interface ShoppingItem {
+  /** where the need comes from (DECISIONS 163): a product minimum, a stock line minimum or a part type minimum */
+  source?: 'PRODUCT' | 'STOCK_LINE' | 'TYPE'
+  /** a stock line row that also covers its product's minimum */
+  also?: 'PRODUCT'
   consumable_id: number | null
+  product_id?: number | null
+  maker?: string | null
+  model?: string
   component_type?: string
   name: string
   unit: string
