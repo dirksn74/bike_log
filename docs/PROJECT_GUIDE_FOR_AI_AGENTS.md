@@ -167,7 +167,8 @@ scripts/release_notes.py text of a release page: docs/INSTALL.md + the version's
   `purchase_date`, `shifting` (ELECTRONIC/MECHANICAL/NULL; `inventory.shifting_of`: NULL = electronic when a
   BATTERY is fitted, else unknown).
 - **product**: what you can buy: `component_type`, maker, model, `specs_json`, `spec_source` (URL),
-  `spec_version` (e.g. "JSON import ...; unverified"), `list_price_cents` (reference only).
+  `spec_version` (e.g. "JSON import ...; unverified"), `list_price_cents` (reference only), `min_spares`
+  (0027: spares to keep of this product, NULL = none; DECISIONS 163).
 - **component**: one physical part: type, label (NOT unique since 0023: several parts may share a name, the id is the key), product, `prior_usage`
   (NEW/UNKNOWN/RECORDED), purchase date, `price_cents`, serial, status ACTIVE/RETIRED, `disposition`
   (STORED, AWAITING_SERVICE, RETIRED, DISCARDED, SOLD, VOIDED, IN_USE = rider gear such as shoes being worn), storage location,
@@ -197,6 +198,9 @@ scripts/release_notes.py text of a release page: docs/INSTALL.md + the version's
   (ELECTRONIC/MECHANICAL). **reminder_snooze** (on a part, or `bike_id` with no part).
 - **consumable** (stock line: COUNTED stock of parts or BULK supplies, min stock, location) and
   **consumable_txn** (PURCHASE/USE/RETURN/ADJUST; only PURCHASE/RETURN carry money).
+- **shopping_item** (0028, DECISIONS 164): an item you put on the shopping list yourself: description,
+  qty, optional product / stock line / part type, notes, status TO_BUY/ORDERED/PURCHASED, links to the
+  purchase txn or part that received it, voided_at. Ordering never changes stock (services/shopping.py).
 - **work_session**: groups the transactions of one action (replace, groupset import, maintenance,
   stock change) so it can be summarised and **undone as a whole**.
 - **product_compatibility** (product ↔ bike, verified or not), **journal_entry** (dated NOTE/ISSUE on a
@@ -290,8 +294,9 @@ part, e.g. the quick link onto the next chain); `replace_options.children` sugge
 child's PARENT_COUNT rule is due. A bike holds either two wheels or a wheelset, never both
 (`_check_wheels_and_wheelset`); `group_wheels` puts both mounted wheels (with everything on them) into a
 new WHEELSET part, which then moves as one. A part awaiting repair cannot be
-installed until repaired. Inventory tabs: available spares, needs prep/repair, installed, shopping list
-(from minimum stock), history. Undo of a work session is refused if later records depend on it; parts it
+installed until repaired. Inventory sections (UX phase 5, DECISIONS 162): Spare parts (filter show=
+spares/ready/work/installed/retired/all), Consumables, Shopping list (your own items + automatic suggestions
+from product, stock line and type minimums; overlap rule DECISIONS 163/164), Products and records. Undo of a work session is refused if later records depend on it; parts it
 created stay as "record of an undone operation".
 
 **Correcting log entries (`maintenance.py` `update_event` / `void_event` / `restore_event`, DECISIONS
@@ -434,7 +439,7 @@ the choices of the incident's ride). e2e helpers `setupItem`, `openGroups`, `ope
 | Bikes, parts, install/remove/replace/move, chains A/B/C | inventory.py | pages/Bikes.tsx, Inventory.tsx, components/PartChange.tsx | DECISIONS 7–11, 14–23 |
 | Rides area (tabs Rides / No bike / Removed rides), bike per ride or in bulk, remove/restore, starting mileage, ledger ("where the km come from") | rides.py, allocation.py, usage.py | pages/Rides.tsx | DECISIONS 40–42 |
 | Maintenance, rules, snooze, brakes, chain wax cycle | maintenance.py, catalog.py | pages/Maintenance.tsx, components/LogMaintenance.tsx, TaskList.tsx | DECISIONS 12–13 |
-| Spare parts, stock, supplies, shopping list, undo | stock.py, spares.py, worksessions.py | pages/Inventory.tsx | DECISIONS 14–23 |
+| Spare parts, stock, supplies, shopping list, undo | stock.py, spares.py, worksessions.py, shopping.py | pages/InventoryHome.tsx (sections), Inventory.tsx (forms, part page), Products.tsx | DECISIONS 14–23, 162–164 |
 | Groupset import (12 templates: Shimano Ultegra/Dura-Ace/105 Di2, 105 mechanical, GRX; SRAM RED/Force/Rival/Apex, RED/Force XPLR 13-speed) | services/groupsets.py, groupset_templates/ | components/GroupsetImport.tsx (bike page → Add groupset) | docs/groupsets.md, DECISIONS 28–30 |
 | Prices, initial/running cost | costs.py | bike list, bike page Costs card, part Edit details | DECISIONS 31–34 |
 | Purchase bundles (groupset bought at one price), parts kept as spares at import | services/bundles.py, groupsets.py, costs.py | components/Bundles.tsx (bike page "Bought as a bundle"), GroupsetImport.tsx, part page | docs/groupsets.md, DECISIONS 51–52 |
@@ -589,7 +594,11 @@ Meta/overview: `health`, `meta`, `overview`, `settings` (GET/PATCH). Bikes: `bik
 `rides` GET takes `view` (active/removed/all), `unassigned`, `bike_id`, `flagged`; `rides/assign-bike`
 (POST, several rides, `bike_id` null = no bike); `rides/{id}` (GET/PATCH), `/exclude` (= Remove ride), `/restore`, `/equipment/{slot}` (PUT/DELETE). Maintenance:
 `maintenance/queue|events|candidates`, `events` POST, `/void`, `snooze`; `rules`; `chains`; `brakes`.
-Stock: `consumables` (GET/POST/PATCH), `/txns`, `/txn`, `/install`; `inventory`; `shopping-list`.
+Stock: `consumables` (GET/POST/PATCH), `/txns`, `/txn` (`?shopping_item=` receives a list item), `/install`;
+`inventory` (also `shopping_items`); `shopping-list` (rows carry `source` PRODUCT/STOCK_LINE/TYPE, `also`,
+`on_list`); `shopping-items` (GET `purchased_since`, POST), `shopping-items/{id}` (PATCH fields or `status`,
+DELETE = void); `products/{id}/spares` (GET); `products/{id}` PATCH takes `min_spares`; POST `components`
+takes `?shopping_item=`.
 Work sessions: `work-sessions`, `/{id}`, `/{id}/undo`. Journal: `journal` (GET/POST), `/{id}` PATCH,
 `/{id}/void`; `journal?ride_id=`; `incidents` (GET `bike_id`, `incident_type`, `open_only`);
 `rides/{id}/incidents` (GET incidents + choices per type, POST `incident_type`, `affected` keys, `text`,

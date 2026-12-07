@@ -23,6 +23,12 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   once (DECISIONS 163). Database upgrade 0027 adds the setting; nothing changes until you set one.
 
 ### Changed
+- **New look, phase 5: Inventory** (Dirk 2026-12-07). Inventory now has four sections: **Spare parts**
+  (search, one Filter: spares, ready to install, needs attention, installed, out of use, all; type and sort),
+  **Consumables**, **Shopping list** and **Products and records** (products, part history, part life,
+  changes with Undo). One **Add** menu. Each product has its own page with its specs and every part of it
+  with its own km. Old Inventory links and bookmarks still open the right place. Spare states and the
+  "Preview:" note now appear in German too.
 - **New look, phase 4 finishing** (Dirk 2026-12-07). A part opened from a bike keeps Bikes highlighted in the
   menu (from Inventory: Inventory). The Replace dialog fits small phones and an open keyboard: the form
   scrolls, Cancel and Replace stay visible, "What happens" stays short and shows "updating…" while it

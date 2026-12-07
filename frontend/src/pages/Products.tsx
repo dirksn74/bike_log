@@ -61,8 +61,8 @@ function notCountedText(sp: ProductSpares): string | null {
   return out.length ? tr('Not counted: {list}', { list: out.join(', ') }) : null
 }
 
-function MinSparesForm({ p, onDone }: { p: Product; onDone: (m: string) => void }) {
-  const [v, setV] = useState(p.min_spares ? String(p.min_spares) : '')
+function MinSparesForm({ p, min, onDone }: { p: Product; min: number | null; onDone: (m: string) => void }) {
+  const [v, setV] = useState(min ? String(min) : '')
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function save() {
@@ -406,7 +406,7 @@ export function ProductPage() {
             </ul>
           )}
         </Card>
-        <Card title={tr('Spares to keep')} className="product-min" actions={<button className="btn btn-small" onClick={() => setSheet('min')}>{p.min_spares ? tr('Change…') : tr('Set…')}</button>}>
+        <Card title={tr('Spares to keep')} className="product-min" actions={<button className="btn btn-small" onClick={() => setSheet('min')}>{sp?.minimum ? tr('Change…') : tr('Set…')}</button>}>
           {sp ? (
             <>
               <p className={sp.low ? 'st st-warn' : 'small'}>
@@ -484,7 +484,7 @@ export function ProductPage() {
       )}
       {sheet === 'min' && (
         <Sheet title={tr('Spares to keep · {name}', { name: productName(p) })} onClose={() => setSheet(null)}>
-          <MinSparesForm p={p} onDone={done} />
+          <MinSparesForm p={p} min={sp?.minimum ?? p.min_spares ?? null} onDone={done} />
         </Sheet>
       )}
       {sheet === 'add' && (

@@ -30,15 +30,15 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 | R11 | `#/maintenance` | Maintenance | `pages/Maintenance.tsx` | same | 2 | [ ] |
 | R12 | `#/rides` | Rides (tab state not in URL today) | `pages/Rides.tsx` | Rides, view in `?tab=` | 3 | [ ] |
 | R13 | `#/rides?open=:id` | Ride dialog over the Rides page | `RideDetailView` | Ride detail (same URL) | 3 | [ ] |
-| R14 | `#/inventory` | Inventory › Available spares | `pages/Inventory.tsx` | Inventory › Stock › Available | 5 | [ ] |
-| R15 | `#/inventory?tab=service` | Needs prep / repair | `ItemList` | Stock › Needs prep | 5 | [ ] |
-| R16 | `#/inventory?tab=installed` | Installed | `ItemList` | Parts › Installed | 5 | [ ] |
-| R17 | `#/inventory?tab=shopping` | Shopping list | | Stock › Shopping | 5 | [ ] |
-| R18 | `#/inventory?tab=history` | History (work sessions, Undo) | `Sessions` | Records › Changes | 5 | [ ] |
-| R19 | `#/inventory?tab=life` | Part life | `PartLife` | Records › Part life | 5 | [ ] |
-| R20 | `#/inventory?tab=chains` | Chains | | Parts › Chains | 5 | [ ] |
-| R21 | `#/inventory?tab=supplies` | Supplies | `StockLines` | Supplies | 5 | [ ] |
-| R22 | `#/inventory?tab=all` | All parts table | | Parts › All | 5 | [ ] |
+| R14 | `#/inventory` | Inventory › Available spares | `pages/Inventory.tsx` | Inventory › Stock › Available | 5 | [x] Phase 5: `#/inventory` → Spare parts (show=spares) |
+| R15 | `#/inventory?tab=service` | Needs prep / repair | `ItemList` | Stock › Needs prep | 5 | [x] Phase 5: → `?show=work` (Needs attention) |
+| R16 | `#/inventory?tab=installed` | Installed | `ItemList` | Parts › Installed | 5 | [x] Phase 5: → `?show=installed` |
+| R17 | `#/inventory?tab=shopping` | Shopping list | | Stock › Shopping | 5 | [x] Phase 5: Shopping list section (Your list + automatic suggestions) |
+| R18 | `#/inventory?tab=history` | History (work sessions, Undo) | `Sessions` | Records › Changes | 5 | [x] Phase 5: → `?tab=records&seg=changes` |
+| R19 | `#/inventory?tab=life` | Part life | `PartLife` | Records › Part life | 5 | [x] Phase 5: → `?tab=records&seg=life` |
+| R20 | `#/inventory?tab=chains` | Chains | | Parts › Chains | 5 | [x] Phase 5: → `?show=all&type=CHAIN` |
+| R21 | `#/inventory?tab=supplies` | Supplies | `StockLines` | Supplies | 5 | [x] Phase 5: → `?tab=consumables` |
+| R22 | `#/inventory?tab=all` | All parts table | | Parts › All | 5 | [x] Phase 5: → `?show=all` |
 | R23 | `#/inventory/:id` | Part page | `ComponentDetailPage` (in Inventory.tsx) | Part page (own file) | 4 | [ ] |
 | R24 | `#/inventory/:id?do=replace` | Part page with Replace open | | same | 4 | [ ] |
 | R25 | `#/settings` | Settings (one long page) | `pages/Settings.tsx` | Settings index + sections | 6 | [ ] |
@@ -202,21 +202,26 @@ incidents; BK24/BK25/BK27 Service history; BK26 Costs.
 
 | ID | Feature | e2e | OK |
 |---|---|---|---|
-| I01 | Add part (incl. groupset type, How many?) | ✓ | [ ] |
-| I02 | Import JSON (Check files, Templates for scripts) | – | [ ] |
-| I03 | Add spare stock | ✓ | [ ] |
-| I04 | Add supply | ✓ | [ ] |
-| I05 | Spare stock rows: Stock change (Bought / Returned / Correct / Used, qty, packages, €, date, shop), Install one (bike, mounted on, date) | ✓ | [ ] |
-| I06 | Individual spares list | ✓ | [ ] |
-| I07 | Needs prep / repair (badge) | ✓ | [ ] |
-| I08 | Installed with type filter | – | [ ] |
-| I09 | Shopping list (badge), suggestions only | ✓ | [ ] |
-| I10 | History: work sessions with steps and Undo | ✓ | [ ] |
-| I11 | Part life per type/product, parts without brand folded | ✓ | [ ] |
-| I12 | Chains: status, where, km, last wear | ✓ | [ ] |
-| I13 | Supplies: amount or "not tracked", spent €, Stock change | ✓ | [ ] |
-| I14 | All parts table (installed, stored, retired) | ✓ | [ ] |
-| I15 | Empty state | ✓ | [ ] |
+| I01 | Add part (incl. groupset type, How many?) | ✓ | [x] P5 |
+| I02 | Import JSON (Check files, Templates for scripts) | – | [x] P5 |
+| I03 | Add spare stock | ✓ | [x] P5 |
+| I04 | Add supply | ✓ | [x] P5 |
+| I05 | Spare stock rows: Stock change (Bought / Returned / Correct / Used, qty, packages, €, date, shop), Install one (bike, mounted on, date) | ✓ | [x] P5 |
+| I06 | Individual spares list | ✓ | [x] P5 |
+| I07 | Needs prep / repair (badge) | ✓ | [x] P5 |
+| I08 | Installed with type filter | – | [x] P5 |
+| I09 | Shopping list (badge), suggestions only | ✓ | [x] P5 |
+| I10 | History: work sessions with steps and Undo | ✓ | [x] P5 |
+| I11 | Part life per type/product, parts without brand folded | ✓ | [x] P5 |
+| I12 | Chains: status, where, km, last wear | ✓ | [x] P5 |
+| I13 | Supplies: amount or "not tracked", spent €, Stock change | ✓ | [x] P5 |
+| I14 | All parts table (installed, stored, retired) | ✓ | [x] P5 |
+| I15 | Empty state | ✓ | [x] P5 |
+| I16 | Phase 5: Inventory = Spare parts / Consumables / Shopping list / Products and records; one Add menu (Part…, Counted stock…, Consumable…, Import products); old `?tab=` links mapped (DECISIONS 162) | ✓ | [x] P5 |
+| I17 | Phase 5: Product list (search, type, Export JSON) and product page (`#/inventory/products/:id`): shared specs, each part with its own km, compatibility, costs; no product km | ✓ | [x] P5 |
+| I18 | Phase 5 extra: Spares to keep per product (product page), eligible spares only, one shopping row per need (DECISIONS 163) | ✓ | [x] P5 |
+| I19 | Phase 5 extra: your own shopping list items, To buy → Ordered (↔) → Bought, received once via the normal purchase; suggestions separate and dashed (DECISIONS 164) | ✓ | [x] P5 |
+| I20 | Phase 5: spare states and "Preview: " come translated from the backend (no frontend workaround) | pytest | [x] P5 |
 
 ### 4.8 Part page
 

@@ -1003,6 +1003,23 @@ you disagree. Dates are 2026-10-24 unless noted.
    says so instead of offering per-part results.
 
 
+162. **UX phase 5: Inventory as a personal workshop** (Dirk 2026-12-07 10:54, wireframes approved). Frontend,
+   plus the approved translation fix. Inventory has four sections (crumbs.ts `INVENTORY_TABS`): Spare parts
+   (`?show=spares|ready|work|installed|retired|all`, `&type=`, `&sort=`), Consumables (`?tab=consumables`),
+   Shopping list (`?tab=shopping`), Products and records (`?tab=records&seg=products|history|life|changes`).
+   The nine old `?tab=` values redirect (`OLD_INVENTORY_TABS`): available → parts, service → show=work,
+   installed → show=installed, all → show=all, chains → show=all&type=CHAIN, supplies → consumables, history
+   → records&seg=changes, life → records&seg=life. One Add menu (floating button on phones). Readiness on
+   the spare list is derived from existing state only (`readiness` from `spares.item_row`, chain state,
+   prior usage, disposition): an unknown condition is never "Ready to install", and "Ready" never means
+   compatible (that check stays in the install flow). Counted stock shows amounts, individual parts km; the
+   counts say which is which. Product page `#/inventory/products/:id` (pages/Products.tsx): shared specs
+   apart from each part's own km and history; no km per product. German: "Produkte & Historie",
+   "Einbaubereit", "Handlungsbedarf", "Heißwachs nötig", "Reparatur nötig", "Ersatzteile suchen …",
+   "Bestand nach Stückzahl". Backend: spare `state_text` and the "Preview: " notice now go through `tr()`
+   (frontend workarounds removed), and the part page's `inventory` row gets the chain state like the list,
+   so both agree on readiness. Server-side paging/search: not approved; lists stay client-side.
+
 163. **Spares to keep per product** (Dirk 2026-12-07, approved backend extra of UX phase 5). Migration 0027
    adds `product.min_spares` (NULL = none; every existing product). Set on the product page (PATCH
    `/api/products/{id}` `min_spares`, whole number 0–99, 0 clears); status from GET

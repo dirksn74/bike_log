@@ -1783,6 +1783,120 @@ async function bikeTab(page, name) {
     check('chain texts show dates like the rest of the app (no ISO dates)', !/\b\d{4}-\d{2}-\d{2}\b/.test(rotText), (rotText.match(/\d{4}-\d{2}-\d{2}/) ?? [''])[0])
   }
 
+  // ---- Phase 5: Inventory as a workshop, product minimums, your own shopping list (Dirk 2026-12-07) ----
+  {
+    const api = (method, url, body) => page.evaluate(async ([m, u, b]) => {
+      const t = document.querySelector('meta[name="bikelog-token"]')?.getAttribute('content') ?? ''
+      const r = await fetch('api/' + u, { method: m, headers: { 'Content-Type': 'application/json', 'X-BikeLog-Token': t }, body: b === undefined ? undefined : JSON.stringify(b) })
+      return { status: r.status, body: await r.json().catch(() => null) }
+    }, [method, url, body])
+    await page.goto(BASE + '#/inventory')
+    await page.locator('.inv-tabs').waitFor()
+    // old bookmarks (?tab= of the nine old tabs) land on the right section and filter
+    const old = { available: ['Spare parts', null], service: ['Spare parts', 'show=work'], installed: ['Spare parts', 'show=installed'], all: ['Spare parts', 'show=all'], chains: ['Spare parts', 'type=CHAIN'], supplies: ['Consumables', 'tab=consumables'], history: ['Products and records', 'seg=changes'], life: ['Products and records', 'seg=life'] }
+    const wrong = []
+    for (const [tab, [label, param]] of Object.entries(old)) {
+      await page.goto(BASE + `#/inventory?tab=${tab}`)
+      await page.locator('.inv-tabs [role=tab][aria-selected=true]').waitFor()
+      await page.waitForTimeout(150)
+      const on = await page.locator('.inv-tabs [role=tab][aria-selected=true]').innerText()
+      if (!on.startsWith(label) || (param && !page.url().includes(param))) wrong.push(`${tab} → ${on} ${page.url().split('#')[1]}`)
+    }
+    check('old Inventory bookmarks (?tab=available/service/installed/all/chains/supplies/history/life) open the new section', wrong.length === 0, wrong.join(' | '))
+    // counted stock shows amounts, individual parts show km
+    await page.goto(BASE + '#/inventory?show=all')
+    await page.locator('.inv-counted').waitFor()
+    const countedText = (await page.locator('.inv-counted .inv-item').allInnerTexts()).join(' | ')
+    const tableText = await page.locator('.inv-table').first().innerText()
+    check('counted stock rows show amounts, not km; individual parts show km', /\bsets?\b/.test(countedText) && !/\bkm\b/.test(countedText) && /\bkm\b/.test(tableText), countedText.replace(/\s+/g, ' ').slice(0, 120))
+    // one product, several parts: installed, stored, awaiting repair and retired; minimum on the product page
+    const bikes = (await api('GET', 'bikes')).body
+    const prod = (await api('POST', 'products', { component_type: 'BRAKE_PADS', maker: 'Shimano', model: 'L05A-E2E' })).body
+    const mk = async (label, extra = {}) => (await api('POST', 'components', { component_type: 'BRAKE_PADS', label, product_id: prod.id, prior_usage: 'NEW', ...extra })).body
+    await mk('E2E pads A')
+    await mk('E2E pads B', { install: { at: '2026-11-01', bike_id: bikes.find((b) => b.name === 'TIME NXR').id, slot: 'FRONT_PADS' } }).catch(() => null)
+    const rep = await mk('E2E pads C')
+    await api('POST', `components/${rep.id}/disposition`, { disposition: 'AWAITING_SERVICE', on: '2026-11-02' })
+    const old1 = await mk('E2E pads D')
+    await api('POST', `components/${old1.id}/retire`, { on: '2026-11-02' })
+    await page.goto(BASE + `#/inventory/products/${prod.id}`)
+    await page.locator('.product-min').waitFor()
+    check('product page lists each part of the product separately with its own km', (await page.locator('.product-page .inv-list li').count()) >= 3 && /\bkm\b/.test(await page.locator('.product-page .inv-list').innerText()))
+    await page.locator('.product-min .btn-small').click()
+    await page.locator('.sheet').getByLabel('Spares to keep of this product').fill('3')
+    await sheetButton(page, 'Save minimum')
+    await page.locator('.product-min').filter({ hasText: 'Keep 3' }).waitFor()
+    const minText = await page.locator('.product-min').innerText()
+    check('Spares to keep 3: only the stored spare counts (installed, repair, retired listed as not counted)', /1 spare\b/.test(minText) && /buy 2 more/.test(minText) && /Not counted:.*installed.*awaiting inspection or repair.*retired/s.test(minText), minText.replace(/\s+/g, ' '))
+    await page.goto(BASE + '#/inventory?tab=shopping')
+    const sug = page.locator('.shop-suggest li').filter({ hasText: 'Shimano L05A-E2E' })
+    await sug.waitFor()
+    check('the product minimum is an automatic suggestion that links to the product', (await sug.locator(`a[href="#/inventory/products/${prod.id}"]`).count()) === 1 && /from the minimum of this product/.test(await sug.innerText()))
+    // put the suggestion on your own list: it is not suggested twice
+    await sug.getByRole('button', { name: /^More for / }).click()
+    await page.getByRole('menuitem', { name: 'Put on my list…' }).click()
+    await sheetButton(page, 'Add to list')
+    await page.locator('.shop-mine li').filter({ hasText: 'Shimano L05A-E2E' }).waitFor()
+    check('a suggestion put on your list leaves the suggestions (nothing asked twice)', (await page.locator('.shop-suggest li').filter({ hasText: 'Shimano L05A-E2E' }).count()) === 0)
+    // a manual item without a product: To buy → Ordered → back → Bought
+    await page.locator('.shop-mine').getByRole('button', { name: 'Add item…' }).click()
+    await page.locator('.sheet').getByLabel('What to buy').fill('Chain checker')
+    await page.locator('.sheet').getByLabel('Notes (optional)').fill('Park Tool')
+    await sheetButton(page, 'Add to list')
+    const item = page.locator('.shop-mine li').filter({ hasText: 'Chain checker' })
+    await item.filter({ hasText: 'To buy' }).waitFor()
+    await page.locator('.shop-mine').getByRole('button', { name: 'Add item…' }).click()
+    await page.locator('.sheet').getByLabel('What to buy').fill('chain CHECKER')
+    await sheetButton(page, 'Add to list')
+    const dup = await page.locator('.sheet .form-error, .sheet .error').first().innerText().catch(() => '')
+    check('the same item twice is refused ("already on your shopping list")', /already on your shopping list/.test(dup), dup)
+    await closeSheet(page)
+    await item.getByRole('button', { name: /^More for / }).click()
+    await page.getByRole('menuitem', { name: 'Mark as ordered' }).click()
+    await item.filter({ hasText: 'Ordered' }).waitFor()
+    await item.getByRole('button', { name: /^More for / }).click()
+    await page.getByRole('menuitem', { name: 'Order cancelled: back to To buy' }).click()
+    await item.filter({ hasText: 'To buy' }).waitFor()
+    check('manual item: To buy → Ordered → back to To buy', true)
+    await item.getByRole('button', { name: 'Bought…' }).click()
+    await page.locator('.toast').filter({ hasText: 'Chain checker marked as bought.' }).waitFor()
+    await page.locator('section.card').filter({ hasText: 'Bought in the last 30 days' }).filter({ hasText: 'Chain checker' }).waitFor().catch(() => {})
+    check('an item without a product is ticked off and listed under Bought in the last 30 days', (await page.locator('.shop-mine li').filter({ hasText: 'Chain checker' }).count()) === 0 && (await page.locator('section.card').filter({ hasText: 'Bought in the last 30 days' }).filter({ hasText: 'Chain checker' }).count()) === 1)
+    // receiving into a counted stock line: ordering adds nothing, Bought… adds the amount once
+    const line = (await page.evaluate(async () => (await (await fetch('api/consumables')).json()))).find((l) => l.name.includes('L05A-RF'))
+    const before = line.stock.qty
+    const it = (await api('POST', 'shopping-items', { consumable_id: line.id, qty: 2 })).body
+    await api('PATCH', `shopping-items/${it.id}`, { status: 'ORDERED' })
+    const afterOrder = (await page.evaluate(async (id) => (await (await fetch('api/consumables')).json()).find((l) => l.id === id).stock.qty, line.id))
+    await page.reload()
+    const lineItem = page.locator('.shop-mine li').filter({ hasText: 'L05A-RF' })
+    await lineItem.getByRole('button', { name: 'Bought…' }).click()
+    const qtyField = await page.locator('.sheet input[inputmode=decimal]').first().inputValue()
+    await sheetButton(page, 'Save purchase')
+    await page.locator('.toast').filter({ hasText: 'Purchase recorded.' }).waitFor()
+    const afterBuy = (await page.evaluate(async (id) => (await (await fetch('api/consumables')).json()).find((l) => l.id === id).stock.qty, line.id))
+    const again = await api('POST', `consumables/${line.id}/txn?shopping_item=${it.id}`, { kind: 'PURCHASE', qty: 2, on: '2026-12-07' })
+    check('ordered item: stock unchanged until Bought…, then +2 once (a second receipt is refused)', afterOrder === before && afterBuy === before + 2 && qtyField === '2' && again.status === 409, `${before} → ${afterOrder} → ${afterBuy}, field ${qtyField}, again ${again.status}`)
+    // phone: one row for search + filter, all four sections reachable, no sideways scroll, nothing clipped
+    const ph = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    ph.on('pageerror', (e) => consoleErrors.push(e.message))
+    const bad = []
+    for (const t of ['', '?tab=consumables', '?tab=shopping', '?tab=records']) {
+      await ph.goto(BASE + '#/inventory' + t)
+      await ph.locator('.inv-tabs').waitFor()
+      await ph.waitForTimeout(300)
+      const m = await ph.evaluate(() => {
+        const tabs = [...document.querySelectorAll('.inv-tabs [role=tab]')].map((e) => e.getBoundingClientRect())
+        const s = document.querySelector('.inv-search')?.getBoundingClientRect(), f = document.querySelector('.inv-tools .fbutton')?.getBoundingClientRect()
+        const title = [...document.querySelectorAll('main h1.page-title')].filter((h) => h.offsetParent !== null).length
+        return { over: document.documentElement.scrollWidth > innerWidth, tabsIn: tabs.length === 4 && tabs.every((r) => r.left >= 0 && r.right <= innerWidth + 1), oneRow: !s || !f || Math.abs(s.top - f.top) < 12, title }
+      })
+      if (m.over || !m.tabsIn || !m.oneRow || m.title) bad.push(`${t || 'parts'} ${JSON.stringify(m)}`)
+    }
+    check('phone 390: four sections in view, search and Filter on one row, no repeated title, no sideways scroll', bad.length === 0, bad.join(' | '))
+    await ph.close()
+  }
+
   check('no version mismatch bar (app and screens from the same commit)', (await page.locator('.version-banner').count()) === 0)
   check('no uncaught page errors', consoleErrors.length === 0, consoleErrors.join(' | '))
   await browser.close()
