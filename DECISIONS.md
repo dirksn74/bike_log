@@ -981,3 +981,14 @@ you disagree. Dates are 2026-10-24 unless noted.
     spokes, Broken spoke…) and the tire pressure note moved from the bike page rows to the wheel / tire
     page. No new safety classes: safety = existing ATTENTION status / `ATTENTION_*` rules (DECISIONS 158).
 
+160. **Phase 3 finishing and Phase 4 Record maintenance** (Dirk 2026-12-07). Frontend only. Breadcrumb
+    "home" of an installed part = its bike's Components (crumbs.ts `setHome`, used only when the page was
+    opened without a trail). Chain rotation order is display only (on, READY_TO_INSTALL, rest). German
+    "Install" = "Montieren" everywhere. Reminder line for OVERDUE says "overdue"; CYCLE_WINDOW rules show km
+    past `window_max_km` and "used of min–max km" (Task gets optional `window_min_km`/`window_max_km`, already
+    sent by the API). Record maintenance: suggestions = action codes counted in the bike's (or part's) events,
+    then `quick` actions, max 6, due ones excluded; All actions = search + groups by `ActionDef.kind`.
+    Required in the UI only (the API is unchanged): INSPECT actions with an outcome list need an outcome;
+    MEASURE actions need a numeric value. Save label by kind (`saveLabel`). Service history Edit/Delete in a
+    per-entry MoreMenu.
+

@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../context'
-import { centsInput, euro, toCents, when } from '../format'
+import { centsInput, euro, toCents, today, when } from '../format'
 import type { EventRow } from '../types'
 import ShopPicker from './ShopPicker'
 import { Empty, Field, FormError, Sheet, Tag } from './ui'
 import { confirmAction } from './ui/confirm'
 import { MoreMenu } from './ui/MoreMenu'
-import { tr, codeText } from '../i18n'
+import { tr, codeText, locale } from '../i18n'
 
 // Maintenance log with Edit and Delete on every entry. Delete removes the entry from the log, the reminders
 // and the costs (supplies it used come back into stock); it is kept under "Deleted entries" to restore.
@@ -108,7 +108,7 @@ export default function EventLog({ events, onChanged, show = 'part', limit }: { 
 }
 
 function details(e: EventRow): string {
-  return [e.symptom && tr('symptom: {symptom}', { symptom: e.symptom }), e.work_done, e.measurement_value !== null && `${e.measurement_value}${e.measurement_unit ?? ''}`, e.consumable, e.cost_cents ? euro(e.cost_cents) : null, e.shop ? `at ${e.shop}` : null, e.notes]
+  return [e.symptom && tr('symptom: {symptom}', { symptom: e.symptom }), e.work_done, e.measurement_value !== null && `${e.measurement_value.toLocaleString(locale)}${e.measurement_unit ?? ''}`, e.consumable, e.cost_cents ? euro(e.cost_cents) : null, e.shop ? `at ${e.shop}` : null, e.notes]
     .filter(Boolean)
     .join(' · ')
 }
@@ -121,14 +121,16 @@ function EditEvent({ ev, onSaved, onCancel }: { ev: EventRow; onSaved: () => voi
     symptom: ev.symptom ?? '',
     work_done: ev.work_done ?? '',
     outcome: ev.outcome ?? '',
-    measurement: ev.measurement_value === null ? '' : String(ev.measurement_value),
+    measurement: ev.measurement_value === null ? '' : ev.measurement_value.toLocaleString(locale, { maximumFractionDigits: 4, useGrouping: false }),
     cost: centsInput(ev.cost_cents),
     notes: ev.notes ?? '',
     shop: ev.shop ?? '',
   })
   const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
   async function save() {
+    if (busy) return
     setErr(null)
     const cost = toCents(f.cost)
     if (Number.isNaN(cost)) return setErr(tr('Cost: enter an amount such as 12,50'))
@@ -136,11 +138,14 @@ function EditEvent({ ev, onSaved, onCancel }: { ev: EventRow; onSaved: () => voi
     if (value !== null && Number.isNaN(value)) return setErr(tr('Measurement: enter a number'))
     // a date alone keeps the time the entry had (the order against that day's rides stays the same)
     const at = f.at === ev.performed_at.slice(0, 10) ? ev.performed_at : f.at
+    setBusy(true)
     try {
       await api.patch(`/maintenance/events/${ev.id}`, { at, symptom: f.symptom, work_done: f.work_done, outcome: f.outcome, measurement_value: value, cost_cents: cost, shop: f.shop.trim() || null, notes: f.notes })
       onSaved()
     } catch (x) {
       setErr((x as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
   const has = (field: string) => !act || act.fields.includes(field)
@@ -152,7 +157,7 @@ function EditEvent({ ev, onSaved, onCancel }: { ev: EventRow; onSaved: () => voi
       </p>
       <div className="row">
         <Field label={tr('Date')}>
-          <input type="date" value={f.at} onChange={set('at')} />
+          <input type="date" value={f.at} max={today()} onChange={set('at')} />
         </Field>
         <Field label={tr('Cost (optional)')}>
           <input inputMode="decimal" value={f.cost} onChange={set('cost')} placeholder="€" />
@@ -195,8 +200,8 @@ function EditEvent({ ev, onSaved, onCancel }: { ev: EventRow; onSaved: () => voi
       </Field>
       <FormError error={err} />
       <div className="form-actions">
-        <button className="btn btn-primary" onClick={save}>
-          {tr('Save')}
+        <button className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? tr('Saving…') : tr('Save changes')}
         </button>
         <button className="btn" onClick={onCancel}>
           {tr('Cancel')}

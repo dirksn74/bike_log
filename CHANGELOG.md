@@ -8,6 +8,13 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Changed
+- **New look, phase 4: Record maintenance** (Dirk 2026-12-07). "What did you do?" now shows only what is due
+  on the bike, the jobs you log most and the quick ones; **All actions** opens a search field and the jobs by
+  kind. Once you pick a job the list folds away: the job stays with **Change action**, then the parts (tick or
+  untick each), date, result or measured value, and "More details". An inspection needs its result and a
+  measurement its value. Buttons say "Save inspection", "Save measurement", "Save hot wax" and so on. Wax
+  chains uses the same tick list; Edit entry says "Save changes", cannot be sent twice and shows decimals
+  with a comma in German.
 - **Phase 3 finishing** (Dirk's review 2026-12-07). On wide screens (1200 px and more) the bike Overview has
   two columns: maintenance and incidents on the left, chain and part groups on the right. A part on a bike
   opened directly (bookmark, new tab) shows "Bikes › bike › Components › part". "Km from before Bike Log"

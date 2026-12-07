@@ -32,6 +32,8 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
 
 ;(async () => {
   const browser = await chromium.launch()
+  // a German browser too (date fields as TT.MM.JJJJ need the browser's own language, not only the page's)
+  const browserDe = await chromium.launch({ args: ['--lang=de-DE'], env: { ...process.env, LANG: 'de_DE.UTF-8', LANGUAGE: 'de' } })
   const probe = await browser.newPage()
   await probe.goto(BASE)
   await settle(probe)
@@ -107,10 +109,28 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
       await p.locator('.sheet input[type=date]').first().fill('2026-11-01')
       await p.waitForTimeout(900)
       await p.locator('.sheet .replace-preview .notice-preview').waitFor({ timeout: 6000 }).catch(() => {})
+      await p.waitForTimeout(1500)
     }],
-    ['33-put-on-waxed-chain', `#/bikes/${b1}?tab=components&part=chains`, async (p) => {
+    ['33-install-waxed-chain', `#/bikes/${b1}?tab=components&part=chains`, async (p) => {
       await p.locator('.rotation-rows li:not(.rotation-on)').first().getByRole('button', { name: T('Install'), exact: true }).click()
     }],
+    ['35-log-all-actions', `#/bikes/${b1}`, async (p) => {
+      await p.locator('.bike-head .btn-primary').first().click()
+      await p.locator('.sheet .log-all-toggle').click()
+      await p.locator('.sheet details.action-group').first().evaluate((d) => { d.open = true })
+    }],
+    ['36-log-search', `#/bikes/${b1}`, async (p) => {
+      await p.locator('.bike-head .btn-primary').first().click()
+      await p.locator('.sheet .log-all-toggle').click()
+      await p.locator('.sheet input[type=search]').fill(lang === 'de' ? 'entl' : 'bleed')
+    }],
+    ['37-log-after-choice', `#/bikes/${b1}`, async (p) => {
+      await p.locator('.bike-head .btn-primary').first().click()
+      await p.locator('.sheet .log-sub').last().waitFor()
+      await p.locator('.sheet .chips').last().locator('button').first().click()
+    }],
+    ['38-wax-chains', `#/bikes/${b1}?tab=components&part=chains`, async (p) => p.locator('.rotation-card .card-actions button, .rotation-card header button').first().click()],
+    ['39-history-entry-menu', `#/bikes/${b1}?tab=history`, async (p) => p.locator('.event-log .menu-wrap > button').first().click()],
     ['34-snooze-menu', `#/bikes/${b1}`, async (p) => p.locator('.task .menu-wrap > button').first().click()],
   ]
 
@@ -120,7 +140,7 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
     for (const w of WIDTHS) {
       const dir = path.join(OUT, lang, String(w))
       fs.mkdirSync(dir, { recursive: true })
-      const ctx = await browser.newContext({ viewport: { width: w, height: w <= 430 ? 844 : 900 }, deviceScaleFactor: 1 })
+      const ctx = await (lang === 'de' ? browserDe : browser).newContext({ viewport: { width: w, height: w <= 430 ? 844 : 900 }, deviceScaleFactor: 1, locale: lang === 'de' ? 'de-DE' : 'en-US' })
       for (const [name, hash] of pages) {
         if (ONLY && !ONLY.test(name)) continue
         // a fresh tab per screen, so the breadcrumb trail is the one of a page opened directly
@@ -156,6 +176,7 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
   fs.writeFileSync(path.join(OUT, 'report.txt'), (report.join('\n') || 'no problems') + '\n')
   console.log(report.join('\n') || 'no problems')
   await browser.close()
+  await browserDe.close()
 })().catch((e) => {
   console.error(e)
   process.exit(1)

@@ -123,7 +123,7 @@ Phase 3 locations: BK01/BK04 header (Record maintenance; icon on phone compact h
 bike; BK05 ⋯ → Retire or delete…; BK06 Overview "Parts that need work" + "All reminders of this bike",
 Print in ⋯; BK07 Components (groups); BK08 tire setup / pressure / spokes on the wheel and tire pages,
 Install a tire / tube hints on bare wheel rows; BK09 Overview "Set up the parts" + Change parts → Groupset;
-BK10–BK20 Change parts menu; BK21 Components → Chain rotation (Put on dialog); BK22/BK23 Rides and
+BK10–BK20 Change parts menu; BK21 Components → Chain rotation (Install dialog); BK22/BK23 Rides and
 incidents; BK24/BK25/BK27 Service history; BK26 Costs.
 
 | ID | Feature | e2e | OK |

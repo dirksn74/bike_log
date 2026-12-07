@@ -277,18 +277,24 @@ function WaxForm({ data, onDone }: { data: ChainRotationData; onDone: (text: str
     <div className="form">
       <fieldset className="field">
         <legend className="field-label">{tr('Chains you hot waxed')}</legend>
-        {data.chains
-          .filter((c) => !['RETIRED', 'WORN'].includes(c.state))
-          .map((c) => (
-            <label key={c.component_id} className="check">
-              <input type="checkbox" checked={ids.includes(c.component_id)} onChange={() => toggle(c.component_id)} /> {c.label} <span className="muted small">· {STATE[c.state]?.[0] ?? c.state}</span>
-            </label>
-          ))}
+        {/* one tick per chain, the same list style as the parts in Record maintenance */}
+        <div className="pick-list">
+          {data.chains
+            .filter((c) => !['RETIRED', 'WORN'].includes(c.state))
+            .map((c) => (
+              <label key={c.component_id} className={`pick check ${ids.includes(c.component_id) ? 'pick-on' : ''}`}>
+                <input type="checkbox" checked={ids.includes(c.component_id)} onChange={() => toggle(c.component_id)} />
+                <span>
+                  {c.label} <span className="muted small">· {STATE[c.state]?.[0] ?? c.state}</span>
+                </span>
+              </label>
+            ))}
+        </div>
       </fieldset>
       <Field label={tr('Waxed on')}>
-        <input type="date" value={at} onChange={(e) => setAt(e.target.value)} />
+        <input type="date" value={at} max={today()} onChange={(e) => setAt(e.target.value)} />
       </Field>
-      <Field label={tr('Then put on the bike')}>
+      <Field label={tr('Then install on the bike')}>
         <select value={then ?? ''} onChange={(e) => setPicked(e.target.value ? Number(e.target.value) : null)}>
           <option value="">{onChain ? tr('Keep {label} on', { label: onChain.label }) : tr('Nothing for now')}</option>
           {data.chains

@@ -1,14 +1,18 @@
 # Redesign progress
 
+Roadmap as agreed with Dirk on 2026-12-07 (use these names everywhere; the plan's original split into
+"Daily work / Rides / Workshop" was changed while working: rides went into Phase 2, the bike and part
+pages became Phase 3).
+
 | Phase | Status | PR | Approved by Dirk |
 |---|---|---|---|
-| 0 Discovery and planning | Done | #75 | 2026-12-06, all recommendations |
-| 1 Foundation | **Done, waiting for review** | #75 | |
-| 2 Daily work (Home, Maintenance, logging, incidents) | not started | | |
-| 3 Rides | not started | | |
-| 4 Workshop (Bikes, Bike, Groupset, Part, part changes) | not started | | |
-| 5 Inventory and records | not started | | |
-| 6 Settings, print, final regression | not started | | |
+| 0 Discovery and planning | Complete | #75 | 2026-12-06, all recommendations |
+| 1 Design foundation | Complete | #75 | 2026-12-06 (conditionally; refinements in Phase 2) |
+| 2 Home, maintenance and rides | Approved | #76 | 2026-12-06 22:43 |
+| 3 Bicycles and components | Approved | #77 | 2026-12-07 06:43 (finishing refinements below) |
+| 4 Maintenance workflows and finishing | In progress | | approved for implementation 2026-12-07 |
+| 5 Inventory, spare parts and records | Planned | | |
+| 6 Settings, printing and final regression | Planned | | |
 
 ## Phase 0 (2026-12-06)
 
@@ -159,4 +163,55 @@ sample all passed; export_import all passed.
 
 Limitations / not done: the log sheet's reminder preview lists open reminders, it is not a server dry run;
 group tiles count parts with reminders only; PHP version unchanged; Inventory pages are Phase 4/5.
+
+### Phase 3 approval and finishing (2026-12-07)
+
+Dirk approved Phase 3 on 2026-12-07 ("keep the design system and architecture, do not reopen approved
+decisions"). Finishing done:
+- Bike Overview in two columns from 1200 px (maintenance + incidents left, chain + part groups right);
+  one column below, unchanged on phones.
+- A part on a bike keeps the bike context: from the bike the trail is Bikes › bike › Components › part; opened
+  directly (bookmark, new tab) the part page sets the same trail once it knows its bike (crumbs.ts `setHome`).
+  Back returns to Components with groups and scroll as they were.
+- "Already ridden before / Add km from before" left the part header: Details card line "Km from before Bike
+  Log" + ⋯ menu ("Add km from before" or "Starting km").
+- Chain rotation: on the bike, then waxed and ready, then needing work; button "Install" (German "Montieren";
+  "Install" is "Montieren" everywhere). No change to rotation logic.
+- Checks: "Overdue" badge + "due now" line → the line follows the status ("overdue", or "97 km overdue" for
+  the liquid-wax window rule, with "397 of 250–300 km"). New unused parts: a NEW part starts at a known 0 km,
+  so its reminders are OK with the full interval left ("0 km since new part … 1,000 km left"); a part with
+  unknown history shows "insufficient information". German date fields and decimal comma tested (e2e, de-DE
+  browser + German app). Service history Edit/Delete in a ⋯ menu per entry. Replace on a phone keeps "What
+  happens" in view above the buttons (sticky).
+
+## Phase 4: maintenance workflows (2026-12-07, in progress)
+
+Scope from Dirk: the generic Record maintenance dialog and a review of the remaining maintenance and
+incident dialogs; component dialogs from Phase 3 are not redesigned again; no new backend preview (accepted
+limitation).
+
+Done:
+- **Record maintenance** (components/LogMaintenance.tsx): "What did you do?" shows **Due now** (jobs due on
+  this bike, with the due parts ticked), **Often / Suggested** (most logged on this bike or part, then the
+  quick jobs; at most six) and **All actions (n)**, which opens a search field and the jobs grouped by kind
+  (Inspections, Measurements, Wax and lube, Cleaning, Service, Repairs, Charging), each group folded. Picking a
+  job folds the list to the job + **Change action**; then parts (tick / untick each), date, checklist,
+  measurement, result, the open reminders for this job, and "More details" folded. No wizard: everything
+  stays on one sheet.
+- Required: an inspection needs its result (shown as buttons, not a dropdown); a measurement needs its value
+  (decimal comma or point). The reason is shown above the buttons while Save is off.
+- Save labels: "Save inspection", "Save measurement", "Save hot wax", "Save cleaning", "Save repair", "Save
+  service", "Save charge" (German "Kontrolle speichern" …). Busy guard against double saves; a failed save
+  keeps every entry; the dialog closes back where it was opened and that page reloads its status.
+- Review of the other dialogs: Wax chains uses the same tick list as Record maintenance, no future date, "Then
+  install on the bike"; Edit entry: one save at a time, "Save changes", measurement shown with the decimal
+  comma in German, no future date. Close incident and Report incident were checked and kept (Phase 2 design).
+
+Tests: e2e smoke 216/216 (17 new: two-column overview, direct-open breadcrumb, Components crumb, back keeps
+folded groups, short pick list, choice folds the list, required result, "Save inspection", failed save keeps
+entries, no double save, German placeholder/label/decimal + backdated date, backdated replacement preview and
+history without overlap, chain order, Install keeps every chain's km and wax cycles).
+
+Known limitations: the reminder preview in the log sheet lists open reminders (no server dry run, accepted);
+"Often" is counted from the last 200 events of the bike or part; PHP version unchanged.
 

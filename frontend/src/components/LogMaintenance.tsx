@@ -4,11 +4,11 @@ import { api, newOpId } from '../api'
 import { useApp } from '../context'
 import { toCents, today } from '../format'
 import { useApi } from '../hooks'
-import type { ActionDef, Bike, SetupRow, Status, Task } from '../types'
+import type { ActionDef, Bike, EventRow, SetupRow, Status, Task } from '../types'
 import { STATUS_LABEL } from '../format'
 import ShopPicker from './ShopPicker'
 import { Field, FormError, Loading } from './ui'
-import { tr, codeText, trn, lc } from '../i18n'
+import { tr, codeText, trn, lc, locale } from '../i18n'
 
 interface Props {
   bikeId?: number | null
@@ -23,6 +23,7 @@ const NOW = ['OVERDUE', 'DUE', 'ATTENTION']
 
 interface BikeDetail extends Bike {
   setup: SetupRow[]
+  events?: EventRow[]
 }
 
 const applies = (a: ActionDef, type: string) => a.targets.includes('*') || a.targets.includes(type)
@@ -37,6 +38,44 @@ function implied(a: ActionDef, raw: string, unit: string): string | null {
   return hit ? hit.outcome : 'OK'
 }
 
+/** The action's name without the explanation in brackets: "Lube chain (oil / drip)" → "Lube chain". */
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+const shortName = (a: ActionDef) => a.name.replace(/\s*\(.*\)\s*$/, '')
+
+/**
+ * The save button says what is saved, in a few words (Dirk 2026-12-07): "Save inspection", "Save
+ * measurement", "Save hot wax"; never the full technical description of the job.
+ */
+function saveLabel(a: ActionDef): string {
+  switch (a.kind) {
+    case 'INSPECT':
+      return tr('Save inspection')
+    case 'MEASURE':
+      return tr('Save measurement')
+    case 'CHARGE':
+      return tr('Save charge')
+    case 'CLEAN':
+      return tr('Save cleaning')
+    case 'REPAIR':
+      return tr('Save repair')
+    case 'LUBRICATE':
+      return a.code === 'WAX_HOT' ? tr('Save hot wax') : a.code === 'WAX_LIQUID' ? tr('Save top-up') : a.code === 'LUBE' ? tr('Save lube') : tr('Save {action}', { action: lc(shortName(a)) })
+    default:
+      return tr('Save service')
+  }
+}
+
+// "All actions": grouped by kind, each group folded, so the full list is findable but never all on screen
+const KINDS: [string, string][] = [
+  ['INSPECT', tr('Inspections')],
+  ['MEASURE', tr('Measurements')],
+  ['LUBRICATE', tr('Wax and lube')],
+  ['CLEAN', tr('Cleaning')],
+  ['SERVICE', tr('Service')],
+  ['REPAIR', tr('Repairs')],
+  ['CHARGE', tr('Charging')],
+]
+
 /** "Done: a; b. Not done: c. <own text>" so the entry records which checklist jobs were ticked. */
 function checklistText(items: string[], ticked: string[], own: string): string {
   const done = items.filter((i) => ticked.includes(i))
@@ -48,7 +87,7 @@ function checklistText(items: string[], ticked: string[], own: string): string {
 export default function LogMaintenance({ bikeId, componentId, actionCode, tasks, onDone }: Props) {
   const { meta } = useApp()
   const bikes = useApi<Bike[]>('/bikes')
-  const comp = useApi<{ id: number; label: string; component_type: string; location: { bike_id?: number | null }; service_status: Task[] }>(componentId ? `/components/${componentId}` : null)
+  const comp = useApi<{ id: number; label: string; component_type: string; location: { bike_id?: number | null }; service_status: Task[]; events?: EventRow[] }>(componentId ? `/components/${componentId}` : null)
   const [bike, setBike] = useState<number | null>(bikeId ?? null)
   const detail = useApi<BikeDetail>(bike && !componentId ? `/bikes/${bike}` : null)
   const [action, setAction] = useState<string | null>(actionCode ?? null)
@@ -94,6 +133,20 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
   }, [tasks, componentId, bike, meta.actions])
   const [dueParts, setDueParts] = useState<number[] | null>(null)
   const [changing, setChanging] = useState(!actionCode)
+  const [showAll, setShowAll] = useState(false)
+  const [query, setQuery] = useState('')
+  // what you log most on this bike (or part), then the quick jobs: at most six, besides what is due now
+  const suggested = useMemo(() => {
+    const events = (componentId ? comp.data?.events : detail.data?.events) ?? []
+    const count = new Map<string, number>()
+    for (const e of events) if (!e.voided) count.set(e.action_code, (count.get(e.action_code) ?? 0) + 1)
+    const known = new Set(actions.map((a) => a.code))
+    const frequent = [...count.entries()].filter(([c]) => known.has(c)).sort((a, b) => b[1] - a[1]).map(([c]) => c)
+    const dueCodes = new Set(due.map((d) => d.code))
+    const codes = [...new Set([...frequent, ...actions.filter((a) => a.quick).map((a) => a.code)])].filter((c) => !dueCodes.has(c))
+    return codes.slice(0, 6).map((c) => actions.find((a) => a.code === c)!)
+  }, [actions, due, componentId, comp.data, detail.data])
+  const found = query.trim() ? actions.filter((a) => a.name.toLowerCase().includes(query.trim().toLowerCase())) : []
 
   useEffect(() => {
     // preselect every installed part the action applies to (e.g. both tires for "top up sealant"), or only the
@@ -104,16 +157,26 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
   const pick = (code: string, parts: number[] | null = null) => {
     setDueParts(parts)
     setAction(code)
+    // the choice folds the list away: the chosen job and "Change action" stay (Dirk 2026-12-07)
+    setChanging(false)
+    setShowAll(false)
+    setQuery('')
   }
   // the part's open reminders for this job, as the backend computed them
   const open = componentId && act ? (comp.data?.service_status ?? []).filter((t) => t.action_code === act.code && t.status !== 'OK') : []
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
+  // an inspection needs its result and a measurement its value; everything else is optional
+  const needOutcome = !!act && act.kind === 'INSPECT' && act.fields.includes('outcome') && act.outcomes.length > 0
+  const needValue = !!act && act.kind === 'MEASURE' && act.fields.includes('measurement')
+  const valueBad = !!form.measurement_value && Number.isNaN(Number(form.measurement_value.replace(',', '.')))
+  const missing = !act ? tr('Pick what you did.') : !bikeLevel && !selected.length ? tr('Pick at least one part.') : needOutcome && !form.outcome ? tr('Pick the result of the inspection.') : needValue && (!form.measurement_value || valueBad) ? tr('Enter the measured value, e.g. 0.5.') : null
+
   async function save() {
     if (busy) return
     if (!act) return setError(tr('Pick what you did.'))
-    if (!bikeLevel && !selected.length) return setError(tr('Pick at least one part.'))
+    if (missing) return setError(missing)
     setBusy(true)
     setError(null)
     try {
@@ -160,7 +223,7 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
       ) : (
         !bikeId && (
           <Field label={tr('Bike')}>
-            <select value={bike ?? ''} onChange={(e) => setBike(Number(e.target.value))}>
+            <select value={bike ?? ''} onChange={(e) => (setBike(Number(e.target.value)), setAction(null), setDueParts(null), setChanging(true))}>
               {bikes.data!.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -171,46 +234,95 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
         )
       )}
       {!changing && chosen ? (
-        <p className="log-chosen">
-          <strong>{chosen.name}</strong>{' '}
-          <button type="button" className="linklike small" onClick={() => setChanging(true)}>
-            {tr('Something else')}
-          </button>
-        </p>
+        <div className="field log-chosen">
+          <span className="field-label">{tr('What did you do?')}</span>
+          <div className="log-chosen-row">
+            <strong>{chosen.name}</strong>
+            {dueParts && <span className="pill pill-warn">{tr('due now')}</span>}
+            <button type="button" className="btn btn-small" onClick={() => setChanging(true)}>
+              {tr('Change action')}
+            </button>
+          </div>
+        </div>
       ) : (
-        <div className="field">
+        <div className="field log-pick">
           <span className="field-label">{tr('What did you do?')}</span>
           {detail.loading && <Loading />}
-          {due.length > 0 && (
+          {!detail.loading && due.length > 0 && (
             <>
               <span className="log-sub">{tr('Due now')}</span>
               <div className="chips">
                 {due.map((d) => (
-                  <button key={d.code} type="button" className={`chip ${d.code === action && dueParts ? 'chip-on' : ''}`} aria-pressed={d.code === action && !!dueParts} onClick={() => pick(d.code, d.parts)}>
+                  <button key={d.code} type="button" className={`chip chip-due ${d.code === action && dueParts ? 'chip-on' : ''}`} aria-pressed={d.code === action && !!dueParts} onClick={() => pick(d.code, d.parts)}>
                     {d.name}
                     {d.parts.length > 1 ? ` (${d.parts.length})` : ''}
                   </button>
                 ))}
               </div>
-              <span className="log-sub">{tr('Often')}</span>
             </>
           )}
-          <div className="chips">
-            {actions.filter((a) => a.quick || (a.code === action && !dueParts) || componentId).map((a) => (
-              <button key={a.code} type="button" className={`chip ${a.code === action && !dueParts ? 'chip-on' : ''}`} aria-pressed={a.code === action && !dueParts} onClick={() => pick(a.code)}>
-                {a.name}
-              </button>
-            ))}
-          </div>
-          {!componentId && (
-            <select className="mt" aria-label={tr('More actions…')} value={action ?? ''} onChange={(e) => (e.target.value ? pick(e.target.value) : setAction(null))}>
-              <option value="">{tr('More actions…')}</option>
-              {actions.map((a) => (
-                <option key={a.code} value={a.code}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+          {!detail.loading && suggested.length > 0 && (
+            <>
+              <span className="log-sub">{due.length > 0 ? tr('Often') : tr('Suggested')}</span>
+              <div className="chips">
+                {suggested.map((a) => (
+                  <button key={a.code} type="button" className={`chip ${a.code === action && !dueParts ? 'chip-on' : ''}`} aria-pressed={a.code === action && !dueParts} onClick={() => pick(a.code)}>
+                    {shortName(a)}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {!detail.loading && actions.length > suggested.length + due.length && (
+            <button type="button" className="linklike small log-all-toggle" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll ? tr('Fewer actions') : tr('All actions ({n})', { n: actions.length })}
+            </button>
+          )}
+          {showAll && (
+            <div className="log-all">
+              <input type="search" aria-label={tr('Find an action')} placeholder={tr('Find an action, e.g. bleed')} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+              {query.trim() ? (
+                found.length ? (
+                  <ul className="action-list">
+                    {found.map((a) => (
+                      <li key={a.code}>
+                        <button type="button" className="linklike" onClick={() => pick(a.code)}>
+                          {a.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="small muted">{tr('No action matches. Try a shorter word.')}</p>
+                )
+              ) : (
+                KINDS.map(([kind, label]) => {
+                  const list = actions.filter((a) => a.kind === kind)
+                  if (!list.length) return null
+                  return (
+                    <details key={kind} className="action-group" data-kind={kind}>
+                      <summary>
+                        {label} <span className="muted small">{list.length}</span>
+                      </summary>
+                      <ul className="action-list">
+                        {list.map((a) => (
+                          <li key={a.code}>
+                            <button type="button" className="linklike" onClick={() => pick(a.code)}>
+                              {a.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )
+                })
+              )}
+            </div>
+          )}
+          {chosen && (
+            <button type="button" className="linklike small" onClick={() => setChanging(false)}>
+              {tr('Keep {action}', { action: chosen.name })}
+            </button>
           )}
         </div>
       )}
@@ -224,7 +336,7 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
               <label key={c.component_id} className={`pick ${selected.includes(c.component_id) ? 'pick-on' : ''}`}>
                 <input type="checkbox" checked={selected.includes(c.component_id)} onChange={(e) => setSelected(e.target.checked ? [...selected, c.component_id] : selected.filter((x) => x !== c.component_id))} />
                 <span>
-                  {c.label} <span className="muted small">· {c.type_name}</span>
+                  {detail.data ? c.label.replace(` (${detail.data.name})`, '') : c.label} <span className="muted small">· {c.type_name}</span>
                 </span>
               </label>
             ))}
@@ -253,14 +365,14 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
           {act.fields.includes('measurement') && (
             <div className="row">
               <Field
-                label={tr('Measurement')}
+                label={needValue ? tr('Measurement') : tr('Measurement (optional)')}
                 hint={
                   implied(act, form.measurement_value, form.measurement_unit) && !form.outcome
-                    ? tr('Outcome will be: {toLowerCase}', { toLowerCase: implied(act, form.measurement_value, form.measurement_unit)!.replace(/_/g, ' ').toLowerCase() })
+                    ? tr('Outcome will be: {toLowerCase}', { toLowerCase: codeText(implied(act, form.measurement_value, form.measurement_unit)) })
                     : act.limits_source ?? undefined
                 }
               >
-                <input inputMode="decimal" aria-label={tr('Measurement')} value={form.measurement_value} onChange={set('measurement_value')} placeholder="0.3" />
+                <input inputMode="decimal" aria-label={tr('Measurement')} aria-invalid={valueBad || undefined} value={form.measurement_value} onChange={set('measurement_value')} placeholder={(0.5).toLocaleString(locale)} />
               </Field>
               <Field label={tr('Unit')}>
                 <input value={form.measurement_unit} onChange={set('measurement_unit')} placeholder={act.unit ?? tr('% / mm')} />
@@ -268,20 +380,23 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
             </div>
           )}
           {act.fields.includes('outcome') && (
-            <Field label={tr('Outcome')}>
-              {act.outcomes.length ? (
-                <select value={form.outcome} onChange={set('outcome')}>
-                  <option value="">—</option>
+            act.outcomes.length ? (
+              // the result as buttons, always in view; an inspection must say how it went (Dirk 2026-12-07)
+              <fieldset className="field log-outcome">
+                <legend className="field-label">{needOutcome ? tr('Result') : tr('Result (optional)')}</legend>
+                <div className="chips" role="radiogroup" aria-label={tr('Outcome')}>
                   {act.outcomes.map((o) => (
-                    <option key={o} value={o}>
-                      {codeText(o)}
-                    </option>
+                    <button key={o} type="button" role="radio" aria-checked={form.outcome === o} className={`chip ${form.outcome === o ? 'chip-on' : ''}`} onClick={() => setForm({ ...form, outcome: form.outcome === o && !needOutcome ? '' : o })}>
+                      {cap(codeText(o))}
+                    </button>
                   ))}
-                </select>
-              ) : (
+                </div>
+              </fieldset>
+            ) : (
+              <Field label={tr('Outcome')}>
                 <input value={form.outcome} onChange={set('outcome')} />
-              )}
-            </Field>
+              </Field>
+            )
           )}
           {open.length > 0 && (
             <div className="preview-box small">
@@ -361,10 +476,11 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
           </details>
         </>
       )}
+      {act && missing && <p className="small muted log-missing">{missing}</p>}
       <FormError error={error} />
       <div className="form-actions">
-        <button className="btn btn-primary" disabled={busy || !act || (!bikeLevel && !selected.length)} onClick={save}>
-          {busy ? tr('Saving…') : act ? tr('Save {action}', { action: lc(act.name) }) : tr('Save')}
+        <button className="btn btn-primary" disabled={busy || !!missing} onClick={save}>
+          {busy ? tr('Saving…') : act ? saveLabel(act) : tr('Save')}
         </button>
       </div>
     </div>

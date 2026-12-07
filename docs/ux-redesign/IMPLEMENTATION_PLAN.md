@@ -128,6 +128,10 @@ the project files folder (screenshots are too large for the repo), plus a writte
 | **6 Settings, print, release** | Settings index with sections and `?section=` for every section, Fresh start danger zone, print sheet polish, full accessibility pass (keyboard, focus, contrast, 200 % zoom), full regression against `FEATURE_INVENTORY.md`, remove obsolete CSS/code, replace `docs/ui-style.md`. | `Settings.tsx` and its components, `TodoPrint.tsx` | Feature parity matrix complete; A4 print EN/DE; definition of done. |
 
 Phases 2 and 3 are the high-frequency workflows (spec §8) and come before the workshop screens on purpose.
+
+**Updated roadmap (Dirk 2026-12-07; this replaces the table above):** 0 Discovery and planning · 1 Design
+foundation · 2 Home, maintenance and rides · 3 Bicycles and components · 4 Maintenance workflows and finishing
+· 5 Inventory, spare parts and records · 6 Settings, printing and final regression. Status: docs/ux-redesign/PROGRESS.md.
 Rough size: Phase 1 is the largest single step; each later phase is one focused PR.
 
 ---
