@@ -271,3 +271,27 @@ Known limitations: lists stay client-side (server paging/search not approved); t
 does not carry "spares to keep" (personal setting; the full export does); a shopping item without a
 product or stock line is ticked off without adding anything to the inventory; stock-line units come from
 the stock line itself (sample data says "tubes" in German too); PHP version unchanged.
+
+### Phase 5 review and finishing (5b, 2026-12-07)
+
+Dirk conditionally approved Phase 5 at 16:10 (structure, data model, products, shopping workflow and the two
+database additions approved) and asked for finishing refinements, all done (DECISIONS 165):
+- **No floating Add**: on phones the Add menu is in the header next to Settings ("+ ▾" below 370 px).
+- **One Add for the shopping list** (Add → Item to buy…); clearer words: Ordered, on its way → Received… /
+  Bought… → Received; Cancel order; Done, nothing to add to the inventory. Logic unchanged.
+- **Phone navigation**: section tabs and Products and records parts never cut off (4 columns, 2 × 2 grid);
+  Filter button shows only "Filter" and how many are set, a "Showing: …" line says what.
+- **Dialogs** one field per row up to 430 px (Add part, receive as parts, receive into stock, own item).
+- **Help tips** (i) instead of repeated sentences; **German units** (Stück, Satz, Schläuche), "50 g".
+- **Large inventory**: `scripts/seed_large_inventory.py` (100 parts, 50 products, 20 stock lines, 15
+  consumables, 20 own items, 14 suggestions with product / stock-line / type overlaps).
+
+Tests: pytest 386 (new test_large_inventory: no product, stock line or type asked twice; buying exactly the
+suggested amounts empties the list and adds stock exactly once; a second receipt is refused); e2e smoke
+234/234; sample and export/import pass; i18n 0 missing. Screenshots EN/DE at 320, 360, 390, 768 and 1440
+(sample, empty and large inventory; 810 PNGs, none scrolls sideways) in
+/mnt/project-files/bike-log/ux-redesign/phase-5b/.
+
+Remaining limitations: lists stay client-side (no server paging, as decided; 100 parts render without
+delay); seed names in the large screenshots are English test data (user values are never translated);
+Products and records' "Changes" texts are long sentences from the backend; the PHP version is unchanged.
