@@ -72,6 +72,8 @@ class Bike(Base):
     shop: Mapped[str | None] = mapped_column(Text)
     # deleted for good (services/bike_purge.py): in no list any more; history stays in the file
     deleted_at: Mapped[str | None] = mapped_column(String(20))
+    # photo file inside <data dir>/attachments/ (services/bike_photos.py); NULL = no photo
+    photo: Mapped[str | None] = mapped_column(Text)
 
 
 class PurchaseBundle(Base):

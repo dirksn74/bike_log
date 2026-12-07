@@ -91,3 +91,40 @@ on a selected chip was read as part of its name by screen readers (now decorativ
 the rides table is still a squeezed table on phones (Phase 3); the bike header still shows odometer and
 shifting before tasks, and many tabs (Phase 4); Inventory's nine tabs (Phase 5); dialog buttons say
 "Save" where the form says "Save" (they become "Log hot wax" etc. when each form moves to `primaryAction`).
+
+## Phase 2: daily work (P0 + P1) and bike photos (2026-12-06)
+
+Dirk's review of phase 1: conditionally approved; phase 2 = P0 (mobile rides) + P1 (garage overview, task
+rows, one Log action, "Record maintenance"). Wireframes shown first (/mnt/project-files/bike-log/ux-redesign/
+phase-2-wireframes/); Dirk's answers: German "Wartungsarbeit erfassen"; explanations two lines as the spec
+says; bike photo wanted now (backend change approved: DECISIONS 156); PR 75 merged.
+
+Done:
+- Home: page head (Print to-do list, Record maintenance), garage cards (photo, overdue / due / open
+  incidents, km small), Needs attention (max 5, link to Maintenance), Open incidents, Coming up (+ "n need a
+  first entry" link), then rides, shopping list, chains, brakes. Snoozed / first entry / up to date: Maintenance.
+- Task rows (everywhere: Home, Maintenance, bike page, part page): action, part · bike, urgency line from
+  `remaining_km` / `days_left`, two-line why + more, one Log (or Swap / Wax / Replace), ⋯ menu. Phone hides
+  the status badge where the urgency line says the same.
+- Maintenance: To do / Service log tabs, bike picker + chips with counts, grouped by bike, `?show=` links.
+- Rides: phone activity list by month (≤ 760 px), Select / Done mode with a selection bar (fixed at the
+  bottom on phones, replacing the tabs), desktop bike cell is a button that becomes the picker, chips for
+  All rides / To review / No bike / Removed rides (old `?tab=` links work).
+- Bike photo: bike page Add / Change / Remove photo; shown on garage cards, Bikes list, bike page.
+
+Tests: pytest 365 passed (9 new in test_bike_photo.py, upgrade tests include migration 0026); tsc, eslint,
+vite build clean; i18n 0 missing; e2e smoke 197/197 (new: urgency line, no pickers until clicked, no tick
+boxes until Select, phone activity list and select bar); sample all passed; export_import all passed.
+Screenshots 390 / 768 / 1440 in EN and DE (Home, Maintenance, Rides, Rides select mode, task ⋯ menu,
+bike page): /mnt/project-files/bike-log/ux-redesign/phase-2/. No horizontal overflow on any of them.
+
+Known gaps / next: incident rows still the phase-1 look (P3); bike and part pages beyond the photo (P2);
+Bikes list still shows prices (D-08, P2); PHP version has no photos.
+
+### Phase 2 finishing (Dirk's review, 2026-12-06 evening)
+
+Approved with corrections; done: phone filter sheet (FilterBar), task rows action → part · bike → urgency +
+measurement with the calculation folded, safety checks first, Home summary counts + 3 tasks + incident ⋯ menu,
+tablet rides list (≤ 1024 px) and a clearer selection bar, German wording shorter, bike breadcrumb, Snoozed
+screenshot (the script snoozes one reminder on a scratch copy). Tests: e2e smoke 199/199, sample and
+export/import pass, i18n 0 missing. Screens: /mnt/project-files/bike-log/ux-redesign/phase-2b/.

@@ -8,6 +8,27 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Changed
+- **New look, phase 2: daily work** (Dirk 2026-12-06). **Home** starts with your garage: one card per bike
+  with its photo and what is **overdue**, **due** and **open incidents** (the km are small below). **Needs
+  attention** lists up to five tasks; each row says what to do, the part and bike, how urgent it is ("197 km
+  overdue", "in 64 km") and why (two lines, "more" for the rest), with one **Log** button and a **⋯** menu for
+  Snooze 7 days, +100 km and Open part. Coming up, the reminders that need a first entry, rides, shopping list,
+  chains and brakes follow. **Maintenance** has two tabs, To do and Service log, a bike picker and filter
+  chips with counts (Needs attention, Coming up, Need a first entry, Snoozed, Up to date); tasks are grouped
+  by bike. **Record work done** is now **Record maintenance** (German: "Wartungsarbeit erfassen") everywhere.
+  **Rides** on a phone is an activity list by month (name, km, date in your language, time, bike, moving
+  time, tags) that never scrolls sideways. On every screen size, **Select** turns on tick boxes and a
+  selection bar (assign bike, remove, restore); on a computer the bike of a ride changes only when you click
+  it. "No bike", "Removed rides" and "To review" are filter chips next to the bike picker; old links still
+  work.
+- **Phase 2 finishing** (Dirk's review 2026-12-06). Home starts with four garage-wide counts (overdue, due
+  now, open incidents, coming up; each opens its list) and shows the top three tasks; incident rows on Home
+  have Close incident plus a ⋯ menu. Task rows: action, part · bike, then how urgent with the numbers behind
+  it ("197 km overdue · 1,197 of 1,000 km"); the calculation is folded under "How it's worked out". Safety
+  checks (frame and fork after a crash, checks after an incident or a failed check) come first, with a red
+  edge. On phones, filters are one Filter button that opens a sheet (no half-visible chips). Tablets get the
+  ride list too; the selection bar asks for a bike before Assign. A bike page opened from Home, Rides or
+  Maintenance shows "Bikes › bike". Shorter German labels.
 - **New look, phase 1 of the redesign** (Dirk 2026-12-06). Calmer colours (light grey page, white
   sections, a deeper orange that is easier to read), new top bar (Home, Bikes, Maintenance, Rides, Inventory,
   Settings on the right); on phones a header with the page name and a Settings gear, and five bottom tabs with
@@ -17,6 +38,11 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   changes. Details: docs/ux-redesign/PROGRESS.md.
 
 ### Added
+- **Bike photos** (Dirk 2026-12-06: "add the bike photo. i want that implemented"). Bike page → **Add photo**
+  (Change photo, Remove photo). The photo shows on the Home garage cards, the Bikes list and the bike page.
+  The app shrinks it to at most 1600 px before saving. It is kept in the data folder (`attachments/bikes/`), so
+  full exports and imports carry it; removing a photo keeps the file. Database update 0026 adds one empty
+  column to bikes; nothing else changes.
 - **Plan for the UI/UX redesign** (Dirk 2026-12-06). Five planning documents in `docs/ux-redesign/`:
   implementation plan, feature inventory (regression checklist), design system, design decisions with open
   questions, and progress. Documents only; the app itself is unchanged.

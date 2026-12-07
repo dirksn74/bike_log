@@ -932,3 +932,37 @@ you disagree. Dates are 2026-10-24 unless noted.
     the browser's own (`window.print()`, Save as PDF); `@media print` hides the top bar, breadcrumbs, banners
     and `.no-print`. Tick boxes are drawn squares for pen and paper, not stored. The safety note is printed
     too. PHP version: not ported yet.
+156. **Bike photo** (Dirk 2026-12-06, UX redesign phase 2: "add the bike photo. i want that implemented").
+    One current photo per bike. Migration 0026 adds nullable `bike.photo` (path relative to the data folder's
+    `attachments/`, e.g. `bikes/<bike uuid>-<utc stamp>.jpg`); no existing row changes. API: `PUT
+    /api/bikes/{id}/photo` (body = the image; JPEG/PNG/WebP checked by magic bytes, never by name or header;
+    at most 15 MB), `DELETE` (only clears `bike.photo`), `GET` (serves the file, only from inside
+    `attachments/bikes/`, cached immutable because every upload gets a new name). Bike summaries carry
+    `photo_url` (`/api/bikes/{id}/photo?v=<file name>`) or null. Replace and remove never delete a file
+    (records are not hard-deleted; a removed photo is still in the folder and in exports). Files live under
+    `attachments/`, so full export/import, kept copies and restore already carry them; no format change. The
+    screens shrink a photo to at most 1600 px JPEG (canvas, EXIF orientation applied) before upload, so no
+    image library on the server. Private like receipts: served only to the signed-in user. PHP version: not
+    ported.
+157. **UX redesign phase 2, daily work** (Dirk 2026-12-06 review of phase 1: P0 + P1). Frontend only, no
+    API change apart from 156. Task rows (components/TaskList.tsx) show action, part · bike, an urgency line
+    from the backend's own `remaining_km` / `days_left` (components/taskText.ts, no parsing of the
+    explanation), the explanation clamped to two lines (spec; Dirk: "do as the spec says for now"), one main
+    button (Log, or Swap / Wax chains / Replace… where that is the job) and a ⋯ menu (ui/MoreMenu.tsx:
+    Log inspection, Unsnooze, Snooze 7 days, +100 km, Open part/bike). Home: garage cards counted from the
+    overview queue by `bike_id` and status (OVERDUE = overdue; DUE and ATTENTION = due) plus open incidents per
+    bike; Needs attention shows at most 5 rows. Snoozed, need-a-first-entry and up-to-date reminders moved off
+    Home to Maintenance (`?show=` chips: now, soon, first, snoozed, ok; `ok` loads include_ok). Rides: phone
+    (≤ 760 px) renders an activity list instead of the table (`useIsPhone`), so the DOM has one or the other;
+    select mode is explicit (Select / Done) and hides the bottom tabs on a phone; per-row bike change is a
+    button that becomes the picker on click. `?tab=unassigned|removed` stay valid and are chips now;
+    `?tab=review` is new (flagged rides). Label "Record work done" → "Record maintenance" (German
+    "Wartungsarbeit erfassen", Dirk's wording).
+158. **Phase 2 finishing** (Dirk 2026-12-06 review). Safety first is display order only
+    (components/taskText.ts `isSafety`/`prioritise`: status ATTENTION or rule_code `ATTENTION_*`, e.g.
+    ATTENTION_CRASH, ATTENTION_AFTER_*), stable, before the backend's own severity order; no calculation
+    changes. The explanation moved into `<details class="task-details">` (closed by default; tests read it
+    with textContent). Measurement = `used_km` of `interval_km`. Phone filters: components/FilterBar.tsx
+    (desktop/tablet chips + bike picker; ≤ 760 px one button + Sheet). Rides list up to 1024 px
+    (`useMedia`), table above. Bulk bike picker starts at "Choose a bike…" with "— no bike —" as an explicit
+    choice. Bike detail opened from a main page gets the trail Bikes › bike (crumbs.ts).

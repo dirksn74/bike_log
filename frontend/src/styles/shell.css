@@ -231,4 +231,10 @@
       bottom: calc(var(--bottombar-h) + var(--space-3) + env(safe-area-inset-bottom));
     }
   }
+  /* Rides select mode on a phone: the selection bar takes the bottom navigation's place */
+  @media (max-width: 760px) {
+    body.selecting .bottombar {
+      display: none;
+    }
+  }
 }

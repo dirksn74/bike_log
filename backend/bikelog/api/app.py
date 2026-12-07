@@ -47,13 +47,14 @@ from bikelog.services import product_pick
 from bikelog.services import spokes as spokes_svc
 from bikelog.services import wheels as wheels_svc
 from bikelog.services import bike_purge
+from bikelog.services import bike_photos
 from bikelog.services import incidents as incidents_svc
 from bikelog.services import repairs as repairs_svc
 from bikelog.services import inventory as inv
 from bikelog.services import maintenance as m
 from bikelog.services import rides as rides_svc
 from bikelog.services import settings as settings_svc
-from bikelog.services.errors import DomainError
+from bikelog.services.errors import DomainError, NotFound
 from bikelog.services.operations import run_once, with_change
 from bikelog.services.rebuild import rebuild_everything
 from bikelog.services.usage import bike_usage, component_ledger, component_usage
@@ -851,6 +852,25 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
     @app.patch("/api/bikes/{bike_id}")
     def patch_bike(bike_id: int, body: BikePatch, s: Session = Depends(db)):
         return _bike_summary(s, inv.update_bike(s, bike_id, **body.model_dump(exclude_unset=True)))
+
+    @app.put("/api/bikes/{bike_id}/photo")
+    async def put_bike_photo(bike_id: int, request: Request, s: Session = Depends(db)):
+        """Set or replace the bike's photo (the body is the image: JPEG, PNG or WebP)."""
+        data = await request.body()
+        return _bike_summary(s, bike_photos.set_photo(s, paths, bike_id, data))
+
+    @app.delete("/api/bikes/{bike_id}/photo")
+    def delete_bike_photo(bike_id: int, s: Session = Depends(db)):
+        """Take the photo off the bike (the file stays in attachments/)."""
+        return _bike_summary(s, bike_photos.clear_photo(s, bike_id))
+
+    @app.get("/api/bikes/{bike_id}/photo")
+    def get_bike_photo(bike_id: int, s: Session = Depends(db)):
+        f = bike_photos.photo_file(paths, inv.get_bike(s, bike_id))
+        if f is None:
+            raise NotFound(tr("This bike has no photo"))
+        return FileResponse(f, media_type=bike_photos.media_type(f),
+                            headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     @app.post("/api/bikes/{bike_id}/retire")
     def retire_bike(bike_id: int, body: RetireBikeIn | None = None, s: Session = Depends(db),
@@ -1847,6 +1867,7 @@ def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
             "status": b.status, "strava_gear_id": b.strava_gear_id, "notes": b.notes, "usage": usage,
             "purchase_price_cents": b.purchase_price_cents, "purchase_date": b.purchase_date, "shop": b.shop, "costs": cost,
             "shifting": b.shifting, "shifting_effective": inv.shifting_of(s, b),
+            "photo_url": f"/api/bikes/{b.id}/photo?v={urllib.parse.quote(b.photo.rsplit('/', 1)[-1])}" if b.photo else None,
             "open_tasks": sum(1 for t in m.queue(s, bike_id=b.id) if t["status"] in ("DUE", "OVERDUE", "ATTENTION"))}
 
 
