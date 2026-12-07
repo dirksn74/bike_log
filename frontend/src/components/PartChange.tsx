@@ -8,7 +8,7 @@ import { today, usageText, datesIn } from '../format'
 import { useApi } from '../hooks'
 import type { Change, OpResult } from '../types'
 import { ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Tag } from './ui'
-import { tr } from '../i18n'
+import { tr, unitWord } from '../i18n'
 
 export interface Disposition {
   code: string
@@ -177,7 +177,7 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
                 <strong>{tr('One from stock:')} {s.name}</strong>
                 <span className="small muted">
                   {' '}
-                  {s.stock?.qty ?? 0} {s.unit}
+                  {s.stock?.qty ?? 0} {unitWord(s.unit, s.stock?.qty ?? 0)}
                   {tr('left')}{s.storage_location ? ` · ${s.storage_location}` : ''}
                 </span>
                 <br />

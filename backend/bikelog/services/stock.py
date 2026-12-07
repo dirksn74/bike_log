@@ -298,8 +298,7 @@ def shopping_list(session: Session) -> list[dict]:
         row = product_spares(session, p.id)
         if not row["low"]:
             continue
-        unit = STOCK_UNITS.get(p.component_type, (COMPONENT_TYPES[p.component_type].name.lower()
-                                                  if p.component_type in COMPONENT_TYPES else "piece", ""))[0]
+        unit = STOCK_UNITS.get(p.component_type, ("piece", ""))[0]   # a unit the app can say in German too
         detail = trn("{have} spare (minimum {minimum})", "{have} spares (minimum {minimum})", row["have"],
                      have=row["have"], minimum=row["minimum"])
         if row["needs_preparation"]:
@@ -318,7 +317,9 @@ def shopping_list(session: Session) -> list[dict]:
                     "component_type": row["component_type"], "name": row["name"], "unit": row["unit"],
                     "available": row["available_total"], "min_stock": row["min_stock"],
                     "suggested_qty": qty,
-                    "text": tr("Buy {need} {row}(s) of {row2}: {row3} available, minimum {row4}", need=format(need, 'g'), row=row['unit'], row2=row['name'], row3=format(row['available_total'], 'g'), row4=format(row['min_stock'], 'g'))}
+                    "text": tr("Buy {need} {unit} of {name}: {have} available, minimum {minimum}", need=format(qty, 'g'),
+                             unit=unit_word(row['unit'], qty), name=row['name'], have=format(row['available_total'], 'g'),
+                             minimum=format(row['min_stock'], 'g'))}
             prod = products.get(row["product_id"]) if row["product_id"] else None
             if prod:
                 # one product, two minimums: one row with the larger need (the stock line knows how to buy it)

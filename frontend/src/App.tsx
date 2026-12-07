@@ -79,6 +79,8 @@ function TopBar() {
             </NavLink>
           ))}
         </nav>
+        {/* a page's main action on phones (Inventory's Add), so nothing floats over the content */}
+        <div className="topbar-actions" id="topbar-actions" />
         <NavLink to="/settings" className={({ isActive }) => `navlink navlink-settings ${isActive ? 'active' : ''}`} aria-label={tr('Settings')}>
           <Icon name="settings" size={20} />
           <span className="navlabel">{tr('Settings')}</span>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Card, Empty, ErrorBox, Field, FormError, Icon, Loading, Sheet } from '../components/ui'
+import { Help } from '../components/ui/Help'
 import { MoreMenu } from '../components/ui/MoreMenu'
 import { useApp } from '../context'
 import { setHome, useCrumb } from '../crumbs'
@@ -384,8 +385,7 @@ export function ProductPage() {
         {p.list_price_cents !== null && ` · ${tr('list price {price}', { price: euro(p.list_price_cents) })}`}
       </p>
       <div className="grid product-grid">
-        <Card title={<>{tr('Your parts of this product')} <span className="muted small">{mine.length}</span></>} className="span-2">
-          <p className="small muted">{tr('Each physical part keeps its own km and history. Nothing is added up per product.')}</p>
+        <Card title={<>{tr('Your parts of this product')} <span className="muted small">{mine.length}</span> <Help>{tr('Each physical part keeps its own km and history. Nothing is added up per product.')}</Help></>} className="span-2">
           {mine.length === 0 ? (
             <Empty title={tr('You have no part of this product')} />
           ) : (

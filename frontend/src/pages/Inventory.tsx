@@ -31,7 +31,8 @@ import type { Bike, Change, ChainRow, ComponentSummary, EventRow, OpResult, Part
 import { tr, locale, codeText, trn, lc, unitWord } from '../i18n'
 
 // "g" and "ml" stay as they are; "tube" becomes "tubes"
-const unitPlural = (u: string) => (u.length <= 2 || u.endsWith('s') ? u : `${u}s`)
+// units in the app's language (tube → Schläuche); measuring units (ml, g) stay as they are
+const unitPlural = (u: string) => (u.length <= 2 ? u : unitWord(u, 2))
 
 const CHAIN_TONE: Record<string, 'good' | 'warn' | 'info' | 'bad' | 'neutral'> = {
   READY_TO_INSTALL: 'good',

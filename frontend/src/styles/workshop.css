@@ -338,21 +338,11 @@
     .inventory > .page-head {
       display: none;
     }
-    /* phone: Add floats above the bottom tabs; the page keeps room below its last row */
-    .inventory {
-      padding-bottom: 72px;
-    }
-    .inv-fab {
-      position: fixed;
-      right: var(--space-4);
-      bottom: calc(var(--bottombar-h) + var(--space-3) + env(safe-area-inset-bottom, 0px));
-      z-index: 20;
-    }
-    .inv-fab .add-menu > .btn {
-      border-radius: 999px;
-      box-shadow: var(--shadow-pop);
-      min-height: 48px;
-      padding: 0 var(--space-5);
+    /* phone: Add sits in the header (topbar-actions), never over the list */
+    .topbar-actions .add-menu > .btn {
+      min-height: 36px;
+      padding: 0 var(--space-3);
+      font-size: var(--fs-small);
     }
     .inv-glance > .hide-phone {
       display: none;
@@ -383,4 +373,98 @@
 /* tablet: the consumables table keeps the essentials; kind, minimum and Bought… are in ⋯ and Edit */
 @media (max-width: 1100px) {
   .inv-table .hide-tablet { display: none; }
+}
+
+/* Phase 5b (DECISIONS 165) */
+@layer components {
+  @media (max-width: 760px) {
+    /* four section tabs always fully visible, down to 320 px */
+    .inv-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      justify-content: space-between;
+      overflow: visible;
+    }
+    .inv-tabs .tab {
+      padding-left: var(--space-1);
+      padding-right: var(--space-1);
+      font-size: var(--fs-small);
+      white-space: nowrap;
+    }
+    .inv-tabs .tab .count {
+      margin-left: 2px;
+    }
+    /* Products and records: the four parts as a 2 × 2 grid, no label cut off */
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      overflow: visible;
+    }
+    .seg > button {
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+      white-space: normal;
+      text-align: center;
+    }
+    .seg > button:nth-child(odd) { border-right: 1px solid var(--border); }
+    .seg > button:nth-last-child(-n + 2) { border-bottom: 0; }
+    .inv-tools .fbar { max-width: none; flex: none; }
+    .inv-active {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-2);
+      margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+      font-size: var(--fs-small);
+    }
+  }
+  /* narrow phones: dialog fields one under the other instead of squeezed side by side */
+  @media (max-width: 430px) {
+    .sheet .row > * {
+      flex-basis: 100%;
+    }
+  }
+}
+@layer components {
+  .help-tip {
+    display: inline-block;
+    position: relative;
+    vertical-align: middle;
+    margin-left: 2px;
+  }
+  .help-tip > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    color: var(--text-secondary);
+    border-radius: 999px;
+  }
+  .help-tip > summary::-webkit-details-marker { display: none; }
+  .help-tip[open] > summary { color: var(--info); background: var(--info-bg); }
+  .help-pop {
+    position: absolute;
+    z-index: 25;
+    left: 0;
+    top: calc(100% + 4px);
+    width: min(20rem, 80vw);
+    padding: var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-pop);
+    font-size: var(--fs-small);
+    font-weight: 400;
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
+  }
+  @media (max-width: 760px) {
+    .help-pop { position: fixed; left: var(--space-4); right: var(--space-4); top: auto; width: auto; margin-top: 4px; }
+  }
 }

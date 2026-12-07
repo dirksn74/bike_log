@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, newOpId } from '../api'
-import FilterBar from '../components/FilterBar'
+import FilterBar, { type FilterGroup } from '../components/FilterBar'
 import PartLife from '../components/PartLife'
 import ProductImport from '../components/ProductImport'
 import { Empty, ErrorBox, Field, FormError, Icon, Loading, Sheet } from '../components/ui'
+import { Help } from '../components/ui/Help'
 import { MoreMenu } from '../components/ui/MoreMenu'
 import { confirmAction } from '../components/ui/confirm'
 import { useApp } from '../context'
@@ -344,7 +346,8 @@ function CountedStock({ lines, phone, open }: { lines: StockLine[]; phone: boole
   return (
     <section className="inv-counted" aria-label={tr('Counted stock')}>
       <h3 className="inv-group">
-        {tr('Counted stock')} <span className="muted">{trn('{n} line · a number, no km per piece', '{n} lines · a number, no km per piece', lines.length)}</span>
+        {tr('Counted stock')} <span className="muted">{lines.length}</span>
+        <Help>{tr('A number per product, no km per piece. Installing one makes it an individual part with its own km.')}</Help>
       </h3>
       {phone ? (
         <ul className="inv-list">
@@ -437,15 +440,7 @@ function SpareParts({ view, parts, params, set, phone, open }: { view: Inventory
     else p[k] = v
     set(p)
   }
-  return (
-    <>
-      <div className="inv-tools">
-        <label className="inv-search">
-          <Icon name="search" size={18} />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search spare parts …')} aria-label={tr('Search spare parts …')} />
-        </label>
-        <FilterBar
-          groups={[
+  const filterGroups: FilterGroup[] = [
             {
               id: 'show',
               label: tr('Show'),
@@ -462,9 +457,25 @@ function SpareParts({ view, parts, params, set, phone, open }: { view: Inventory
             },
             { id: 'type', label: tr('Type'), select: true, value: type, onChange: (k) => setParam('type', k, ''), options: [{ key: '', label: tr('All types') }, ...types.map(([k, l]) => ({ key: k, label: l }))] },
             { id: 'sort', label: tr('Sort'), select: true, value: sort, onChange: (k) => setParam('sort', k, 'state'), options: [{ key: 'state', label: tr('Sort: state') }, { key: 'type', label: tr('Sort: type') }, { key: 'name', label: tr('Sort: name') }, { key: 'km', label: tr('Sort: most km') }] },
-          ]}
-        />
+          ]
+  const activeFilters = filterGroups.filter((g) => g.id !== 'sort' && g.value !== g.options[0].key)
+  return (
+    <>
+      <div className="inv-tools">
+        <label className="inv-search">
+          <Icon name="search" size={18} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search spare parts …')} aria-label={tr('Search spare parts …')} />
+        </label>
+        <FilterBar compact={phone} groups={filterGroups} />
       </div>
+      {phone && activeFilters.length > 0 && (
+        <p className="inv-active">
+          <span className="muted">{tr('Showing:')}</span> <strong>{activeFilters.map((g) => g.options.find((o) => o.key === g.value)?.label).join(' · ')}</strong>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => set({})}>
+            {tr('Show all spares')}
+          </button>
+        </p>
+      )}
       {shown.length === 0 && !(showLines && lines.length) ? (
         all.length === 0 && view.stock.length === 0 ? (
           <Empty title={tr('No parts yet')}>{tr('Parts you buy for later, or take off a bike and keep, appear here with their km and history. Counted things like tubes appear here too.')}</Empty>
@@ -476,7 +487,8 @@ function SpareParts({ view, parts, params, set, phone, open }: { view: Inventory
           {shown.length > 0 && (
             <>
               <h3 className="inv-group">
-                {tr('Individual parts')} <span className="muted">{trn('{n} physical part · own km and history', '{n} physical parts · own km and history each', shown.length)}</span>
+                {tr('Individual parts')} <span className="muted">{shown.length}</span>
+                <Help>{tr('Each physical part keeps its own km and history. “Ready to install” means stored and prepared; whether it fits a bike is checked when you install it. An unknown condition is never “ready”.')}</Help>
               </h3>
               <PartRows rows={shown} phone={phone} />
             </>
@@ -484,7 +496,6 @@ function SpareParts({ view, parts, params, set, phone, open }: { view: Inventory
           {showLines && <CountedStock lines={lines} phone={phone} open={open} />}
         </>
       )}
-      <p className="footnote">{tr('“Ready to install” means stored and prepared. Whether it fits a bike is checked when you install it.')}</p>
     </>
   )
 }
@@ -500,7 +511,10 @@ function Consumables({ lines, phone, open }: { lines: StockLine[]; phone: boolea
   const use = (l: StockLine) => [l.purchases ? trn('bought {n} time', 'bought {n} times', l.purchases) : null, trn('used in {n} job', 'used in {n} jobs', l.uses), l.spent_cents ? tr('{amount} spent', { amount: euro(l.spent_cents) }) : null].filter(Boolean).join(' · ')
   return (
     <>
-      <p className="small muted inv-intro">{tr('Wax, sealant, brake fluid and grease are amounts, not parts. “Amount not tracked” is not zero: nothing is suggested until you count it once.')}</p>
+      <p className="small muted inv-intro">
+        {tr('Amounts, not parts.')}
+        <Help>{tr('Wax, sealant, brake fluid and grease are amounts, not parts. “Amount not tracked” is not zero: nothing is suggested until you count it once.')}</Help>
+      </p>
       {lines.length > 3 && (
         <div className="inv-tools">
           <label className="inv-search">
@@ -558,7 +572,7 @@ function Consumables({ lines, phone, open }: { lines: StockLine[]; phone: boolea
                   {l.low && <span className="sub low">{tr('below minimum')}</span>}
                 </td>
                 <td className="small">{use(l)}</td>
-                <td className="small hide-tablet">{l.min_stock !== null ? `${l.min_stock.toLocaleString(locale)} ${l.unit}` : <span className="muted">{tr('none')}</span>}</td>
+                <td className="small hide-tablet">{l.min_stock !== null ? `${l.min_stock.toLocaleString(locale)} ${unitWord(l.unit, l.min_stock)}` : <span className="muted">{tr('none')}</span>}</td>
                 <td className="act">
                   <button className="btn btn-small hide-tablet" onClick={() => open({ txn: l, kind: 'PURCHASE' })}>
                     {tr('Bought…')}
@@ -638,8 +652,8 @@ function ShoppingItemForm({ item, preset, onDone }: { item?: ShoppingListItem; p
 }
 
 const itemStatus = (st: ShoppingListItem['status']): [string, string] => {
-  if (st === 'ORDERED') return [tr('Ordered'), 'st-info']
-  if (st === 'PURCHASED') return [tr('Bought'), 'st-ok']
+  if (st === 'ORDERED') return [tr('Ordered, on its way'), 'st-info']
+  if (st === 'PURCHASED') return [tr('Received'), 'st-ok']
   return [tr('To buy'), 'st-warn']
 }
 
@@ -682,7 +696,7 @@ function ShoppingList({ view, open, addPart, sheet, onChange }: { view: Inventor
     const line = i.consumable_id ? lines.find((l) => l.id === i.consumable_id) : undefined
     if (line) return open({ txn: line, kind: 'PURCHASE', qty: i.qty, shoppingItem: i.id })
     if (i.product_id) return addPart(i.component_type ?? undefined, { maker: i.maker, model: i.model ?? undefined, qty: Math.max(1, Math.round(i.qty)), shoppingItem: i.id })
-    return move(i, 'PURCHASED', tr('{name} marked as bought.', { name: i.description }))
+    return move(i, 'PURCHASED', i.status === 'ORDERED' ? tr('{name} received.', { name: i.description }) : tr('{name} bought.', { name: i.description }))
   }
   return (
     <>
@@ -691,14 +705,9 @@ function ShoppingList({ view, open, addPart, sheet, onChange }: { view: Inventor
           <h2>
             {tr('Your list')} {mine.length > 0 && <span className="count">{mine.length}</span>}
           </h2>
-          <div className="card-actions">
-            <button className="btn btn-small" onClick={() => sheet({ add: null })}>
-              <Icon name="plus" size={16} /> {tr('Add item…')}
-            </button>
-          </div>
         </header>
         {mine.length === 0 ? (
-          <p className="small muted">{tr('Nothing on your own list. Add anything you want to buy; suggestions from your minimums are below.')}</p>
+          <p className="small muted">{tr('Nothing on your own list yet. Add → Item to buy, or “Put on my list” on a suggestion.')}</p>
         ) : (
           <ul className="inv-list inv-list-plain">
             {mine.map((i) => {
@@ -716,22 +725,22 @@ function ShoppingList({ view, open, addPart, sheet, onChange }: { view: Inventor
                       {i.notes ? ` · ${i.notes}` : ''}
                     </span>
                     <span className="inv-acts">
-                      <button className="btn btn-small btn-log" disabled={busy === i.id} onClick={() => receive(i)}>
-                        {tr('Bought…')}
+                      <button className="btn btn-small btn-log" disabled={busy === i.id} onClick={() => receive(i)} title={tr('Records the purchase and adds it to the inventory, once')}>
+                        {i.status === 'ORDERED' ? tr('Received…') : tr('Bought…')}
                       </button>
                       <MoreMenu label={tr('More for {name}', { name: i.description })}>
                         {i.status === 'TO_BUY' ? (
                           <button type="button" role="menuitem" onClick={() => move(i, 'ORDERED', tr('{name} marked as ordered.', { name: i.description }))}>
-                            {tr('Mark as ordered')}
+                            {tr('Ordered (adds nothing yet)')}
                           </button>
                         ) : (
                           <button type="button" role="menuitem" onClick={() => move(i, 'TO_BUY', tr('{name} is back on To buy.', { name: i.description }))}>
-                            {tr('Order cancelled: back to To buy')}
+                            {tr('Cancel order (back to To buy)')}
                           </button>
                         )}
                         {(i.consumable_id || i.product_id) && (
-                          <button type="button" role="menuitem" onClick={() => move(i, 'PURCHASED', tr('{name} marked as bought.', { name: i.description }))}>
-                            {tr('Bought, without adding to the inventory')}
+                          <button type="button" role="menuitem" onClick={() => move(i, 'PURCHASED', tr('{name} ticked off; nothing added to the inventory.', { name: i.description }))}>
+                            {tr('Done, nothing to add to the inventory')}
                           </button>
                         )}
                         <button type="button" role="menuitem" onClick={() => sheet({ edit: i })}>
@@ -752,7 +761,8 @@ function ShoppingList({ view, open, addPart, sheet, onChange }: { view: Inventor
       <section className="card shop-suggest">
         <header className="card-head">
           <h2>
-            {phone ? tr('Suggested') : tr('Suggested from your minimums')} <span className="tag tag-auto">{tr('automatic')}</span> {view.shopping_list.length > 0 && <span className="count count-bad">{view.shopping_list.length}</span>}
+            {phone ? tr('Suggested') : tr('Suggested from your minimums')} <span className="tag tag-auto">{tr('automatic')}</span>
+            <Help>{tr('Worked out from the minimums you set (product, stock line, part type); where they overlap you are asked once. The app orders nothing. Bought… or Received… records the purchase once: a stock line counts up, a part opens Add part.')}</Help> {view.shopping_list.length > 0 && <span className="count count-bad">{view.shopping_list.length}</span>}
           </h2>
           <div className="card-actions">
             <Link to="/settings?section=spares" className="small">
@@ -846,7 +856,6 @@ function ShoppingList({ view, open, addPart, sheet, onChange }: { view: Inventor
           </ul>
         </section>
       )}
-      <p className="footnote">{tr('Suggestions come from the minimums you set; your own items are on Your list. Nothing is ordered by the app. “Bought…” records the purchase once: a stock line counts up, a part opens Add part.')}</p>
     </>
   )
 }
@@ -954,6 +963,9 @@ export default function InventoryPage() {
     view.reload()
     parts.reload()
   }
+  // phones: Add sits in the header next to Settings (no floating button over the list, DECISIONS 165)
+  const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => setHeadSlot(document.getElementById('topbar-actions')), [])
   const v = view.data
   const toBuy = v ? v.shopping_list.length + v.shopping_items.filter((i) => i.status !== 'PURCHASED').length : 0
   const go = (t: string) => setParams(t === 'parts' ? {} : { tab: t })
@@ -962,6 +974,16 @@ export default function InventoryPage() {
   const work = physical.length - ready
   const addMenu = (
     <MoreMenu label={tr('Add')} text={tr('Add')} primary className="add-menu">
+      {tab === 'shopping' && (
+        <>
+      <span className="menu-head">{tr('Shopping list')}</span>
+      <button type="button" role="menuitem" onClick={() => setShopSheet({ add: null })}>
+        {tr('Item to buy…')}
+        <small>{tr('anything, with or without a product')}</small>
+      </button>
+          <span className="menu-sep" />
+        </>
+      )}
       <span className="menu-head">{tr('A physical part (own km and history)')}</span>
       <button type="button" role="menuitem" onClick={() => setSheet({ part: undefined })}>
         {tr('Part…')}
@@ -976,6 +998,15 @@ export default function InventoryPage() {
         {tr('Consumable…')}
         <small>{tr('wax, sealant, brake fluid, grease')}</small>
       </button>
+      {tab !== 'shopping' && (
+        <>
+          <span className="menu-sep" />
+          <button type="button" role="menuitem" onClick={() => setShopSheet({ add: null })}>
+            {tr('Item to buy…')}
+            <small>{tr('anything, with or without a product')}</small>
+          </button>
+        </>
+      )}
       <span className="menu-sep" />
       <button type="button" role="menuitem" onClick={() => setSheet('json')}>
         {tr('Import products (JSON)…')}
@@ -998,7 +1029,7 @@ export default function InventoryPage() {
           </button>
         ))}
       </div>
-      {phone && <div className="inv-fab">{addMenu}</div>}
+      {phone && headSlot && createPortal(addMenu, headSlot)}
       {view.loading && !v && <Loading />}
       {view.error && <ErrorBox error={view.error} onRetry={view.reload} />}
       {v && tab === 'parts' && (

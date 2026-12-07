@@ -109,7 +109,6 @@
  "Broken spoke": "Speichenbruch",
  "Bulk supply (wax, sealant, fluid, grease): container quantity, amount used optional": "Verbrauchsmaterial (Wachs, Dichtmilch, Flüssigkeit, Fett): Gebindemenge, verbrauchte Menge optional",
  "Bundle not found": "Paket nicht gefunden",
- "Buy {need} {row}(s) of {row2}: {row3} available, minimum {row4}": "Kaufe {need} {row} von {row2}: {row3} verfügbar, Minimum {row4}",
  "Buy {need} {unit}: {text}": "Kaufe {need} {unit}: {text}",
  "CSV import": "CSV-Import",
  "CSV style must be excel or standard": "CSV-Stil muss excel oder standard sein",
@@ -1199,5 +1198,16 @@
  "Unknown part type {ctype}": "Unbekannte Teileart {ctype}",
  "Unknown status {status}": "Unbekannter Status {status}",
  "{name} is already on your shopping list: change its quantity there": "{name} steht schon auf deiner Einkaufsliste: ändere dort die Menge",
- "{name} was already received; record another purchase without the shopping list item": "{name} wurde schon erhalten; erfasse einen weiteren Kauf ohne den Eintrag der Einkaufsliste"
+ "{name} was already received; record another purchase without the shopping list item": "{name} wurde schon erhalten; erfasse einen weiteren Kauf ohne den Eintrag der Einkaufsliste",
+ "unit:chain": "Kette",
+ "unit:link": "Glied",
+ "unit:package": "Packung",
+ "unit:rotor": "Bremsscheibe",
+ "unit:set": "Satz",
+ "unit:spoke": "Speiche",
+ "unit:tire": "Reifen",
+ "unit:tube": "Schlauch",
+ "unit:piece": "Stück",
+ "plural:piece": "Stück",
+ "Buy {need} {unit} of {name}: {have} available, minimum {minimum}": "Kaufe {need} {unit} von {name}: {have} verfügbar, Minimum {minimum}"
 }

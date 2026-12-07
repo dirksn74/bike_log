@@ -11,7 +11,14 @@
     border-bottom: 1px solid var(--border);
     position: sticky;
     top: 0;
-    z-index: 10;
+    z-index: 11;   /* above the phone bottom bar, so a menu opened from the header (Inventory's Add) covers it */
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+  }
+  .topbar-actions:empty {
+    display: none;
   }
   .topbar-inner {
     display: flex;

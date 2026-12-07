@@ -7,7 +7,7 @@ import { useApi } from '../hooks'
 import type { SpokeBreak, SpokeInfo } from '../types'
 import { Field, FormError, Tag } from './ui'
 import { confirmAction } from './ui/confirm'
-import { tr } from '../i18n'
+import { tr, unitWord } from '../i18n'
 
 // Broken spokes on a wheel (DECISIONS 109): when each one broke and when it was replaced. After the limit
 // (Settings, default 3) since the wheel was laced, the wheel shows "replace the wheel (or re-lace it)".
@@ -44,7 +44,7 @@ function SpokeSource({ value, onChange, lines }: { value: string; onChange: (v: 
         <option value="">{tr('Not from my stock (shop, other)')}</option>
         {lines.map((l) => (
           <option key={l.id} value={l.id}>
-            {l.name} ({l.stock?.qty ?? 0} {l.unit} {tr('at home)')}
+            {l.name} ({l.stock?.qty ?? 0} {unitWord(l.unit, l.stock?.qty ?? 0)} {tr('at home)')}
           </option>
         ))}
       </select>

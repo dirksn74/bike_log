@@ -93,7 +93,8 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
     ['22-part-row-menu', '#/inventory', async (p) => p.locator('.inv-table .menu-wrap > button, .inv-list .menu-wrap > button').first().click()],
     ['23-counted-stock-menu', '#/inventory', async (p) => p.locator('.inv-counted .menu-wrap > button').first().click()],
     ['24-add-shopping-item', '#/inventory?tab=shopping', async (p) => {
-      await p.locator('.shop-mine .card-actions .btn-small').click()
+      await p.locator('.add-menu > button').first().click()
+      await p.getByRole('menuitem', { name: new RegExp('^' + T('Item to buy…').replace('…', '')) }).click()
       await p.locator('.sheet input').first().fill(lang === 'de' ? 'Kettenlehre' : 'Chain checker')
     }],
     ['25-shopping-item-menu', '#/inventory?tab=shopping', async (p) => p.locator('.shop-mine .menu-wrap > button').first().click()],
