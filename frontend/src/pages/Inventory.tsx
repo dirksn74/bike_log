@@ -16,12 +16,13 @@ import ProductPicker from '../components/ProductPicker'
 import ShopPicker from '../components/ShopPicker'
 import { PropertiesCard, SpecInputs } from '../components/Properties'
 import { specsFrom } from '../specs'
-import { BrokenSpokes, SpokeCount } from '../components/Spokes'
+import { AddSpokesForm, BrokenSpokes, SpokeCount } from '../components/Spokes'
 import InstallHere from '../components/InstallHere'
 import { DispositionForm, MoveForm, OutcomeChoice, RemoveForm, ReplaceForm } from '../components/PartChange'
 import TaskList from '../components/TaskList'
 import { PressureNote, TireSetupSelect } from '../components/TireSetup'
-import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Loading, Sheet, Tag } from '../components/ui'
+import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Icon, Loading, Sheet, Tag } from '../components/ui'
+import { MoreMenu } from '../components/ui/MoreMenu'
 import { confirmAction, askText } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when } from '../format'
@@ -1106,11 +1107,36 @@ interface FrameHistory {
 }
 
 // A wheel's broken spokes (DECISIONS 109): the count since it was laced, and a sheet to log one or see them all.
-function SpokesCard({ wheelId, label, info, onChanged }: { wheelId: number; label: string; info: SpokeInfo; onChanged: () => void }) {
-  const [open, setOpen] = useState(false)
+// What spokes a wheel has, as one line: "24 × Sapim CX-Ray 286 mm" (drive / non-drive lengths on the rear).
+function spokeWhat(sp: SpokeInfo, rear: boolean): string {
+  const s = sp.specs
+  const lengths = rear && (s.length_drive_mm || s.length_non_drive_mm)
+    ? tr('{x} mm drive side / {x2} mm non-drive', { x: s.length_drive_mm ?? '?', x2: s.length_non_drive_mm ?? '?' })
+    : s.length_mm
+      ? `${s.length_mm} mm`
+      : null
+  return [s.count ? `${s.count} ×` : null, s.model ?? sp.product ?? sp.label, lengths].filter(Boolean).join(' ')
+}
+
+function SpokesCard({ wheelId, label, rear, info, onChanged }: { wheelId: number; label: string; rear: boolean; info: SpokeInfo; onChanged: () => void }) {
+  const { toast } = useApp()
+  const [open, setOpen] = useState<null | 'broken' | 'add'>(null)
   return (
-    <Card title={tr('Spokes')}>
-      <p className="small">
+    <Card title={tr('Spokes')} className="spokes-card">
+      <p className="small spoke-line">
+        {info.component_id ? (
+          <>
+            <Link to={`/inventory/${info.component_id}`}>{spokeWhat(info, rear)}</Link>
+            {info.from_product.length > 0 && <span className="muted"> {tr('(from product data, check)')}</span>}
+          </>
+        ) : (
+          <>
+            <span className="muted">{tr('not recorded')}</span>{' '}
+            <button className="btn btn-small" onClick={() => setOpen('add')}>
+              {tr('Add spokes')}
+            </button>
+          </>
+        )}{' '}
         <SpokeCount sp={info} />
       </p>
       {info.breaks.length > 0 && (
@@ -1119,12 +1145,17 @@ function SpokesCard({ wheelId, label, info, onChanged }: { wheelId: number; labe
           {info.breaks[0].replaced_on ? tr(', replaced {replaced_on}', { replaced_on: when(info.breaks[0].replaced_on) }) : tr(', not replaced yet')}.
         </p>
       )}
-      <button className="btn btn-small" onClick={() => setOpen(true)}>
+      <button className="btn btn-small" onClick={() => setOpen('broken')}>
         {tr('Broken spoke…')}
       </button>
-      {open && (
-        <Sheet title={tr('Broken spokes · {label}', { label })} onClose={() => setOpen(false)}>
+      {open === 'broken' && (
+        <Sheet title={tr('Broken spokes · {label}', { label })} onClose={() => setOpen(null)}>
           <BrokenSpokes wheelId={wheelId} info={info} onChange={onChanged} />
+        </Sheet>
+      )}
+      {open === 'add' && (
+        <Sheet title={tr('Add spokes · {label}', { label })} onClose={() => setOpen(null)}>
+          <AddSpokesForm wheelId={wheelId} wheelLabel={label} rear={rear} defaultAt={info.laced_default ?? today()} onDone={() => { setOpen(null); toast(tr('Spokes added.')); onChanged() }} />
         </Sheet>
       )}
     </Card>
@@ -1280,6 +1311,11 @@ export function ComponentDetailPage() {
   const [f, setF] = useState({ km: '', date: today(), estimate: true, reason: '', installed_at: '', removed_at: '', action_code: 'INSPECT', interval_km: '', interval_months: '', interval_hours: '', retire_as: '' })
   const [preview, setPreview] = useState<Change | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [logAction, setLogAction] = useState<string | null>(null)
+  const setLog = (code: string | null) => {
+    setLogAction(code)
+    setSheet('log')
+  }
   // "Replace…" on a reminder (e.g. a tire at its km limit) opens the Replace dialog right away
   const [params, setParams] = useSearchParams()
   const wantReplace = params.get('do') === 'replace' && data?.location.state === 'INSTALLED'
@@ -1354,41 +1390,71 @@ export function ComponentDetailPage() {
               </li>
   )
 
+  const retired = data.status === 'RETIRED'
+  const canInstall = !installed && !away && !ctype?.rider_gear && !!(ctype?.slots.length || ctype?.parent_types.length)
+  const isWheelType = ['FRONT_WHEEL', 'REAR_WHEEL', 'WHEELSET'].includes(data.component_type)
+  // routine work first (Phase 3): the jobs that are due on this part, then the part type's quick jobs
+  const NOWS = ['OVERDUE', 'DUE', 'ATTENTION', 'DUE_SOON']
+  const dueCodes = data.service_status.filter((t) => NOWS.includes(t.status)).map((t) => t.action_code)
+  const quickDefs = meta.actions.filter((a) => a.quick)
+  // a chain's routine is waxing and measuring wear (Dirk waxes); other parts: the catalog's quick jobs
+  const routine = data.component_type === 'CHAIN' ? ['WAX_HOT', 'WAX_LIQUID', 'CHAIN_MEASURE_WEAR'] : quickDefs.map((q) => q.code)
+  const quick = [
+    ...data.actions.filter((a) => dueCodes.includes(a.code)),
+    ...routine.map((c) => data.actions.find((a) => a.code === c && !dueCodes.includes(c))).filter((a): a is { code: string; name: string } => !!a),
+  ].slice(0, 3)
+  const where = installed || away ? data.location.text : [inv.state_text, inv.readiness_text, data.storage_location].filter(Boolean).join(' · ')
   return (
-    <div className="grid">
-      <Card
-        className="span-2"
-        title={
-          <>
-            {data.label} <span className="muted small">{data.type_name}</span>
-          </>
-        }
-        actions={
-          data.status !== 'RETIRED' ? (
+    <div className="grid part-page">
+      <section className="card span-2 part-head">
+        <div className="part-head-text">
+          <p className="muted small part-kind">{[data.type_name, data.product].filter(Boolean).join(' · ')}</p>
+          <h1 className="part-title">
+            {data.label} {retired && <Tag>{tr('retired')}</Tag>}
+          </h1>
+          <p className="small part-where">{where}</p>
+          <div className="stats part-stats">
+            <div>
+              <span className="stat">{usageText(u)}</span>
+              <span className="muted small">{certaintyLabel(u)}</span>
+            </div>
+            <div>
+              <span className="stat">{u.ride_count}</span>
+              <span className="muted small">
+                {tr('rides ·')} {u.hours.toLocaleString(locale, { maximumFractionDigits: 1 })} {tr('h riding')}
+              </span>
+            </div>
+            {data.chain && (
+              <div>
+                <span className="stat">{data.chain.km_since_hot_wax != null ? km(data.chain.km_since_hot_wax, 0) : '—'}</span>
+                <span className="muted small">{data.chain.km_since_hot_wax != null ? tr('since hot wax') : tr('no hot wax yet')}</span>
+              </div>
+            )}
+            {data.chain && (
+              <div>
+                <span className="stat">{data.chain.last_wear?.value != null ? `${data.chain.last_wear.value.toLocaleString(locale)} ${data.chain.last_wear.unit ?? ''}` : '—'}</span>
+                <span className="muted small">{data.chain.last_wear ? tr('wear on {date}', { date: when(data.chain.last_wear.date) }) : tr('wear not measured')}</span>
+              </div>
+            )}
+          </div>
+          <p className="small muted">{u.summary}</p>
+          {u.starting_km === null && !retired && (
+            <p className="small muted">
+              {tr('Already ridden before (on another bike or before Bike Log)?')}{' '}
+              <button className="btn btn-small" onClick={openStart}>
+                {tr('Add km from before')}
+              </button>
+            </p>
+          )}
+        </div>
+        <div className="part-head-actions">
+          {!retired ? (
             <>
-              {!installed && !away && !ctype?.rider_gear && (ctype?.slots.length || ctype?.parent_types.length) ? (
+              {canInstall && (
                 <button className="btn btn-primary" onClick={() => setSheet('install')}>
                   {tr('Install')}
                 </button>
-              ) : null}
-              {['FRONT_WHEEL', 'REAR_WHEEL', 'WHEELSET'].includes(data.component_type) && (
-                <button className="btn" onClick={() => setSheet('tire')}>
-                  {tr('Install a tire')}
-                </button>
               )}
-              {['FRONT_WHEEL', 'REAR_WHEEL', 'WHEELSET'].includes(data.component_type) && (
-                <button className="btn" onClick={() => setSheet('tube')}>
-                  {tr('Install an inner tube')}
-                </button>
-              )}
-              {installed && (
-                <button className="btn btn-primary" onClick={() => setSheet('replace')}>
-                  {tr('Replace')}
-                </button>
-              )}
-              <button className={installed || (!away && !ctype?.rider_gear && (ctype?.slots.length || ctype?.parent_types.length)) ? 'btn' : 'btn btn-primary'} onClick={() => setSheet('log')} title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')}>
-                {tr('Record maintenance')}
-              </button>
               {ctype?.rider_gear && (
                 <button className={data.disposition === 'IN_USE' ? 'btn' : 'btn btn-primary'} onClick={() => setSheet('inuse')}>
                   {data.disposition === 'IN_USE' ? tr('Stop using') : tr('Start using')}
@@ -1399,59 +1465,6 @@ export function ComponentDetailPage() {
                   {tr('Back from repair')}
                 </button>
               )}
-              <button className="btn" onClick={() => setSheet('details')}>
-                {tr('Edit details')}
-              </button>
-              {/* less frequent actions fold into one menu so the header stays short (phone: one row) */}
-              <details className="more-menu">
-                <summary className="btn">{tr('More…')}</summary>
-                <div className="more-items" onClick={(e) => ((e.currentTarget.parentElement as HTMLDetailsElement).open = false)}>
-                  {installed && (
-                    <button className="btn" onClick={() => setSheet('remove')}>
-                      {tr('Remove')}
-                    </button>
-                  )}
-                  {installed && canMove && (
-                    <button className="btn" onClick={() => setSheet('move')}>
-                      {tr('Move')}
-                    </button>
-                  )}
-                  {!installed && !ctype?.rider_gear && (
-                    <button className="btn" onClick={() => setSheet('disposition')}>
-                      {tr('Change status')}
-                    </button>
-                  )}
-                  {!away && !ctype?.rider_gear && (
-                    <button className="btn" onClick={() => setSheet('sendout')}>
-                      {tr('Send away for repair')}
-                    </button>
-                  )}
-                  <button className="btn" onClick={openStart}>
-                    {tr('Starting km')}
-                  </button>
-                  <button className="btn" onClick={() => setSheet('retire')}>
-                    {tr('Retire')}
-                  </button>
-                  {data.deletable && (
-                    <button
-                      className="btn btn-danger"
-                      title={tr('Only while nothing happened to it yet: never installed, no km, no work, no notes')}
-                      onClick={async () => {
-                        if (!(await confirmAction({ title: tr('Delete {label} for good?', { label: data.label }), message: tr('Use this only for a part entered by mistake.'), confirmLabel: tr('Delete part'), danger: true }))) return
-                        try {
-                          await api.del(`/components/${data.id}`)
-                          toast(tr('{label} deleted.', { label: data.label }))
-                          navigate('/inventory')
-                        } catch (e) {
-                          toast((e as Error).message)
-                        }
-                      }}
-                    >
-                      {tr('Delete (entered by mistake)')}
-                    </button>
-                  )}
-                </div>
-              </details>
             </>
           ) : (
             data.disposition !== 'VOIDED' && (
@@ -1459,33 +1472,123 @@ export function ComponentDetailPage() {
                 {tr('Back in stock…')}
               </button>
             )
-          )
-        }
-      >
-        <div className="stats">
-          <div>
-            <span className="stat">{usageText(u)}</span>
-            <span className="muted small">{certaintyLabel(u)}</span>
-          </div>
-          <div>
-            <span className="stat">{u.ride_count}</span>
-            <span className="muted small">{tr('rides ·')} {u.hours.toLocaleString(locale, { maximumFractionDigits: 1 })} {tr('h riding')}</span>
-          </div>
-          <div>
-            <span className="stat">{inv.state_text}</span>
-            <span className="muted small">{installed || away ? data.location.text : [inv.readiness_text, data.storage_location].filter(Boolean).join(' · ')}</span>
-          </div>
+          )}
+          {!retired && (
+            // replace, remove, move and the rest: less frequent, so in one menu (Phase 3)
+            <MoreMenu label={tr('More for {name}', { name: data.label })}>
+              {installed && (
+                <button type="button" role="menuitem" onClick={() => setSheet('replace')}>
+                  {tr('Replace…')}
+                </button>
+              )}
+              {installed && (
+                <button type="button" role="menuitem" onClick={() => setSheet('remove')}>
+                  {tr('Remove from bike…')}
+                </button>
+              )}
+              {installed && canMove && (
+                <button type="button" role="menuitem" onClick={() => setSheet('move')}>
+                  {tr('Move…')}
+                </button>
+              )}
+              {isWheelType && (
+                <button type="button" role="menuitem" onClick={() => setSheet('tire')}>
+                  {tr('Install a tire')}
+                </button>
+              )}
+              {isWheelType && (
+                <button type="button" role="menuitem" onClick={() => setSheet('tube')}>
+                  {tr('Install an inner tube')}
+                </button>
+              )}
+              {!away && !ctype?.rider_gear && (
+                <button type="button" role="menuitem" onClick={() => setSheet('sendout')}>
+                  {tr('Send away for repair…')}
+                </button>
+              )}
+              {!installed && !ctype?.rider_gear && (
+                <button type="button" role="menuitem" onClick={() => setSheet('disposition')}>
+                  {tr('Change status')}
+                </button>
+              )}
+              <span className="menu-sep" />
+              <button type="button" role="menuitem" onClick={() => setSheet('details')}>
+                {tr('Edit details')}
+              </button>
+              <button type="button" role="menuitem" onClick={openStart}>
+                {tr('Starting km')}
+              </button>
+              <button type="button" role="menuitem" onClick={() => setSheet('rule')}>
+                {tr('Add a rule for this part')}
+              </button>
+              <span className="menu-sep" />
+              <button type="button" role="menuitem" className="menu-danger" onClick={() => setSheet('retire')}>
+                {tr('Retire…')}
+              </button>
+              {data.deletable && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-danger"
+                  title={tr('Only while nothing happened to it yet: never installed, no km, no work, no notes')}
+                  onClick={async () => {
+                    if (!(await confirmAction({ title: tr('Delete {label} for good?', { label: data.label }), message: tr('Use this only for a part entered by mistake.'), confirmLabel: tr('Delete part'), danger: true }))) return
+                    try {
+                      await api.del(`/components/${data.id}`)
+                      toast(tr('{label} deleted.', { label: data.label }))
+                      navigate('/inventory')
+                    } catch (e) {
+                      toast((e as Error).message)
+                    }
+                  }}
+                >
+                  {tr('Delete (entered by mistake)')}
+                </button>
+              )}
+            </MoreMenu>
+          )}
         </div>
-        <p className="small">{u.summary}</p>
-        {u.starting_km === null && data.status !== 'RETIRED' && (
-          <p className="small muted">
-            {tr('Already ridden before (on another bike or before Bike Log)?')}{' '}
-            <button className="btn btn-small" onClick={openStart}>
-              {tr('Add km from before')}
+      </section>
+      {!retired && !ctype?.rider_gear && (
+        <Card title={tr('Record')} className="span-2 part-record">
+          <div className="chips">
+            {quick.map((a, i) => (
+              <button key={a.code} type="button" className={`btn ${i === 0 && dueCodes.includes(a.code) ? 'btn-log' : ''}`} onClick={() => setLog(a.code)}>
+                {a.code === 'WAX_HOT' && <Icon name="droplet" size={16} />} {a.name}
+              </button>
+            ))}
+            <button type="button" className="btn btn-quiet" title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')} onClick={() => setLog(null)}>
+              {quick.length ? tr('Other work…') : tr('Record maintenance')}
             </button>
-          </p>
-        )}
-        {/* brand and model always visible (DECISIONS 149), with a way to set them */}
+          </div>
+        </Card>
+      )}
+      {ctype?.rider_gear && !retired && (
+        <Card title={tr('Record')} className="span-2 part-record">
+          <button type="button" className="btn" onClick={() => setLog(null)}>
+            {tr('Record maintenance')}
+          </button>
+        </Card>
+      )}
+      {/* a wheel: the tire and tube on it come first (Dirk 2026-11-02) */}
+      {data.tire_tube && <TireTubeCard data={data.tire_tube} onInstall={(k) => setSheet(k)} onReplace={(id) => setSheet({ change: id })} />}
+      {data.charging && <ChargingCard data={data.charging} onCharge={() => setLog(null)} />}
+      <RepairsCard orders={data.service_orders} componentId={data.id} onBack={(o) => setSheet({ back: o })} />
+      <Card title={tr('Service status')} className="span-2">
+        <TaskList tasks={data.service_status} onChange={reload} emptyText={tr('No service rules for this part.')} oneBike />
+      </Card>
+      {data.chain && <ChainCard comp={data} chain={data.chain} onChanged={reload} />}
+      {data.spokes && <SpokesCard wheelId={data.id} label={data.label} rear={data.component_type === 'REAR_WHEEL'} info={data.spokes} onChanged={reload} />}
+      <Card title={tr('Service history')} className="span-2">
+        <EventLog events={data.events} onChanged={reload} show="none" />
+      </Card>
+      {data.parts.length > 0 && (
+        <Card title={tr('Parts on it')} className="span-2">
+          <p className="small muted">{tr('What is mounted on {label} now. Unfold a part to see what sits on it; open any part for its km, service and history.', { label: data.label })}</p>
+          <PartTree nodes={data.parts} />
+        </Card>
+      )}
+      <Card title={tr('Details')} className="span-2 part-details">
         <p className="small">
           <span className="muted">{tr('Brand and model:')}</span> {data.product ?? <span className="muted">{tr('not set')}</span>}{' '}
           <button className="btn btn-small" onClick={() => setSheet('details')}>
@@ -1540,29 +1643,7 @@ export function ComponentDetailPage() {
             ''
           )}
         </p>
-      </Card>
-      {/* a wheel: the tire and tube on it come first (Dirk 2026-11-02) */}
-      {data.tire_tube && <TireTubeCard data={data.tire_tube} onInstall={(k) => setSheet(k)} onReplace={(id) => setSheet({ change: id })} />}
-      {data.charging && <ChargingCard data={data.charging} onCharge={() => setSheet('log')} />}
-      <RepairsCard orders={data.service_orders} componentId={data.id} onBack={(o) => setSheet({ back: o })} />
-      <Card title={tr('Service status')} className="span-2">
-        <TaskList tasks={data.service_status} onChange={reload} emptyText={tr('No service rules for this part.')} />
-        <div className="form-actions">
-          <button className="btn btn-small" onClick={() => setSheet('rule')}>
-            {tr('Add a rule for this part')}
-          </button>
-        </div>
-      </Card>
-      {data.spokes && <SpokesCard wheelId={data.id} label={data.label} info={data.spokes} onChanged={reload} />}
-      {data.chain && <ChainCard comp={data} chain={data.chain} onChanged={reload} />}
-      {data.parts.length > 0 && (
-        <Card title={tr('Parts on it')} className="span-2">
-          <p className="small muted">{tr('What is mounted on {label} now. Unfold a part to see what sits on it; open any part for its km, service and history.', { label: data.label })}</p>
-          <PartTree nodes={data.parts} />
-        </Card>
-      )}
-      <Card title={tr('Maintenance log')} className="span-2">
-        <EventLog events={data.events} onChanged={reload} show="none" />
+        {inv.compatibility?.length > 0 && <Compat rows={inv.compatibility} />}
       </Card>
       {/* everything that happened to this part with its own km at each entry; folded so the page stays short */}
       <FoldedTimeline componentId={data.id} />
@@ -1676,8 +1757,8 @@ export function ComponentDetailPage() {
       <Journal componentId={data.id} className="span-2" />
       <ChangeLog componentId={data.id} refresh={data} className="span-2" />
       {sheet === 'log' && (
-        <Sheet title={tr('Record maintenance · {label}', { label: data.label })} onClose={close}>
-          <LogMaintenance componentId={data.id} onDone={(msg) => { close(); toast(msg); reload() }} />
+        <Sheet title={logAction ? `${meta.actions.find((a) => a.code === logAction)?.name ?? ''} · ${data.label}` : tr('Record maintenance · {label}', { label: data.label })} subtitle={installed ? data.location.text : undefined} onClose={close}>
+          <LogMaintenance componentId={data.id} actionCode={logAction} onDone={(msg) => { close(); toast(msg); reload() }} />
         </Sheet>
       )}
       {(sheet === 'install' || sheet === 'tire' || sheet === 'tube') && (

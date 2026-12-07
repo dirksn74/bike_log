@@ -109,6 +109,15 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
     const busySlots = new Set((s?.mounted ?? []).map((m) => m.slot))
     setCarry(new Set(d.children.filter((x) => x.carry_over && !busySlots.has(x.slot)).map((x) => x.component_id)))
   }, [opts.data, sourceKey])
+  // the consequences (km, what moves, what the old part becomes) follow every change: a dry run of the same
+  // request, so the preview is the server's own calculation (Phase 3)
+  const carryKey = [...(carry ?? [])].sort().join(',')
+  useEffect(() => {
+    if (!opts.data || !source) return
+    const t = setTimeout(() => void run(true), 300)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opts.data, sourceKey, f.at, f.outcome, f.price, f.label, f.product_id, carryKey])
   if (opts.loading && !opts.data) return <Loading />
   if (opts.error) return <ErrorBox error={opts.error} onRetry={opts.reload} />
   const d = opts.data
@@ -125,8 +134,9 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
     return b
   }
   async function run(dry: boolean) {
+    if (!dry && busy) return
     setError(null)
-    setBusy(true)
+    if (!dry) setBusy(true)
     try {
       const r = await api.post<OpResult<{ new_label: string }>>(`/components/${componentId}/replace${dry ? '?dry_run=true' : ''}`, body(), dry ? undefined : opId)
       if (dry) setPreview(r.change)
@@ -147,6 +157,7 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
       <fieldset className="field">
         <legend className="field-label">{tr('Install instead')}</legend>
         <div className="pick-list">
+          {(d.stock.length > 0 || d.spares.length > 0) && <span className="pick-head">{tr('One you already have · keeps its own km and history')}</span>}
           {d.stock.map((s) => (
             <label key={`s${s.id}`} className={`pick ${is('stock', s.id) ? 'pick-on' : ''}`}>
               <input type="radio" name="src" checked={is('stock', s.id)} onChange={() => setSource({ kind: 'stock', id: s.id })} />
@@ -177,6 +188,7 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
               </span>
             </label>
           ))}
+          <span className="pick-head">{tr('A new part · starts at 0 km')}</span>
           <label className={`pick ${is('same') ? 'pick-on' : ''}`}>
             <input type="radio" name="src" checked={is('same')} onChange={() => setSource({ kind: 'same' })} />
             <span>
@@ -221,8 +233,8 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
         </div>
       )}
       <div className="row">
-        <Field label={tr('Installed on')}>
-          <input type="date" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} />
+        <Field label={tr('Installed on')} hint={tr('An earlier date moves the rides since then to the new part.')}>
+          <input type="date" value={f.at} max={today()} onChange={(e) => setF({ ...f, at: e.target.value })} />
         </Field>
         <Field label={tr('Removal reason (optional)')}>
           <input value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder={tr('puncture, worn, rotation…')} />
@@ -252,14 +264,14 @@ export function ReplaceForm({ componentId, onDone }: { componentId: number; onDo
           {taken.size > 0 && <p className="small muted">{tr('{spare} comes with its own parts, so the parts on {label} stay with it.', { spare: spare?.label, label: d.component.label })}</p>}
         </fieldset>
       )}
-      <ChangeNotice change={preview} />
+      <div className="replace-preview" aria-live="polite">
+        <span className="field-label">{tr('What happens')}</span>
+        {preview ? <ChangeNotice change={preview} /> : <p className="small muted">{tr('Working it out…')}</p>}
+      </div>
       <FormError error={error} />
       <div className="form-actions">
-        <button className="btn" disabled={busy} onClick={() => run(true)}>
-          {tr('Preview')}
-        </button>
         <button className="btn btn-primary" disabled={busy} onClick={() => run(false)}>
-          {tr('Replace')}
+          {busy ? tr('Saving…') : tr('Replace {label}', { label: d.component.label })}
         </button>
       </div>
     </div>

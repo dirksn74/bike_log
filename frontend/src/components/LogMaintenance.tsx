@@ -4,17 +4,22 @@ import { api, newOpId } from '../api'
 import { useApp } from '../context'
 import { toCents, today } from '../format'
 import { useApi } from '../hooks'
-import type { ActionDef, Bike, SetupRow } from '../types'
+import type { ActionDef, Bike, SetupRow, Status, Task } from '../types'
+import { STATUS_LABEL } from '../format'
 import ShopPicker from './ShopPicker'
 import { Field, FormError, Loading } from './ui'
-import { tr, codeText, trn } from '../i18n'
+import { tr, codeText, trn, lc } from '../i18n'
 
 interface Props {
   bikeId?: number | null
   componentId?: number | null
   actionCode?: string | null
+  /** the bike's reminders: what is due now is offered first, with exactly the due parts ticked */
+  tasks?: Task[]
   onDone: (msg: string) => void
 }
+
+const NOW = ['OVERDUE', 'DUE', 'ATTENTION']
 
 interface BikeDetail extends Bike {
   setup: SetupRow[]
@@ -40,10 +45,10 @@ function checklistText(items: string[], ticked: string[], own: string): string {
 }
 
 /** Short, contextual maintenance entry: bike → action → installed parts preselected → date → save. */
-export default function LogMaintenance({ bikeId, componentId, actionCode, onDone }: Props) {
+export default function LogMaintenance({ bikeId, componentId, actionCode, tasks, onDone }: Props) {
   const { meta } = useApp()
   const bikes = useApi<Bike[]>('/bikes')
-  const comp = useApi<{ id: number; label: string; component_type: string; location: { bike_id?: number | null } }>(componentId ? `/components/${componentId}` : null)
+  const comp = useApi<{ id: number; label: string; component_type: string; location: { bike_id?: number | null }; service_status: Task[] }>(componentId ? `/components/${componentId}` : null)
   const [bike, setBike] = useState<number | null>(bikeId ?? null)
   const detail = useApi<BikeDetail>(bike && !componentId ? `/bikes/${bike}` : null)
   const [action, setAction] = useState<string | null>(actionCode ?? null)
@@ -73,15 +78,40 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, onDone
   const lube = act?.kind === 'LUBRICATE'
   const candidates = act && !componentId && !bikeLevel ? setup.filter((s) => applies(act, s.component_type)) : []
 
+  // due now on this bike, one chip per job with the parts it is due on ("Inspect tire (2)")
+  const due = useMemo(() => {
+    if (componentId || !tasks) return []
+    const out: { code: string; name: string; parts: number[] }[] = []
+    for (const t of tasks) {
+      if (!NOW.includes(t.status) || t.component_id === null || t.bike_id !== bike) continue
+      if (!meta.actions.some((a) => a.code === t.action_code)) continue
+      const hit = out.find((x) => x.code === t.action_code)
+      if (hit) {
+        if (!hit.parts.includes(t.component_id)) hit.parts.push(t.component_id)
+      } else out.push({ code: t.action_code, name: t.name, parts: [t.component_id] })
+    }
+    return out
+  }, [tasks, componentId, bike, meta.actions])
+  const [dueParts, setDueParts] = useState<number[] | null>(null)
+  const [changing, setChanging] = useState(!actionCode)
+
   useEffect(() => {
-    // preselect every installed part the action applies to (e.g. both tires for "top up sealant")
+    // preselect every installed part the action applies to (e.g. both tires for "top up sealant"), or only the
+    // parts it is due on when picked from "Due now"
     setTicked([])
-    if (act && !componentId) setSelected(setup.filter((s) => applies(act, s.component_type) && !act.targets.includes('*')).map((s) => s.component_id))
-  }, [action]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (act && !componentId) setSelected(dueParts ?? setup.filter((s) => applies(act, s.component_type) && !act.targets.includes('*')).map((s) => s.component_id))
+  }, [action, dueParts]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (code: string, parts: number[] | null = null) => {
+    setDueParts(parts)
+    setAction(code)
+  }
+  // the part's open reminders for this job, as the backend computed them
+  const open = componentId && act ? (comp.data?.service_status ?? []).filter((t) => t.action_code === act.code && t.status !== 'OK') : []
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
   async function save() {
+    if (busy) return
     if (!act) return setError(tr('Pick what you did.'))
     if (!bikeLevel && !selected.length) return setError(tr('Pick at least one part.'))
     setBusy(true)
@@ -104,8 +134,11 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, onDone
       }
       if (selected.length === 1) body.component_id = selected[0]
       else body.component_ids = selected
-      await api.post('/maintenance/events', body, opId)
-      onDone(trn('{name} logged for {n} part.', '{name} logged for {n} parts.', selected.length, { name: act.name }))
+      const r = await api.post<{ status?: { name: string; action_code: string; status: Status }[][] }>('/maintenance/events', body, opId)
+      // what the reminders of this job say now, from the backend's answer ("Hot wax chain: OK")
+      const now = (r.status ?? []).flat().filter((x) => x.action_code === act.code)
+      const after = [...new Set(now.map((x) => `${x.name}: ${STATUS_LABEL[x.status] ?? x.status}`))].slice(0, 2).join(' · ')
+      onDone(trn('{name} logged for {n} part.', '{name} logged for {n} parts.', selected.length, { name: act.name }) + (after ? ` ${after}` : ''))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -116,67 +149,93 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, onDone
   if (bikes.loading || (componentId && comp.loading)) return <Loading />
   if (!componentId && !bikes.data?.length) return <p>{tr('Add a bike first (Bikes → Add bike).')}</p>
 
+  const optional = act ? [act.fields.includes('symptom') && tr('symptom'), act.fields.includes('work_done') && tr('work done'), act.fields.includes('consumable') && tr('product used'), tr('notes'), !lube && tr('cost'), tr('shop')].filter(Boolean).join(' · ') : ''
+  const chosen = actions.find((a) => a.code === action)
   return (
-    <div className="form">
+    <div className="form log-form">
       {componentId ? (
-        <p className="muted">
+        !actionCode && <p className="muted small">
           {tr('Part:')} <strong>{comp.data?.label}</strong>
         </p>
       ) : (
-        <Field label={tr('Bike')}>
-          <select value={bike ?? ''} onChange={(e) => setBike(Number(e.target.value))}>
-            {bikes.data!.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        !bikeId && (
+          <Field label={tr('Bike')}>
+            <select value={bike ?? ''} onChange={(e) => setBike(Number(e.target.value))}>
+              {bikes.data!.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )
       )}
-      <div className="field">
-        <span className="field-label">{tr('What did you do?')}</span>
-        {detail.loading && <Loading />}
-        <div className="chips">
-          {actions.filter((a) => a.quick || a.code === action || componentId).map((a) => (
-            <button key={a.code} type="button" className={`chip ${a.code === action ? 'chip-on' : ''}`} onClick={() => setAction(a.code)}>
-              {a.name}
-            </button>
-          ))}
-        </div>
-        {!componentId && (
-          <select className="mt" value={action ?? ''} onChange={(e) => setAction(e.target.value || null)}>
-            <option value="">{tr('More actions…')}</option>
-            {actions.map((a) => (
-              <option key={a.code} value={a.code}>
+      {!changing && chosen ? (
+        <p className="log-chosen">
+          <strong>{chosen.name}</strong>{' '}
+          <button type="button" className="linklike small" onClick={() => setChanging(true)}>
+            {tr('Something else')}
+          </button>
+        </p>
+      ) : (
+        <div className="field">
+          <span className="field-label">{tr('What did you do?')}</span>
+          {detail.loading && <Loading />}
+          {due.length > 0 && (
+            <>
+              <span className="log-sub">{tr('Due now')}</span>
+              <div className="chips">
+                {due.map((d) => (
+                  <button key={d.code} type="button" className={`chip ${d.code === action && dueParts ? 'chip-on' : ''}`} aria-pressed={d.code === action && !!dueParts} onClick={() => pick(d.code, d.parts)}>
+                    {d.name}
+                    {d.parts.length > 1 ? ` (${d.parts.length})` : ''}
+                  </button>
+                ))}
+              </div>
+              <span className="log-sub">{tr('Often')}</span>
+            </>
+          )}
+          <div className="chips">
+            {actions.filter((a) => a.quick || (a.code === action && !dueParts) || componentId).map((a) => (
+              <button key={a.code} type="button" className={`chip ${a.code === action && !dueParts ? 'chip-on' : ''}`} aria-pressed={a.code === action && !dueParts} onClick={() => pick(a.code)}>
                 {a.name}
-              </option>
+              </button>
             ))}
-          </select>
-        )}
-      </div>
+          </div>
+          {!componentId && (
+            <select className="mt" aria-label={tr('More actions…')} value={action ?? ''} onChange={(e) => (e.target.value ? pick(e.target.value) : setAction(null))}>
+              <option value="">{tr('More actions…')}</option>
+              {actions.map((a) => (
+                <option key={a.code} value={a.code}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
       {bikeLevel && <p className="muted small">{tr('Logged for the whole bike.')}</p>}
       {act && !componentId && !bikeLevel && (
-        <div className="field">
-          <span className="field-label">{tr('On which installed parts?')}</span>
+        <fieldset className="field">
+          <legend className="field-label">{tr('On which installed parts?')}</legend>
           {candidates.length === 0 && <span className="muted">{tr('No installed part on this bike takes this action.')}</span>}
-          {candidates.map((c) => (
-            <label key={c.component_id} className="check">
-              <input type="checkbox" checked={selected.includes(c.component_id)} onChange={(e) => setSelected(e.target.checked ? [...selected, c.component_id] : selected.filter((x) => x !== c.component_id))} />
-              {c.label} <span className="muted">({c.type_name})</span>
-            </label>
-          ))}
-        </div>
+          <div className="pick-list">
+            {candidates.map((c) => (
+              <label key={c.component_id} className={`pick ${selected.includes(c.component_id) ? 'pick-on' : ''}`}>
+                <input type="checkbox" checked={selected.includes(c.component_id)} onChange={(e) => setSelected(e.target.checked ? [...selected, c.component_id] : selected.filter((x) => x !== c.component_id))} />
+                <span>
+                  {c.label} <span className="muted small">· {c.type_name}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       {act && (
         <>
           <Field label={tr('Date')} hint={tr('A date is enough; no time is invented.')}>
-            <input type="date" value={form.at} onChange={set('at')} required />
+            <input type="date" value={form.at} max={today()} onChange={set('at')} required />
           </Field>
-          {act.fields.includes('symptom') && (
-            <Field label={tr('Symptom')}>
-              <input value={form.symptom} onChange={set('symptom')} placeholder={tr('e.g. spongy lever')} />
-            </Field>
-          )}
           {!!act.checklist?.length && (
             <Field label={tr('Checklist')} hint={tr('Tick what you did; it is saved with the entry. Each job keeps its own reminder on its part.')}>
               <ul className="checklist">
@@ -189,27 +248,6 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, onDone
                   </li>
                 ))}
               </ul>
-            </Field>
-          )}
-          {act.fields.includes('work_done') && (
-            <Field label={tr('Work done')}>
-              <input value={form.work_done} onChange={set('work_done')} placeholder={tr('e.g. lever bleed, 5 ml oil')} />
-            </Field>
-          )}
-          {act.fields.includes('outcome') && (
-            <Field label={tr('Outcome')}>
-              {act.outcomes.length ? (
-                <select value={form.outcome} onChange={set('outcome')}>
-                  <option value="">—</option>
-                  {act.outcomes.map((o) => (
-                    <option key={o} value={o}>
-                      {codeText(o)}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input value={form.outcome} onChange={set('outcome')} />
-              )}
             </Field>
           )}
           {act.fields.includes('measurement') && (
@@ -229,43 +267,86 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, onDone
               </Field>
             </div>
           )}
-          {act.fields.includes('consumable') && (
-            <div className="row">
-              <Field
-                label={tr('Product used (optional)')}
-                hint={
-                  <>
-                    {tr('Your wax, lube and other supplies are kept under')} <Link to="/inventory?tab=supplies">{tr('Inventory → Supplies')}</Link> {tr('(add one there with Add supply).')}
-                  </>
-                }
-              >
-                <select aria-label={tr('Product used')} value={form.consumable_id} onChange={set('consumable_id')}>
+          {act.fields.includes('outcome') && (
+            <Field label={tr('Outcome')}>
+              {act.outcomes.length ? (
+                <select value={form.outcome} onChange={set('outcome')}>
                   <option value="">—</option>
-                  {consumables.data?.filter((c) => !lube || ['WAX', 'LUBE', 'OTHER'].includes(c.kind)).map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
+                  {act.outcomes.map((o) => (
+                    <option key={o} value={o}>
+                      {codeText(o)}
                     </option>
                   ))}
                 </select>
+              ) : (
+                <input value={form.outcome} onChange={set('outcome')} />
+              )}
+            </Field>
+          )}
+          {open.length > 0 && (
+            <div className="preview-box small">
+              <strong>{tr('Open reminders for this job')}</strong>
+              <ul>
+                {open.map((t) => (
+                  <li key={t.rule_code}>
+                    {t.name}: {STATUS_LABEL[t.status] ?? t.status}
+                    {t.used_km != null && t.interval_km ? ` · ${tr('{used} of {interval}', { used: Math.round(t.used_km).toLocaleString(), interval: `${t.interval_km.toLocaleString()} km` })}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <details className="log-more">
+            <summary>
+              {tr('More details')} <span className="muted small">{optional}</span>
+            </summary>
+            {act.fields.includes('symptom') && (
+              <Field label={tr('Symptom')}>
+                <input value={form.symptom} onChange={set('symptom')} placeholder={tr('e.g. spongy lever')} />
+              </Field>
+            )}
+            {act.fields.includes('work_done') && (
+              <Field label={tr('Work done')}>
+                <input value={form.work_done} onChange={set('work_done')} placeholder={tr('e.g. lever bleed, 5 ml oil')} />
+              </Field>
+            )}
+            {act.fields.includes('consumable') && (
+              <div className="row">
+                <Field
+                  label={tr('Product used (optional)')}
+                  hint={
+                    <>
+                      {tr('Your wax, lube and other supplies are kept under')} <Link to="/inventory?tab=supplies">{tr('Inventory → Supplies')}</Link> {tr('(add one there with Add supply).')}
+                    </>
+                  }
+                >
+                  <select aria-label={tr('Product used')} value={form.consumable_id} onChange={set('consumable_id')}>
+                    <option value="">—</option>
+                    {consumables.data?.filter((c) => !lube || ['WAX', 'LUBE', 'OTHER'].includes(c.kind)).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                {!lube && (
+                  <Field label={tr('Amount')}>
+                    <input inputMode="decimal" value={form.consumable_qty} onChange={set('consumable_qty')} placeholder="unknown" />
+                  </Field>
+                )}
+              </div>
+            )}
+            <div className="row">
+              <Field label={tr('Notes (optional)')}>
+                <input value={form.notes} onChange={set('notes')} />
               </Field>
               {!lube && (
-                <Field label={tr('Amount')}>
-                  <input inputMode="decimal" value={form.consumable_qty} onChange={set('consumable_qty')} placeholder="unknown" />
+                <Field label={tr('Cost (optional)')} hint={tr('Shop fee or service price; supplies from stock are counted separately.')}>
+                  <input inputMode="decimal" value={form.cost} onChange={set('cost')} placeholder="€" />
                 </Field>
               )}
             </div>
-          )}
-          <div className="row">
-            <Field label={tr('Notes (optional)')}>
-              <input value={form.notes} onChange={set('notes')} />
-            </Field>
-            {!lube && (
-              <Field label={tr('Cost (optional)')} hint={tr('Shop fee or service price; supplies from stock are counted separately.')}>
-                <input inputMode="decimal" value={form.cost} onChange={set('cost')} placeholder="€" />
-              </Field>
-            )}
-          </div>
-          <div className="row">
+            <div className="row">
               <ShopPicker
                 value={form.shop}
                 onChange={(v) => setForm({ ...form, shop: v })}
@@ -276,13 +357,14 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, onDone
                   </>
                 }
               />
-          </div>
+            </div>
+          </details>
         </>
       )}
       <FormError error={error} />
       <div className="form-actions">
-        <button className="btn btn-primary" disabled={busy || !act} onClick={save}>
-          {busy ? tr('Saving…') : tr('Save')}
+        <button className="btn btn-primary" disabled={busy || !act || (!bikeLevel && !selected.length)} onClick={save}>
+          {busy ? tr('Saving…') : act ? tr('Save {action}', { action: lc(act.name) }) : tr('Save')}
         </button>
       </div>
     </div>

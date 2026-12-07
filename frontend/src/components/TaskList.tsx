@@ -34,7 +34,7 @@ function partName(t: Task): string {
  * Reminders in the same order on every screen: what is due now stays open, then coming up soon,
  * and the rest folds away (snoozed, "need a first entry", up to date).
  */
-export function GroupedTasks({ tasks, onChange, foldSoon = false, before, nothingDue = tr('Nothing due right now.'), groupByBike = false }: { tasks: Task[]; onChange: () => void; foldSoon?: boolean; before?: ReactNode; nothingDue?: string | null; groupByBike?: boolean }) {
+export function GroupedTasks({ tasks, onChange, foldSoon = false, before, nothingDue = tr('Nothing due right now.'), groupByBike = false, oneBike = false }: { tasks: Task[]; onChange: () => void; foldSoon?: boolean; before?: ReactNode; nothingDue?: string | null; groupByBike?: boolean; /** all tasks are of one bike (the bike page): no bike name on each row */ oneBike?: boolean }) {
   const now = prioritise(tasks.filter((t) => NOW.includes(t.status)))
   const soon = tasks.filter((t) => t.status === 'DUE_SOON')
   const snoozed = tasks.filter((t) => t.status === 'SNOOZED')
@@ -47,13 +47,13 @@ export function GroupedTasks({ tasks, onChange, foldSoon = false, before, nothin
         <summary>
           <strong>{title}</strong> <span className="muted small">{hint}</span>
         </summary>
-        <TaskList tasks={rows} onChange={onChange} />
+        <TaskList tasks={rows} onChange={onChange} oneBike={oneBike} />
       </details>
     )
   const openNow = foldSoon ? now : [...now, ...soon]
   return (
     <>
-      {openNow.length ? <TaskList tasks={openNow} onChange={onChange} groupByBike={groupByBike} /> : nothingDue && <p className="small muted">{nothingDue}</p>}
+      {openNow.length ? <TaskList tasks={openNow} onChange={onChange} oneBike={oneBike} groupByBike={groupByBike} /> : nothingDue && <p className="small muted">{nothingDue}</p>}
       {before}
       {foldSoon && fold('soon', tr('Coming up soon'), plural(soon.length), soon)}
       {fold('snoozed', tr('Snoozed'), plural(snoozed.length), snoozed)}
@@ -68,7 +68,7 @@ export function GroupedTasks({ tasks, onChange, foldSoon = false, before, nothin
  * why (two lines, "more" unfolds). One main button (Log, or Swap/Wax/Replace where that is the job);
  * snooze and the rest sit in the ⋯ menu. Snoozing records no maintenance.
  */
-export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due by recorded usage.'), groupByBike = false }: { tasks: Task[]; onChange: () => void; emptyText?: string; groupByBike?: boolean }) {
+export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due by recorded usage.'), groupByBike = false, oneBike = false }: { tasks: Task[]; onChange: () => void; emptyText?: string; groupByBike?: boolean; oneBike?: boolean }) {
   const { toast, meta } = useApp()
   const [logging, setLogging] = useState<Task | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -117,7 +117,7 @@ export default function TaskList({ tasks, onChange, emptyText = tr('Nothing due 
               {t.component_id ? (
                 <>
                   <Link to={`/inventory/${t.component_id}`}>{partName(t)}</Link>
-                  {t.bike && !groupByBike && <span className="muted"> · {t.bike}</span>}
+                  {t.bike && !groupByBike && !oneBike && <span className="muted"> · {t.bike}</span>}
                 </>
               ) : (
                 <>

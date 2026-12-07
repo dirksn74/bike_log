@@ -190,3 +190,78 @@ export function BrokenSpokes({ wheelId, info, onChange }: { wheelId: number; inf
     </div>
   )
 }
+
+// The spokes on a wheel as one part (a set): type, count and lengths (drive / non-drive side on the rear).
+export function AddSpokesForm({ wheelId, wheelLabel, rear, defaultAt, onDone }: { wheelId: number; wheelLabel: string; rear: boolean; defaultAt: string; onDone: () => void }) {
+  const [f, setF] = useState({ label: tr('Spokes {label}', { label: wheelLabel }), model: '', count: '', length: '', drive: '', nondrive: '', nipples: '', at: defaultAt })
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [opId] = useState(newOpId)
+  const num = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : undefined)
+  async function save() {
+    if (busy) return
+    setErr(null)
+    setBusy(true)
+    try {
+      const specs = Object.fromEntries(
+        Object.entries({ model: f.model.trim() || undefined, count: num(f.count), length_mm: num(f.length), length_drive_mm: num(f.drive), length_non_drive_mm: num(f.nondrive), nipples: f.nipples.trim() || undefined }).filter(([, v]) => v !== undefined),
+      )
+      if (Object.values(specs).some((v) => typeof v === 'number' && Number.isNaN(v))) throw new Error(tr('Count and lengths are numbers, e.g. 24 or 288'))
+      await api.post('/components', { component_type: 'SPOKES', label: f.label, prior_usage: 'UNKNOWN', specs, install: { parent_component_id: wheelId, slot: 'SPOKES', at: f.at } }, opId)
+      onDone()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="form">
+      <div className="row">
+        <Field label={tr('Name')}>
+          <input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
+        </Field>
+        <Field label={tr('Spoke model')}>
+          <input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={tr('e.g. Sapim CX-Ray, DT Aerolite')} />
+        </Field>
+      </div>
+      <div className="row">
+        <Field label={tr('Number of spokes')}>
+          <input inputMode="numeric" value={f.count} onChange={(e) => setF({ ...f, count: e.target.value })} placeholder="e.g. 24" />
+        </Field>
+        {rear ? (
+          <>
+            <Field label={tr('Length drive side (mm)')}>
+              <input inputMode="decimal" value={f.drive} onChange={(e) => setF({ ...f, drive: e.target.value })} />
+            </Field>
+            <Field label={tr('Length non-drive side (mm)')}>
+              <input inputMode="decimal" value={f.nondrive} onChange={(e) => setF({ ...f, nondrive: e.target.value })} />
+            </Field>
+          </>
+        ) : (
+          <Field label={tr('Length (mm)')}>
+            <input inputMode="decimal" value={f.length} onChange={(e) => setF({ ...f, length: e.target.value })} />
+          </Field>
+        )}
+      </div>
+      <Field label={tr('Nipples (optional)')}>
+        <input value={f.nipples} onChange={(e) => setF({ ...f, nipples: e.target.value })} placeholder={tr('e.g. alloy, 14 mm')} />
+      </Field>
+      <details className="small">
+        <summary>
+          {tr('In the wheel since')} {f.at ? when(f.at) : '—'} {f.at === defaultAt ? tr('(the day the wheel was bought)') : ''}{tr('. Wheel re-built later?')}
+        </summary>
+        <Field label={tr('On the wheel since')} hint={tr('Only if the wheel was re-laced after you bought it. Broken spokes count from here.')}>
+          <input type="date" max={today()} value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} />
+        </Field>
+      </details>
+      <p className="small muted">{tr('Leave what you don\'t know empty. Spare spokes for repairs go under Inventory → Add spare stock (type Spokes), so a broken spoke can take one from there.')}</p>
+      <FormError error={err} />
+      <div className="form-actions">
+        <button className="btn btn-primary" disabled={busy || !f.label.trim()} onClick={save}>
+          {tr('Add spokes')}
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -8,6 +8,27 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Changed
+- **New look, phase 3: bike page and part pages** (Dirk 2026-12-06). The bike page has five sections:
+  **Overview**, **Components**, **Rides and incidents**, **Service history** and **Costs** (old links such
+  as `?tab=incidents`, `?tab=maintenance` or `?tab=timeline` open the new section). The big photo header is
+  only on Overview; the other sections have a compact header, and **Record maintenance** sits in the header
+  (no floating button over the content). Overview shows what needs work on this bike (safety checks first),
+  open incidents, the chain on the bike (km since hot wax, wear, quick Hot wax / Liquid wax / Measure wear),
+  part groups with their status and recently done work. **Components** lists the installed parts in groups
+  (Drivetrain, Wheels and tires, Brakes, Shifting and electronics, Frame and cockpit, Other), each group
+  folds and says how many parts are overdue, due, soon, snoozed or without a first entry; "Needs attention"
+  shows only those parts; open groups and the scroll position are kept when you open a part and come back.
+  One **Change parts** menu holds Install a part, all swaps, groupset changes and Remove a part. **Edit
+  bike** (⋯ menu) holds odometer, shifting and photo; Retire or delete is in the same menu. **Part pages**
+  start with **Record** (the part's routine jobs, due ones first) and service status; Replace, Remove, Move,
+  Install a tire / inner tube, Send away for repair, Change status, Edit details, Starting km, Retire and
+  Delete are in the ⋯ menu; spokes and tire pressure are on the wheel and tire pages. **Chain rotation**
+  lists every chain with its own km, wax state and wear and a **Put on** button that shows the km of both
+  chains before you save; a swap never resets km. **Recording** pre-selects the parts that are due, shows
+  only date, checklist, measurement and result (the rest under "More details"), names the button after the
+  job ("Save hot wax") and cannot be sent twice. **Replace** shows "What happens" as you fill it in (new
+  part from 0 km, or a spare that keeps its own km and history; an earlier date moves the rides since then).
+  Nothing in your data changes. Details: docs/ux-redesign/PROGRESS.md.
 - **New look, phase 2: daily work** (Dirk 2026-12-06). **Home** starts with your garage: one card per bike
   with its photo and what is **overdue**, **due** and **open incidents** (the km are small below). **Needs
   attention** lists up to five tasks; each row says what to do, the part and bike, how urgent it is ("197 km

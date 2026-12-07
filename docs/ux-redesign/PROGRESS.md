@@ -128,3 +128,35 @@ measurement with the calculation folded, safety checks first, Home summary count
 tablet rides list (≤ 1024 px) and a clearer selection bar, German wording shorter, bike breadcrumb, Snoozed
 screenshot (the script snoozes one reminder on a scratch copy). Tests: e2e smoke 199/199, sample and
 export/import pass, i18n 0 missing. Screens: /mnt/project-files/bike-log/ux-redesign/phase-2b/.
+
+## Phase 3: bike workspace and part pages (2026-12-06)
+
+Wireframes approved by Dirk 2026-12-06 23:22 with refinements (compact header off Overview, no FAB over
+content, collapsible groups + attention filter, keep state on back, chain page as the blueprint, 3-chain
+scenario, recording and replacement rules, safety via existing severity only).
+
+Done:
+- Bike page: 5 sections (Overview, Components, Rides and incidents, Service history, Costs), old `?tab=`
+  values mapped; full header on Overview, compact elsewhere; ⋯ menu: Edit bike (odometer, shifting, photo),
+  photo, Print to-do list, Retire or delete…; new bike without parts: "Set up the parts" card.
+- Overview: parts that need work (safety first, 4 + "Show all"), all reminders folded, open incidents,
+  chain on the bike with quick jobs, part-group tiles with status, recently done.
+- Components: grouped list with depth, status pill and km per part, group summaries with counts, "Needs
+  attention" filter (`?show=attention`), state and scroll kept, one Change parts menu (with reasons for
+  disabled items), chain rotation below.
+- Part page: header with where/stats, Record card first (due jobs, then routine), Service status, then the
+  type cards (tire and tube, charging, repairs, chain, spokes), service history, details (brand/model,
+  tire setup, pressure, price, serial, warranty, compatibility) and the folded history cards. Everything
+  else in the ⋯ menu.
+- Chain rotation: one row per chain (own km, wax state, wear), Put on with a km preview, empty state.
+- Log sheet: due chips, preselected due parts, tick list per part, required fields visible, More details
+  folded, open reminders for this job, action-named save, busy guard, status in the success message.
+- Replace: live "What happens" (dry run), new vs one you already have, backdating hint, `Replace {label}`.
+
+Tests: pytest 365 passed; tsc, eslint, vite build clean; i18n 0 missing; e2e smoke 199/199 (updated to
+the new places: Change parts menu, ⋯ menus, part groups, spokes and pressure on part pages, Edit bike);
+sample all passed; export_import all passed.
+
+Limitations / not done: the log sheet's reminder preview lists open reminders, it is not a server dry run;
+group tiles count parts with reminders only; PHP version unchanged; Inventory pages are Phase 4/5.
+

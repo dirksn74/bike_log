@@ -966,3 +966,18 @@ you disagree. Dates are 2026-10-24 unless noted.
     (desktop/tablet chips + bike picker; ≤ 760 px one button + Sheet). Rides list up to 1024 px
     (`useMedia`), table above. Bulk bike picker starts at "Choose a bike…" with "— no bike —" as an explicit
     choice. Bike detail opened from a main page gets the trail Bikes › bike (crumbs.ts).
+
+159. **UX redesign phase 3, bike workspace and part pages** (Dirk 2026-12-06 wireframe approval with
+    refinements). Frontend only, no API or data change. Bike tabs: overview, components, rides, history, costs
+    (crumbs.ts `BIKE_TABS`, `bikeTab()` maps old `incidents`→rides, `maintenance`/`timeline`→history,
+    unknown → overview). Full hero only on Overview, compact header elsewhere; no floating Record button (it
+    would cover list rows), Record maintenance lives in the header (icon button on a phone). Part groups are
+    display only (components/bikeParts.ts `PART_GROUPS`/`groupOfType`; BATTERY and DI2 parts → Shifting and
+    electronics); a group's status is the worst status of its parts from the bike queue (OVERDUE, DUE,
+    ATTENTION, DUE_SOON, INSUFFICIENT_INFO, SNOOZED), never a score. Folded groups and scroll are kept in
+    sessionStorage `bike-parts-{id}`; App.tsx scrolls to the top on a forward navigation. The log sheet's
+    preview lists the part's open reminders for the chosen job (from service_status); the reset itself is
+    still the backend's. Replace uses the existing `?dry_run=true` for its live "What happens". Spokes (Add
+    spokes, Broken spoke…) and the tire pressure note moved from the bike page rows to the wheel / tire
+    page. No new safety classes: safety = existing ATTENTION status / `ATTENTION_*` rules (DECISIONS 158).
+

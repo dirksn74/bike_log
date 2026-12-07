@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { versionProblem } from './version'
-import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import Breadcrumbs from './components/Breadcrumbs'
 import { ConfirmHost, ErrorBox, Icon, Loading } from './components/ui'
 import type { IconName } from './components/ui/Icon'
@@ -33,6 +33,17 @@ function sectionOf(pathname: string): string {
   if (pathname.startsWith('/todo')) return tr('To-do list')
   const hit = NAV.filter(([to]) => to !== '/' && pathname.startsWith(to))[0]
   return hit ? hit[1] : tr('Home')
+}
+
+// A new page starts at the top; going back (browser back, a crumb) leaves the scroll alone so a list can put
+// you back where you were (the bike's Components list does).
+function ScrollReset() {
+  const { pathname } = useLocation()
+  const how = useNavigationType()
+  useEffect(() => {
+    if (how === 'PUSH') window.scrollTo(0, 0)
+  }, [pathname, how])
+  return null
 }
 
 function TopBar() {
@@ -132,6 +143,7 @@ export default function App() {
                 </span>
               </div>
             )}
+            <ScrollReset />
             <Breadcrumbs />
             <Routes>
               <Route path="/" element={<OverviewPage />} />
