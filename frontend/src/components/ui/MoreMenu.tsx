@@ -34,7 +34,7 @@ export function MoreMenu({ label, children, className = '', text, primary }: { l
         {text ? (
           <>
             {primary && <Icon name="plus" />}
-            {text} <Icon name="chevronDown" size={16} />
+            <span className="menu-text">{text}</span> <Icon name="chevronDown" size={16} />
           </>
         ) : (
           <Icon name="more" />

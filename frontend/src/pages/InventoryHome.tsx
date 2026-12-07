@@ -653,7 +653,7 @@ function ShoppingItemForm({ item, preset, onDone }: { item?: ShoppingListItem; p
 
 const itemStatus = (st: ShoppingListItem['status']): [string, string] => {
   if (st === 'ORDERED') return [tr('Ordered, on its way'), 'st-info']
-  if (st === 'PURCHASED') return [tr('Received'), 'st-ok']
+  if (st === 'PURCHASED') return [tr('Received'), 'st-good']
   return [tr('To buy'), 'st-warn']
 }
 

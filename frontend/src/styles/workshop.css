@@ -468,3 +468,46 @@
     .help-pop { position: fixed; left: var(--space-4); right: var(--space-4); top: auto; width: auto; margin-top: 4px; }
   }
 }
+@layer components {
+  p.st { display: flex; white-space: normal; align-items: baseline; }
+  p.st::before { flex: none; transform: translateY(-1px); }
+}
+@layer components {
+  @media (max-width: 370px) {
+    /* narrow phones: the header's Add is "+ ▾" (named for screen readers by its label), the title keeps its room */
+    .topbar-actions .add-menu .menu-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    /* the Filter button shows its icon and how many filters are set */
+    .inv-tools .fbutton-summary {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    .inv-tools .fbutton { padding: 0 var(--space-3); gap: var(--space-1); }
+  }
+  @media (max-width: 480px) {
+    /* shopping rows: the text gets the full width, the buttons go under it */
+    .shop-mine .inv-item,
+    .shop-suggest .inv-item {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .shop-mine .inv-item > .inv-acts,
+    .shop-suggest .inv-item > .inv-acts {
+      grid-column: 1;
+      grid-row: auto;
+      justify-self: start;
+      margin-top: var(--space-2);
+    }
+    .inv-meta .st { white-space: normal; }
+    /* products: search takes the row, the type picker stays short */
+    .inv-tools .fselect { flex: 0 1 auto; min-width: 0; max-width: 42%; }
+    .inv-tools .fselect select { width: 100%; max-width: 100%; }
+  }
+}

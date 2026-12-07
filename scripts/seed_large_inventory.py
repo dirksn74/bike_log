@@ -114,12 +114,26 @@ def seed(c, prefix: str = "/api") -> dict:
     return {"bikes": bikes, "products": products, "parts": parts, "lines": lines, "supplies": supplies, "items": items}
 
 
+class _Http:
+    """requests with a base URL and the app token: the small part of the TestClient interface seed() uses."""
+
+    def __init__(self, base: str):
+        import requests
+        self.base, self.s = base, requests.Session()
+        page = self.s.get(base + "/").text
+        self.s.headers["X-BikeLog-Token"] = re.search(r'name="bikelog-token" content="([^"]+)"', page).group(1)
+
+    def get(self, p, **kw):
+        return self.s.get(self.base + p, timeout=60, **kw)
+
+    def post(self, p, **kw):
+        return self.s.post(self.base + p, timeout=60, **kw)
+
+    def patch(self, p, **kw):
+        return self.s.patch(self.base + p, timeout=60, **kw)
+
+
 if __name__ == "__main__":
-    import httpx
-    base = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8797/").rstrip("/")
-    page = httpx.get(base + "/").text
-    token = re.search(r'name="bikelog-token" content="([^"]+)"', page).group(1)
-    with httpx.Client(base_url=base, headers={"X-BikeLog-Token": token}, timeout=60) as cl:
-        out = seed(cl)
-        sl = cl.get("/api/shopping-list").json()
-    print({k: len(v) for k, v in out.items()}, "suggestions:", len(sl))
+    cl = _Http((sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8797/").rstrip("/"))
+    out = seed(cl)
+    print({k: len(v) for k, v in out.items()}, "suggestions:", len(cl.get("/api/shopping-list").json()))

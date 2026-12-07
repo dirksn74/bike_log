@@ -11,7 +11,7 @@ const path = require('path')
 const BASE = process.argv[2] || 'http://127.0.0.1:8794/'
 const OUT = process.argv[3] || 'screens5-out'
 const LANGS = (process.argv[4] || 'both') === 'both' ? ['en', 'de'] : [process.argv[4]]
-const WIDTHS = [390, 768, 1440]
+const WIDTHS = (process.env.WIDTHS || '390,768,1440').split(',').map(Number)
 const ONLY = process.argv[5] ? new RegExp(process.argv[5]) : null   // optional: only screens whose name matches
 const DE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'locales', 'de.json'), 'utf8'))
 let lang = 'en'
@@ -52,16 +52,25 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
       if (line) await api(probe, 'POST', '/shopping-items', { consumable_id: line.id, qty: 2 })
     }
   }
-  if (MODE === 'large' && (await api(probe, 'GET', '/components')).length < 40) {
-    await api(probe, 'POST', '/components', { component_type: 'INNER_TUBE', label: 'Conti Race 28', prior_usage: 'NEW', quantity: 15 })
-    for (const [t, l, n] of [['CHAIN', 'KMC X12', 4], ['TIRE', 'GP5000 28 mm', 6], ['BRAKE_PADS', 'L05A', 8], ['CASSETTE', 'CS-R8100 11-30', 2], ['BAR_TAPE', 'Supacaz', 3]])
-      await api(probe, 'POST', '/components', { component_type: t, label: l, prior_usage: 'NEW', quantity: n })
-  }
+  // large: seed first with scripts/seed_large_inventory.py (≈100 parts, 50 products, 20 stock lines, 15 consumables, 20 items)
   const comps = await api(probe, 'GET', '/components')
-  const prodId = chainProd?.id ?? products[0]?.id
+  const prodId = chainProd?.id ?? (await api(probe, 'GET', '/products')).find((p) => p.min_spares)?.id ?? products[0]?.id
   const pads = products.find((p) => p.component_type === 'BRAKE_PADS')?.id
 
-  const pages = MODE !== 'sample' ? [
+  const sections = [
+    ['01-spares', '#/inventory'],
+    ['02-spares-ready', '#/inventory?show=ready'],
+    ['03-spares-needs-attention', '#/inventory?show=work'],
+    ['04-chains-all', '#/inventory?show=all&type=CHAIN'],
+    ['07-consumables', '#/inventory?tab=consumables'],
+    ['08-shopping', '#/inventory?tab=shopping'],
+    ['09-products', '#/inventory?tab=records'],
+    ['10-part-history', '#/inventory?tab=records&seg=history'],
+    ['11-part-life', '#/inventory?tab=records&seg=life'],
+    ['12-changes-undo', '#/inventory?tab=records&seg=changes'],
+    ['13-product-page', `#/inventory/products/${prodId}`],
+  ]
+  const pages = MODE === 'large' ? sections.map(([n, h]) => [`L${n}`, h]) : MODE !== 'sample' ? [
     [`50-${MODE}-spares`, '#/inventory'],
     [`51-${MODE}-consumables`, '#/inventory?tab=consumables'],
     [`52-${MODE}-shopping`, '#/inventory?tab=shopping'],
@@ -84,7 +93,15 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
     ['15-old-bookmark-service', '#/inventory?tab=service'],
     ['16-home-shopping', '#/'],
   ]
-  const dialogs = MODE !== 'sample' ? [] : [
+  const dialogs = MODE === 'large' ? [
+    ['L20-add-menu-shopping', '#/inventory?tab=shopping', async (p) => p.locator('.add-menu > button').first().click()],
+    ['L21-filter', '#/inventory', async (p) => { if (await p.locator('.inv-tools .fbutton').count()) await p.locator('.inv-tools .fbutton').click() }],
+    ['L22-filter-active', '#/inventory?show=ready&type=CHAIN', async () => {}],
+    ['L25-shopping-item-menu', '#/inventory?tab=shopping', async (p) => p.locator('.shop-mine .menu-wrap > button').nth(1).click()],
+    ['L26-help-tip', '#/inventory', async (p) => p.locator('.help-tip > summary').first().click()],
+    ['L27-receive-as-parts', '#/inventory?tab=shopping', async (p) => p.locator('.shop-mine li').filter({ has: p.locator('.st-info') }).first().locator('.btn-log').click()],
+    ['L28-receive-into-stock', '#/inventory?tab=shopping', async (p) => p.locator('.shop-mine li').filter({ has: p.locator('a') }).first().locator('.btn-log').click()],
+  ] : MODE !== 'sample' ? [] : [
     ['20-add-menu', '#/inventory', async (p) => p.locator('.add-menu > button').first().click()],
     ['21-filter', '#/inventory', async (p) => {
       if (await p.locator('.inv-tools .fbutton').count()) await p.locator('.inv-tools .fbutton').click()
