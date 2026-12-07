@@ -11,7 +11,7 @@ pages became Phase 3).
 | 2 Home, maintenance and rides | Approved | #76 | 2026-12-06 22:43 |
 | 3 Bicycles and components | Approved | #77 | 2026-12-07 06:43 (finishing refinements below) |
 | 4 Maintenance workflows and finishing | Approved | #77 | 2026-12-07 09:56 (finishing refinements below) |
-| 5 Inventory, spare parts and records | In progress (discovery and wireframes) | | wireframes first, then review |
+| 5 Inventory, spare parts and records | Built, waiting for review | (after #77) | wireframes 2026-12-07 10:54 |
 | 6 Settings, printing and final regression | Planned | | |
 
 ## Phase 0 (2026-12-06)
@@ -235,3 +235,39 @@ Dirk approved Phase 4 at 09:56 and asked for four small corrections, done before
 
 Tests: e2e smoke 223/223 (7 new: nav context from bike and from Inventory, Replace layout at 390×844,
 360×640, 390×420 and 768×1024, multi-part note, no ISO dates in chain texts).
+
+
+## Phase 5 (2026-12-07): Inventory, spare parts and records
+
+Built after Dirk approved the wireframes and three backend extras at 10:54. Four separate commits, each
+testable on its own: (1) core Inventory redesign (frontend), (2) spare states and "Preview: " translated in
+the backend, (3) spares to keep per product (migration 0027), (4) your own shopping list items (migration
+0028); then tests, docs and small layout fixes.
+
+- **Inventory in four sections**: Spare parts, Consumables, Shopping list, Products and records; one Add
+  menu (floating on phones); every old `?tab=` link redirects (DECISIONS 162). Phone: no repeated title, four
+  short tabs (DE: Ersatzteile · Material · Einkauf · Produkte), compact counts that wrap, search and Filter
+  on one row, filter chips in the filter sheet.
+- **Spare parts**: readiness from existing state only; unknown condition never "Einbaubereit"; "ready" is
+  not a compatibility check; counted stock (amounts) apart from individual parts (km).
+- **Products and records**: product list with search, type filter and JSON export; product page with shared
+  specs, each part with its own km, compatibility, costs, no product km; part history, part life, changes
+  with Undo.
+- **Spares to keep per product** (DECISIONS 163): eligible spares only; one shopping row per need where
+  product, stock line and type minimums overlap.
+- **Your own shopping list items** (DECISIONS 164): To buy → Ordered (↔) → Bought; ordering adds no stock;
+  received once through the normal purchase; automatic suggestions in a separate dashed card; items shown on
+  Home and on the printable to-do list.
+
+Tests: pytest 385 (20 new: test_inventory_phase5, test_product_minimums, test_shopping_items, incl.
+migration 0027/0028 upgrades and export/restore of the new data); e2e smoke 234/234 (11 new Phase 5
+checks: old bookmarks, counted vs individual, product page with installed/repair/retired parts, product
+minimum, suggestion to own list, duplicate refused, To buy/Ordered/back, Bought without product, receive
+into stock once, phone 390 layout of all four sections); sample and export/import e2e pass; i18n 0
+missing. Screenshots EN/DE 390/768/1440 (360 PNGs: sample, empty and large inventory) in
+/mnt/project-files/bike-log/ux-redesign/phase-5/ (script e2e/screens5.cjs, `SCREENS_MODE=empty|large`).
+
+Known limitations: lists stay client-side (server paging/search not approved); the product JSON export
+does not carry "spares to keep" (personal setting; the full export does); a shopping item without a
+product or stock line is ticked off without adding anything to the inventory; stock-line units come from
+the stock line itself (sample data says "tubes" in German too); PHP version unchanged.
