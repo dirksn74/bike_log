@@ -23,7 +23,7 @@ import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Icon, Loading, S
 import { MoreMenu } from '../components/ui/MoreMenu'
 import { confirmAction, askText } from '../components/ui/confirm'
 import { useApp } from '../context'
-import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when, datesIn, spareState } from '../format'
+import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when, datesIn } from '../format'
 import { setHome, useCrumb } from '../crumbs'
 import { useApi } from '../hooks'
 import { SUPPLY_KINDS } from './inventoryData'
@@ -1092,7 +1092,7 @@ export function ComponentDetailPage() {
     ...data.actions.filter((a) => dueCodes.includes(a.code)),
     ...routine.map((c) => data.actions.find((a) => a.code === c && !dueCodes.includes(c))).filter((a): a is { code: string; name: string } => !!a),
   ].slice(0, 3)
-  const where = installed || away ? data.location.text : [spareState(inv.state_text), inv.readiness_text, data.storage_location].filter(Boolean).join(' · ')
+  const where = installed || away ? data.location.text : [inv.state_text, inv.readiness_text, data.storage_location].filter(Boolean).join(' · ')
   return (
     <div className="grid part-page">
       <section className="card span-2 part-head">

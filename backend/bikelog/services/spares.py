@@ -70,9 +70,10 @@ def item_row(session: Session, comp: Component, chains: dict[int, dict] | None =
         readiness, readiness_text = "NEEDS_REPAIR", tr("Awaiting preparation or repair")
     t = COMPONENT_TYPES[comp.component_type]
     product = f"{comp.product.maker or ''} {comp.product.model}".strip() if comp.product else None
-    state_text = {"NEW_SPARE": "New spare", "USED_SPARE": "Used spare",
-                  "INSTALLED": "In use (worn)" if loc["state"] == "IN_USE" else "Installed",
-                  "AWAITING_SERVICE": "Awaiting preparation or repair"}.get(state, DISPOSITIONS.get(state, state))
+    # in the app's language (Phase 5: the German app showed "New spare")
+    state_text = {"NEW_SPARE": tr("New spare"), "USED_SPARE": tr("Used spare"),
+                  "INSTALLED": tr("In use (worn)") if loc["state"] == "IN_USE" else tr("Installed"),
+                  "AWAITING_SERVICE": tr("Awaiting preparation or repair")}.get(state) or tr(DISPOSITIONS.get(state, state))
     return {"id": comp.id, "label": comp.label, "component_type": comp.component_type, "type_name": t.name,
             "product_id": comp.product_id, "product": product, "state": state, "state_text": state_text,
             "readiness": readiness, "readiness_text": readiness_text, "condition": "USED" if used else "NEW",

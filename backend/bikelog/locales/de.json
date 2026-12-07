@@ -1179,5 +1179,10 @@
  "{x} {when}, interval {interval_months} months: due {due}": "{x} {when}, Intervall {interval_months} Monate: fällig {due}",
  "{x}{start_km} km {x2}starting value as of {effective_at}": "{x}{start_km} km {x2}Startwert zum {effective_at}",
  "{x}{used} km on {label} in total, on every wheel and bike": "{x}{used} km auf {label} insgesamt, auf jedem Laufrad und Rad",
- "{x}{used} km since {basis} ({due_txt}): ": "{x}{used} km seit {basis} ({due_txt}): "
+ "{x}{used} km since {basis} ({due_txt}): ": "{x}{used} km seit {basis} ({due_txt}): ",
+ "New spare": "Neues Ersatzteil",
+ "Used spare": "Gebrauchtes Ersatzteil",
+ "In use (worn)": "In Gebrauch (getragen)",
+ "Installed": "Montiert",
+ "Preview: ": "Vorschau: "
 }

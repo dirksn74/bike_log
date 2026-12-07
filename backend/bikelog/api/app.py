@@ -1019,7 +1019,7 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
                              "outcomes": list(a.outcomes), "unit": a.unit, "limits_source": a.limits_source}
                             for a in ACTIONS.values() if action_applies(a, c.component_type)],
                 "product_detail": _product(c.product) if c.product else None, "specs": json.loads(c.specs_json or "{}"),
-                "dispositions": inv.disposition_history(s, c), "inventory": spares.item_row(s, c),
+                "dispositions": inv.disposition_history(s, c), "inventory": spares.item_row(s, c, {c.id: m.chain_row(s, c)} if c.component_type == "CHAIN" else None),
                 "parts": assemblies.tree(s, c), "groupset_bike_id": assemblies.groupset_bike(s, c),
                 "chain": ({**m.chain_row(s, c), "cycles": chains_svc.chain_history(s, c),
                            "wax": chains_svc.wax_applications(s, c)}
