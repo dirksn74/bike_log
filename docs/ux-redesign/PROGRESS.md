@@ -11,7 +11,7 @@ pages became Phase 3).
 | 2 Home, maintenance and rides | Approved | #76 | 2026-12-06 22:43 |
 | 3 Bicycles and components | Approved | #77 | 2026-12-07 06:43 (finishing refinements below) |
 | 4 Maintenance workflows and finishing | Approved | #77 | 2026-12-07 09:56 (finishing refinements below) |
-| 5 Inventory, spare parts and records | Built, waiting for review | (after #77) | wireframes 2026-12-07 10:54 |
+| 5 Inventory, spare parts and records | Conditionally approved; finishing (5b) built, waiting for review | (after #77) | 2026-12-07 16:10 (conditionally) |
 | 6 Settings, printing and final regression | Planned | | |
 
 ## Phase 0 (2026-12-06)

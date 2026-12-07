@@ -511,3 +511,9 @@
     .inv-tools .fselect select { width: 100%; max-width: 100%; }
   }
 }
+@layer components {
+  @media (max-width: 340px) {
+    .inv-tabs .tab { padding-left: 2px; padding-right: 2px; font-size: 0.8125rem; }
+    .inv-tabs .tab .count { font-size: 0.6875rem; padding: 0 4px; }
+  }
+}

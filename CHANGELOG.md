@@ -23,6 +23,13 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   once (DECISIONS 163). Database upgrade 0027 adds the setting; nothing changes until you set one.
 
 ### Changed
+- **New look, phase 5 finishing** (Dirk 2026-12-07). On phones Inventory's **Add** is in the header and no
+  longer floats over the list. The shopping list has one Add (Add → Item to buy…), and its words are
+  clearer: ordered items are "Ordered, on its way" and are taken in with **Received…**, things bought in a
+  shop with **Bought…**. Section tabs and the Products and records parts fit on 320 px phones; the Filter
+  button shows how many filters are set and a line says what is shown. Dialogs use one column on narrow
+  phones. Long explanations moved behind small (i) buttons. German texts no longer show English units
+  ("Stück", "Satz"), and "50 g" is no longer "50 gs".
 - **New look, phase 5: Inventory** (Dirk 2026-12-07). Inventory now has four sections: **Spare parts**
   (search, one Filter: spares, ready to install, needs attention, installed, out of use, all; type and sort),
   **Consumables**, **Shopping list** and **Products and records** (products, part history, part life,

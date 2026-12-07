@@ -1062,3 +1062,23 @@ you disagree. Dates are 2026-10-24 unless noted.
    items) above **Suggested from your minimums** (dashed card, "automatic" tag), "Put on my list…" turns a
    suggestion into an item. Open items also show on Home and on the printable to-do list. Without items the
    list and stock behave exactly as before.
+
+165. **UX phase 5b finishing** (Dirk 2026-12-07 16:10, Phase 5 conditionally approved). (a) No floating
+   button: on phones Inventory's Add menu sits in the phone header (`#topbar-actions` slot in App.tsx,
+   filled by a portal; the top bar is z-index 11 so its menu sheet covers the bottom bar); below 370 px it
+   shows "+ ▾" with the label kept for screen readers. (b) One Add: the shopping list's own "Add item…"
+   button is gone; the Add menu has "Item to buy…" (first on the Shopping list tab). (c) Wording, logic
+   unchanged: To buy → **Ordered, on its way** ("Ordered (adds nothing yet)") → **Received…** for an
+   ordered item / **Bought…** for one bought in the shop → status **Received**; "Cancel order (back to To
+   buy)"; "Done, nothing to add to the inventory". German: Bestellt, unterwegs · Erhalten… · Gekauft… ·
+   Bestellung storniert (wieder zu kaufen). (d) Phone: the four section tabs are a 4-column grid (short DE
+   labels Ersatzteile · Material · Einkauf · Produkte), Products and records parts a 2 × 2 grid; Inventory's
+   Filter button (`FilterBar compact`) says only "Filter" plus the number set (icon + number below 370 px),
+   and a "Showing: … · Show all spares" line names what is set. (e) Dialog fields one per row in sheets up
+   to 430 px. (f) Repeated explanations moved into (i) help tips (`components/ui/Help.tsx`): individual
+   parts, counted stock, consumables, suggestions, product parts. (g) Units: backend `unit_word` uses
+   `unit:` entries, never pluralises ml/g ("50 g", not "50 gs"), and in German falls back to "Stück" for a
+   unit it can't translate; product rows without a stock unit say "piece"; the stock-line shopping text uses
+   `unit_word` (new key "Buy {need} {unit} of {name}: …"). Frontend quantity labels use `unitWord`.
+   (h) `scripts/seed_large_inventory.py` builds ≈100 parts / 50 products / 20 stock lines / 15 consumables /
+   20 own items with overlapping minimums (used by tests/test_large_inventory.py and the screenshots).
