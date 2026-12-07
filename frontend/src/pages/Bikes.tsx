@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, newOpId } from '../api'
 import Bundles from '../components/Bundles'
@@ -9,28 +9,31 @@ import GroupsetImport from '../components/GroupsetImport'
 import ChangeLog from '../components/ChangeLog'
 import Journal from '../components/Journal'
 import LogMaintenance from '../components/LogMaintenance'
-import { MoveForm, RemoveForm, ReplaceForm } from '../components/PartChange'
+import { RemoveForm, ReplaceForm } from '../components/PartChange'
 import { RotateTires, SwapTube } from '../components/Repairs'
 import MountPicker, { type MountTarget } from '../components/MountPicker'
 import ChainRotation from '../components/ChainRotation'
+import InstalledParts from '../components/InstalledParts'
+import { NEEDS_WORK, PART_GROUPS, groupCounts, groupPills, partStatus, placeRows } from '../components/bikeParts'
+import { IncidentRows } from '../components/Incidents'
+import { prioritise, urgency } from '../components/taskText'
+import { MoreMenu } from '../components/ui/MoreMenu'
 import EventLog from '../components/EventLog'
 import Timeline from '../components/Timeline'
 import { AwayCard } from '../components/ServiceOrders'
 import ShopPicker from '../components/ShopPicker'
-import { BrokenSpokes, SpokeCount } from '../components/Spokes'
 import InstallHere from '../components/InstallHere'
-import { GroupedTasks } from '../components/TaskList'
-import { PressureNote, TireSetupSelect } from '../components/TireSetup'
+import TaskList, { GroupedTasks } from '../components/TaskList'
 import { Card, ChangeNotice, Empty, ErrorBox, Field, FormError, Icon, Loading, Sheet, StatusBadge, Tag } from '../components/ui'
 import { confirmAction } from '../components/ui/confirm'
 import { useApp } from '../context'
-import { centsInput, certaintyLabel, duration, euro, km, slotName, toCents, today, usageText, when } from '../format'
-import { BIKE_TABS, useCrumb } from '../crumbs'
+import { centsInput, certaintyLabel, dayShort, duration, euro, km, slotName, toCents, today, usageText, when } from '../format'
+import { BIKE_TABS, bikeTab, useCrumb } from '../crumbs'
 import { useApi } from '../hooks'
 import { RideDetailView } from './Rides'
 import { ComponentForm } from './Inventory'
-import type { Bike, BikeCosts, BrakeRow, Change, ComponentSummary, EventRow, GroupsetSummary, OpResult, RideIncident, RideRow, ServiceOrder, SetupRow, Task } from '../types'
-import { tr, codeText, trn, lc } from '../i18n'
+import type { Bike, BikeCosts, BrakeRow, ChainRotationData, Change, ComponentSummary, EventRow, GroupsetSummary, OpResult, RideIncident, RideRow, ServiceOrder, SetupRow, Task } from '../types'
+import { tr, codeText, trn, lc, locale } from '../i18n'
 
 export function BikeForm({ onSaved }: { onSaved: (b: Bike) => void }) {
   const { meta } = useApp()
@@ -287,45 +290,18 @@ function InstallStored({ bikeId, stored, onDone }: { bikeId: number; stored: Com
   )
 }
 
-function PartActions({ row, onDone }: { row: SetupRow; onDone: (c: Change) => void }) {
-  const { meta } = useApp()
-  const ctype = meta.component_types.find((t) => t.code === row.component_type)
-  const canMove = !!ctype && (ctype.parent_types.length > 0 || ctype.slots.length > 1)
-  const [mode, setMode] = useState<'replace' | 'remove' | 'move'>('replace')
-  return (
-    <div className="form">
-      <div className="chips">
-        <button className={`chip ${mode === 'replace' ? 'chip-on' : ''}`} onClick={() => setMode('replace')}>
-          {tr('Replace')}
-        </button>
-        <button className={`chip ${mode === 'remove' ? 'chip-on' : ''}`} onClick={() => setMode('remove')}>
-          {tr('Remove')}
-        </button>
-        {canMove && (
-          <button className={`chip ${mode === 'move' ? 'chip-on' : ''}`} onClick={() => setMode('move')}>
-            {tr('Move position')}
-          </button>
-        )}
-      </div>
-      {mode === 'replace' && <ReplaceForm componentId={row.component_id} onDone={(c) => onDone(c)} />}
-      {mode === 'remove' && <RemoveForm componentId={row.component_id} suggested={ctype?.removed_default ?? 'STORED'} onDone={onDone} />}
-      {mode === 'move' && <MoveForm componentId={row.component_id} onDone={onDone} />}
-      <p className="muted small">{tr('This is a real change of parts. If the record itself is wrong, open the part and correct its installation instead.')}</p>
-    </div>
-  )
-}
-
 export function BikeDetailPage() {
   const { id } = useParams()
-  const { toast } = useApp()
+  const { toast, meta } = useApp()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') ?? 'overview'
+  const tab = bikeTab(params.get('tab'))
   const { data, error, loading, reload } = useApi<BikeDetail>(`/bikes/${id}`)
   useCrumb(`/bikes/${id}`, data?.name)
   const incidents = useApi<RideIncident[]>(`/bikes/${id}/incidents`)
-  const openIncidents = incidents.data?.filter((r) => r.open && !r.removed).length ?? 0
+  const openIncidents = incidents.data?.filter((r) => r.open && !r.removed) ?? []
   const photo = useBikePhoto(data, reload)
-  const [sheet, setSheet] = useState<null | { kind: 'install' } | { kind: 'groupset'; replace?: boolean } | { kind: 'wheelset' } | { kind: 'costs' } | { kind: 'frameCost' } | { kind: 'part'; row: SetupRow } | { kind: 'swap'; title: string; rows: SetupRow[]; remove?: boolean; tube?: boolean } | { kind: 'rotate' } | { kind: 'spokes'; row: SetupRow } | { kind: 'brokenSpokes'; row: SetupRow } | { kind: 'log' } | { kind: 'retire' } | { kind: 'installType'; type: string; prefer?: number }>(params.get('add') === 'groupset' ? { kind: 'groupset', replace: true } : null)
+  const [sheet, setSheet] = useState<null | { kind: 'install' } | { kind: 'groupset'; replace?: boolean } | { kind: 'wheelset' } | { kind: 'costs' } | { kind: 'frameCost' } | { kind: 'swap'; title: string; rows: SetupRow[]; remove?: boolean; tube?: boolean } | { kind: 'rotate' } | { kind: 'log'; componentId?: number; actionCode?: string } | { kind: 'retire' } | { kind: 'edit' } | { kind: 'installType'; type: string; prefer?: number }>(params.get('add') === 'groupset' ? { kind: 'groupset', replace: true } : null)
+  const nav = useNavigate()
   if (loading && !data) return <Loading />
   if (error && !data) return <ErrorBox error={error} onRetry={reload} />
   if (!data) return null
@@ -334,137 +310,145 @@ export function BikeDetailPage() {
     toast(c.notice)
     reload()
   }
+  const finished = (msg: string) => {
+    setSheet(null)
+    toast(msg)
+    reload()
+    incidents.reload()
+  }
+  const go = (k: string, extra: Record<string, string> = {}) => {
+    setParams(k === 'overview' ? extra : { tab: k, ...extra })
+    window.scrollTo(0, 0)
+  }
+  const retired = data.status === 'RETIRED'
+  const bare = new Set(bareOf(data.setup).map((w) => w.component_id))
+  const noTube = new Set(tubelessOf(data.setup).map((w) => w.component_id))
+  const changeMenu = (
+    <ChangePartsMenu
+      setup={data.setup}
+      hasGroupset={!!data.groupset}
+      onSwap={(title, rows, tube) => setSheet({ kind: 'swap', title, rows, tube })}
+      onRotate={() => setSheet({ kind: 'rotate' })}
+      onInstall={() => setSheet({ kind: 'install' })}
+      onRemove={(rows) => setSheet({ kind: 'swap', title: tr('Remove a part'), rows, remove: true })}
+      onReplaceGroupset={() => setSheet({ kind: 'groupset', replace: true })}
+      onAddGroupset={() => setSheet({ kind: 'groupset' })}
+      onWheelset={() => setSheet({ kind: 'wheelset' })}
+      onInstallTire={() => setSheet({ kind: 'installType', type: 'TIRE' })}
+      onInstallTube={() => setSheet({ kind: 'installType', type: 'INNER_TUBE' })}
+    />
+  )
   return (
-    <div className="grid">
-      <Card
-        title={data.name}
-        className="span-2"
-        actions={
-          <>
-            {data.status === 'RETIRED' ? (
-              <button
-                className="btn btn-primary"
-                onClick={async () => {
-                  await api.post(`/bikes/${data.id}/restore`, {})
-                  toast(tr('{name} is active again.', { name: data.name }))
-                  reload()
-                }}
-              >
-                {tr('Restore bike')}
-              </button>
-            ) : (
-              <button className="btn btn-primary" title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')} onClick={() => setSheet({ kind: 'log' })}>
-                <Icon name="plus" /> {tr('Record maintenance')}
-              </button>
-            )}
-            {data.status !== 'RETIRED' && (
-              <button className="btn" onClick={() => setSheet({ kind: 'retire' })}>
-                {tr('Retire or delete')}
-              </button>
-            )}
-          </>
-        }
-      >
-        <div className="bike-hero">
-        <div className="bike-hero-photo">
-          <BikePhoto bike={data} />
-          {photo.input}
-          <div className="bike-photo-actions">
-            <button type="button" className="linklike" disabled={photo.busy} onClick={photo.pick}>
-              {photo.busy ? tr('Saving photo…') : data.photo_url ? tr('Change photo') : tr('Add photo')}
+    <div className="grid bike-page">
+      <BikeHeader
+        bike={data}
+        compact={tab !== 'overview'}
+        openIncidents={openIncidents.length}
+        onRecord={() => setSheet({ kind: 'log' })}
+        onRestore={async () => {
+          await api.post(`/bikes/${data.id}/restore`, {})
+          toast(tr('{name} is active again.', { name: data.name }))
+          reload()
+        }}
+        menu={
+          <MoreMenu label={tr('More for {name}', { name: data.name })}>
+            <button type="button" role="menuitem" onClick={() => setSheet({ kind: 'edit' })}>
+              {tr('Edit bike')}
             </button>
-            {data.photo_url && (
-              <button type="button" className="linklike" onClick={photo.remove}>
-                {tr('Remove photo')}
+            <button type="button" role="menuitem" onClick={photo.pick}>
+              {data.photo_url ? tr('Change photo') : tr('Add photo')}
+            </button>
+            <button type="button" role="menuitem" onClick={() => nav(`/todo?bike=${data.id}`)}>
+              {tr('Print to-do list')}
+            </button>
+            {!retired && (
+              <button type="button" role="menuitem" className="menu-danger" onClick={() => setSheet({ kind: 'retire' })}>
+                {tr('Retire or delete…')}
               </button>
             )}
-          </div>
-        </div>
-        <div className="stats">
-          <div>
-            <span className="stat">{usageText(data.usage)}</span>
-            <span className="muted small">{certaintyLabel(data.usage)}</span>
-          </div>
-          <div>
-            <span className="stat">{data.usage.ride_count}</span>
-            <span className="muted small">
-              {data.usage.ride_count === 1 ? tr('ride') : tr('rides')}
-              {(data.usage.rides_before_start ?? 0) > 0 &&
-                tr(' (+{rides_before_start} before tracking, inside the starting km)', { rides_before_start: data.usage.rides_before_start })}
-            </span>
-          </div>
-          <div>
-            <span className="stat">{data.usage.hours.toFixed(0)} h</span>
-            <span className="muted small">{tr('ride time')}</span>
-          </div>
-        </div>
-        </div>
-        {data.usage.starting_km !== null && (
-          <p className="small muted">
-            {tr('Odometer')} {data.usage.starting_is_estimate ? '≈' : ''}
-            {km(data.usage.starting_km, 0)} {tr('as of')} {when(data.usage.starting_effective)}
-            {data.usage.starting_is_estimate ? tr(' (estimate)') : ''}{tr(', plus')} {km(data.usage.ride_km)} {tr('from rides since.')}
-          </p>
-        )}
-        <OdometerEdit bike={data} onSaved={reload} />
-        {data.status === 'RETIRED' && <p className="small"><Tag>{tr('retired')}</Tag> {tr('Hidden from the bike list; its rides, km and history are kept. Restore brings it back.')}</p>}
-        <ShiftingSelect bike={data} onSaved={reload} />
-      </Card>
-      <div className="tabs span-2" role="tablist" aria-label={tr('Bike sections')}>
-        {BIKE_TABS.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'tab-on' : ''}`} onClick={() => setParams(k === 'overview' ? {} : { tab: k })}>
-            {l}
-            {k === 'incidents' && openIncidents > 0 && <span className="count">{openIncidents}</span>}
+          </MoreMenu>
+        }
+      />
+      {photo.input}
+      <div className="tabs span-2 bike-tabs" role="tablist" aria-label={tr('Bike sections')}>
+        {BIKE_TABS.map(([k, l, short]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'tab-on' : ''}`} onClick={() => go(k)}>
+            <span className="hide-phone">{l}</span>
+            <span className="phone-only">{short}</span>
+            {k === 'rides' && openIncidents.length > 0 && <span className="count count-bad">{openIncidents.length}</span>}
           </button>
         ))}
       </div>
       {tab === 'overview' && (
         <>
           <AwayCard orders={data.away} onChanged={reload} />
-          <ServiceStatus tasks={data.queue} reload={reload} bikeId={data.id} />
-          <Card
-            title={tr('Installed now')}
-            className="span-2"
-            actions={
-              // first setup of a bike: all parts of a groupset in one go; later changes are under Manage parts
-              !data.groupset && (
-                <button className="btn btn-small" title={tr('Set up the bike: all parts of a groupset template in one go')} onClick={() => setSheet({ kind: 'groupset' })}>
+          {!data.groupset && !retired && (
+            // a new bike: say how to tell the app what is on it (first thing to do)
+            <Card title={tr('Set up the parts')} className="span-2 setup-start">
+              <p className="small muted">{tr('Tell the app what is on the bike: Add groupset puts a whole group on in one go; Change parts → Install a part adds single parts.')}</p>
+              <div className="chips">
+                <button className="btn btn-primary" onClick={() => setSheet({ kind: 'groupset' })}>
                   {tr('Add groupset')}
                 </button>
-              )
-            }
-          >
-            {data.setup.length === 0 ? (
-              <Empty title={tr('Nothing installed yet')}>{tr('Tell the app what is on the bike: Add groupset puts a whole group on in one go; Manage parts → Install a part adds single parts.')}</Empty>
-            ) : (
-              <SetupGroups setup={data.setup} groupset={data.groupset} bikeId={data.id} onChange={(row) => setSheet({ kind: 'part', row })} reload={reload} onAddSpokes={(row) => setSheet({ kind: 'spokes', row })} onBrokenSpoke={(row) => setSheet({ kind: 'brokenSpokes', row })} onInstallTire={(row) => setSheet({ kind: 'installType', type: 'TIRE', prefer: row.component_id })} onInstallTube={(row) => setSheet({ kind: 'installType', type: 'INNER_TUBE', prefer: row.component_id })} />
-            )}
-          </Card>
-          <ManageParts
-            setup={data.setup}
-            onSwap={(title, rows, tube) => setSheet({ kind: 'swap', title, rows, tube })}
-            onRotate={() => setSheet({ kind: 'rotate' })}
-            onInstall={() => setSheet({ kind: 'install' })}
-            onRemove={(rows) => setSheet({ kind: 'swap', title: tr('Remove a part'), rows, remove: true })}
-            onReplaceGroupset={() => setSheet({ kind: 'groupset', replace: true })}
-            onWheelset={() => setSheet({ kind: 'wheelset' })}
-            onInstallTire={() => setSheet({ kind: 'installType', type: 'TIRE' })}
-            onInstallTube={() => setSheet({ kind: 'installType', type: 'INNER_TUBE' })}
-          />
-          <ChainRotation bikeId={data.id} refresh={data} onChanged={reload} />
+                <button className="btn" onClick={() => setSheet({ kind: 'install' })}>
+                  {tr('Install a part')}
+                </button>
+              </div>
+            </Card>
+          )}
+          {/* wide screens: maintenance and incidents left, chain and part groups right (Dirk 2026-12-07) */}
+          <div className="span-2 ov-cols">
+            <div className="ov-main">
+          <BikeAttention bike={data} reload={reload} />
+          {openIncidents.length > 0 && (
+            <Card
+              title={<>{tr('Open incidents')} <span className="count count-bad">{openIncidents.length}</span></>}
+              className="span-2 open-incidents"
+              actions={<button className="linklike small" onClick={() => go('rides')}>{tr('All incidents')}</button>}
+            >
+              <IncidentRows incidents={openIncidents} bikeName={data.name} showRide onChanged={() => (incidents.reload(), reload())} compact />
+            </Card>
+          )}
+            </div>
+            <div className="ov-side">
+          <ChainSummary bikeId={data.id} refresh={data} onRecord={(componentId, actionCode) => setSheet({ kind: 'log', componentId, actionCode })} onRotation={() => go('components', { part: 'chains' })} />
+          <GroupTiles bike={data} onOpen={() => go('components')} onAttention={() => go('components', { show: 'attention' })} />
+          <RecentWork events={data.events} onAll={() => go('history')} />
+            </div>
+          </div>
         </>
       )}
-      {tab === 'rides' && <BikeRides bikeId={data.id} onChanged={reload} />}
-      {tab === 'incidents' && (
-        <Card title={tr('Incidents')} className="span-2">
-          <BikeIncidents incidents={incidents.data} error={incidents.error} loading={incidents.loading} reload={incidents.reload} bikeName={data.name} />
-        </Card>
-      )}
-      {tab === 'maintenance' && (
+      {tab === 'components' && (
         <>
-          <Card title={tr('Recent maintenance')}>
+          <InstalledParts
+            bikeId={data.id}
+            bikeName={data.name}
+            setup={data.setup}
+            queue={data.queue}
+            groupset={data.groupset}
+            menu={retired ? null : changeMenu}
+            bare={bare}
+            noTube={noTube}
+            onInstallTire={(row) => setSheet({ kind: 'installType', type: 'TIRE', prefer: row.component_id })}
+            onInstallTube={(row) => setSheet({ kind: 'installType', type: 'INNER_TUBE', prefer: row.component_id })}
+          />
+          <ChainRotation bikeId={data.id} refresh={data} onChanged={reload} focus={params.get('part') === 'chains'} />
+        </>
+      )}
+      {tab === 'rides' && (
+        <>
+          <Card title={<>{tr('Incidents')} {openIncidents.length > 0 && <span className="count count-bad">{openIncidents.length}</span>}</>} className="span-2">
+            <BikeIncidents incidents={incidents.data} error={incidents.error} loading={incidents.loading} reload={() => (incidents.reload(), reload())} bikeName={data.name} />
+          </Card>
+          <BikeRides bikeId={data.id} onChanged={reload} />
+        </>
+      )}
+      {tab === 'history' && (
+        <>
+          <Card title={tr('Maintenance log')} className="span-2">
             <EventLog events={data.events} onChanged={reload} show="part" />
           </Card>
+          <Timeline bikeId={data.id} />
           <Card title={tr('Brake circuits')}>
             {data.brakes.length === 0 ? (
               <Empty title={tr('No brake circuits installed')} />
@@ -481,49 +465,84 @@ export function BikeDetailPage() {
               </ul>
             )}
           </Card>
+          <Card title={tr('Installation history')}>
+            <details className="task-group" data-group="install-history">
+              <summary>
+                <strong>{trn('{n} entry', '{n} entries', data.history.length)}</strong>
+                <span className="muted small">{tr('which part was on the bike when')}</span>
+              </summary>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{tr('Part')}</th>
+                    <th>{tr('Slot')}</th>
+                    <th>{tr('From')}</th>
+                    <th>{tr('Until')}</th>
+                    <th>{tr('Reason')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.history.map((h) => (
+                    <tr key={h.id} className={h.voided ? 'excluded' : ''}>
+                      <td>
+                        <Link to={`/inventory/${h.component_id}`}>{h.label}</Link>
+                      </td>
+                      <td>
+                        {slotName(h.slot)}
+                        {h.on_label && <span className="small muted"> · {tr('on {label}', { label: h.on_label })}</span>}
+                      </td>
+                      <td>{when(h.installed_at)}</td>
+                      <td>{h.removed_at ? when(h.removed_at) : tr('now')}</td>
+                      <td>{h.voided ? tr('corrected (void)') : h.removal_reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </Card>
+          <Journal bikeId={data.id} className="span-2" />
+          <ChangeLog bikeId={data.id} refresh={data} className="span-2" />
         </>
       )}
-      {tab === 'timeline' && <Timeline bikeId={data.id} />}
       {tab === 'costs' && (
         <>
           <CostCard bike={data} onEdit={() => setSheet({ kind: 'costs' })} onFrame={() => setSheet({ kind: 'frameCost' })} />
           <Bundles bikeId={data.id} refresh={data} onChanged={(msg) => { toast(msg); reload() }} className="span-2" />
         </>
       )}
-      {tab === 'history' && (
-        <>
-          <Journal bikeId={data.id} className="span-2" />
-          <ChangeLog bikeId={data.id} refresh={data} className="span-2" />
-          <Card title={tr('Installation history')} className="span-2">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{tr('Part')}</th>
-                  <th>{tr('Slot')}</th>
-                  <th>{tr('From')}</th>
-                  <th>{tr('Until')}</th>
-                  <th>{tr('Reason')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.history.map((h) => (
-                  <tr key={h.id} className={h.voided ? 'excluded' : ''}>
-                    <td>
-                      <Link to={`/inventory/${h.component_id}`}>{h.label}</Link>
-                    </td>
-                    <td>
-                      {slotName(h.slot)}
-                      {h.on_label && <span className="small muted"> · {tr('on {label}', { label: h.on_label })}</span>}
-                    </td>
-                    <td>{when(h.installed_at)}</td>
-                    <td>{h.removed_at ? when(h.removed_at) : tr('now')}</td>
-                    <td>{h.voided ? tr('corrected (void)') : h.removal_reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        </>
+      {sheet?.kind === 'edit' && (
+        <Sheet title={tr('Edit bike · {name}', { name: data.name })} onClose={() => setSheet(null)} footer="close">
+          <div className="form edit-bike">
+            <div className="edit-bike-photo">
+              <BikePhoto bike={data} />
+              <div className="bike-photo-actions">
+                <button type="button" className="linklike" disabled={photo.busy} onClick={photo.pick}>
+                  {photo.busy ? tr('Saving photo…') : data.photo_url ? tr('Change photo') : tr('Add photo')}
+                </button>
+                {data.photo_url && (
+                  <button type="button" className="linklike" onClick={photo.remove}>
+                    {tr('Remove photo')}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="field">
+              <span className="field-label">{tr('Odometer')}</span>
+              {data.usage.starting_km !== null ? (
+                <p className="small">
+                  {data.usage.starting_is_estimate ? '≈' : ''}
+                  {km(data.usage.starting_km, 0)} {tr('as of')} {when(data.usage.starting_effective)}
+                  {data.usage.starting_is_estimate ? tr(' (estimate)') : ''}{tr(', plus')} {km(data.usage.ride_km)} {tr('from rides since.')}
+                </p>
+              ) : (
+                <p className="small muted">{tr('Not set')}</p>
+              )}
+              <OdometerEdit bike={data} onSaved={reload} />
+            </div>
+            <ShiftingSelect bike={data} onSaved={reload} />
+            {retired && <p className="small"><Tag>{tr('retired')}</Tag> {tr('Hidden from the bike list; its rides, km and history are kept. Restore brings it back.')}</p>}
+          </div>
+        </Sheet>
       )}
       {sheet?.kind === 'installType' && (
         <Sheet title={tr('Install {x} · {name}', { x: sheet.type === 'TIRE' ? tr('a tire') : sheet.type === 'INNER_TUBE' ? tr('an inner tube') : tr('a part'), name: data.name })} onClose={() => setSheet(null)}>
@@ -532,15 +551,8 @@ export function BikeDetailPage() {
             bikeId={data.id}
             prefer={sheet.prefer}
             onCancel={() => setSheet(null)}
-            onChange={(id) => {
-              const row = data.setup.find((r) => r.component_id === id)
-              setSheet(row ? { kind: 'part', row } : null)
-            }}
-            onDone={(msg) => {
-              setSheet(null)
-              toast(msg)
-              reload()
-            }}
+            onChange={(cid) => nav(`/inventory/${cid}?do=replace`)}
+            onDone={finished}
           />
         </Sheet>
       )}
@@ -551,40 +563,17 @@ export function BikeDetailPage() {
       )}
       {sheet?.kind === 'frameCost' && data.cost_detail.frame && (
         <Sheet title={tr('Frame purchase · {name}', { name: data.name })} onClose={() => setSheet(null)}>
-          <FramePurchaseForm
-            frame={data.cost_detail.frame}
-            bikePriced={data.purchase_price_cents !== null}
-            onDone={() => {
-              setSheet(null)
-              toast(tr('Saved.'))
-              reload()
-            }}
-          />
+          <FramePurchaseForm frame={data.cost_detail.frame} bikePriced={data.purchase_price_cents !== null} onDone={() => finished(tr('Saved.'))} />
         </Sheet>
       )}
       {sheet?.kind === 'costs' && (
         <Sheet title={tr('Purchase price · {name}', { name: data.name })} onClose={() => setSheet(null)}>
-          <PurchaseForm
-            bike={data}
-            onDone={() => {
-              setSheet(null)
-              toast(tr('Saved.'))
-              reload()
-            }}
-          />
+          <PurchaseForm bike={data} onDone={() => finished(tr('Saved.'))} />
         </Sheet>
       )}
       {sheet?.kind === 'groupset' && (
         <Sheet title={`${sheet.replace ? tr('Replace whole groupset') : tr('Add a groupset')} · ${data.name}`} onClose={() => setSheet(null)}>
-          <GroupsetImport
-            bikeId={data.id}
-            initialOccupied={sheet.replace ? 'REPLACE' : 'KEEP'}
-            onDone={(msg) => {
-              setSheet(null)
-              toast(msg)
-              reload()
-            }}
-          />
+          <GroupsetImport bikeId={data.id} initialOccupied={sheet.replace ? 'REPLACE' : 'KEEP'} onDone={finished} />
         </Sheet>
       )}
       {sheet?.kind === 'wheelset' && (
@@ -592,55 +581,14 @@ export function BikeDetailPage() {
           <WheelsetForm bikeId={data.id} onDone={done} />
         </Sheet>
       )}
-      {sheet?.kind === 'part' && (
-        <Sheet title={tr('Change {label}', { label: sheet.row.label })} onClose={() => setSheet(null)}>
-          <PartActions row={sheet.row} onDone={done} />
-        </Sheet>
-      )}
       {sheet?.kind === 'swap' && (
         <Sheet title={`${sheet.title} · ${data.name}`} onClose={() => setSheet(null)}>
-          {sheet.tube ? (
-            <SwapTube
-              bikeId={data.id}
-              onDone={(text) => {
-                setSheet(null)
-                toast(text)
-                reload()
-              }}
-            />
-          ) : (
-            <SwapPart rows={sheet.rows} setup={data.setup} remove={sheet.remove} onDone={done} />
-          )}
+          {sheet.tube ? <SwapTube bikeId={data.id} onDone={finished} /> : <SwapPart rows={sheet.rows} setup={data.setup} remove={sheet.remove} onDone={done} />}
         </Sheet>
       )}
       {sheet?.kind === 'rotate' && (
         <Sheet title={`${tr('Rotate tires')} · ${data.name}`} onClose={() => setSheet(null)}>
-          <RotateTires
-            bikeId={data.id}
-            setup={data.setup}
-            onDone={(text) => {
-              setSheet(null)
-              toast(text)
-              reload()
-            }}
-          />
-        </Sheet>
-      )}
-      {sheet?.kind === 'spokes' && (
-        <Sheet title={tr('Spokes · {label}', { label: sheet.row.label })} onClose={() => setSheet(null)}>
-          <SpokesForm
-            wheel={sheet.row}
-            onDone={() => {
-              setSheet(null)
-              toast(tr('Spokes added.'))
-              reload()
-            }}
-          />
-        </Sheet>
-      )}
-      {sheet?.kind === 'brokenSpokes' && (
-        <Sheet title={tr('Broken spokes · {label}', { label: sheet.row.label })} onClose={() => setSheet(null)}>
-          <BrokenSpokes wheelId={sheet.row.component_id} info={data.setup.find((r) => r.component_id === sheet.row.component_id)?.spokes ?? sheet.row.spokes!} onChange={reload} />
+          <RotateTires bikeId={data.id} setup={data.setup} onDone={finished} />
         </Sheet>
       )}
       {sheet?.kind === 'retire' && (
@@ -649,100 +597,252 @@ export function BikeDetailPage() {
         </Sheet>
       )}
       {sheet?.kind === 'log' && (
-        <Sheet title={tr('Record maintenance · {name}', { name: data.name })} onClose={() => setSheet(null)}>
-          <LogMaintenance
-            bikeId={data.id}
-            onDone={(msg) => {
-              setSheet(null)
-              toast(msg)
-              reload()
-            }}
-          />
+        <Sheet
+          title={sheet.componentId && sheet.actionCode ? `${meta.actions.find((a) => a.code === sheet.actionCode)?.name ?? ''} · ${data.setup.find((r) => r.component_id === sheet.componentId)?.label ?? ''}` : tr('Record maintenance · {name}', { name: data.name })}
+          subtitle={sheet.componentId ? data.name : undefined}
+          onClose={() => setSheet(null)}
+        >
+          <LogMaintenance bikeId={sheet.componentId ? undefined : data.id} componentId={sheet.componentId} actionCode={sheet.actionCode} tasks={data.queue} onDone={finished} />
         </Sheet>
       )}
     </div>
   )
 }
 
-const isWheel = (r: SetupRow) => r.component_type === 'FRONT_WHEEL' || r.component_type === 'REAR_WHEEL'
-
-// The spokes on a wheel as one part (a set): type, count and lengths (drive / non-drive side on the rear).
-function SpokesForm({ wheel, onDone }: { wheel: SetupRow; onDone: () => void }) {
-  const rear = wheel.component_type === 'REAR_WHEEL'
-  const [f, setF] = useState({ label: tr('Spokes {label}', { label: wheel.label }), model: '', count: '', length: '', drive: '', nondrive: '', nipples: '', at: wheel.spokes?.laced_default ?? wheel.since })
-  const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [opId] = useState(newOpId)
-  const num = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : undefined)
-  async function save() {
-    setErr(null)
-    setBusy(true)
-    try {
-      const specs = Object.fromEntries(
-        Object.entries({ model: f.model.trim() || undefined, count: num(f.count), length_mm: num(f.length), length_drive_mm: num(f.drive), length_non_drive_mm: num(f.nondrive), nipples: f.nipples.trim() || undefined }).filter(([, v]) => v !== undefined),
-      )
-      if (Object.values(specs).some((v) => typeof v === 'number' && Number.isNaN(v))) throw new Error(tr('Count and lengths are numbers, e.g. 24 or 288'))
-      await api.post('/components', { component_type: 'SPOKES', label: f.label, prior_usage: 'UNKNOWN', specs, install: { parent_component_id: wheel.component_id, slot: 'SPOKES', at: f.at } }, opId)
-      onDone()
-    } catch (e) {
-      setErr((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <div className="form">
-      <div className="row">
-        <Field label={tr('Name')}>
-          <input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
-        </Field>
-        <Field label={tr('Spoke model')}>
-          <input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={tr('e.g. Sapim CX-Ray, DT Aerolite')} />
-        </Field>
-      </div>
-      <div className="row">
-        <Field label={tr('Number of spokes')}>
-          <input inputMode="numeric" value={f.count} onChange={(e) => setF({ ...f, count: e.target.value })} placeholder="e.g. 24" />
-        </Field>
-        {rear ? (
-          <>
-            <Field label={tr('Length drive side (mm)')}>
-              <input inputMode="decimal" value={f.drive} onChange={(e) => setF({ ...f, drive: e.target.value })} />
-            </Field>
-            <Field label={tr('Length non-drive side (mm)')}>
-              <input inputMode="decimal" value={f.nondrive} onChange={(e) => setF({ ...f, nondrive: e.target.value })} />
-            </Field>
-          </>
-        ) : (
-          <Field label={tr('Length (mm)')}>
-            <input inputMode="decimal" value={f.length} onChange={(e) => setF({ ...f, length: e.target.value })} />
-          </Field>
-        )}
-      </div>
-      <Field label={tr('Nipples (optional)')}>
-        <input value={f.nipples} onChange={(e) => setF({ ...f, nipples: e.target.value })} placeholder={tr('e.g. alloy, 14 mm')} />
-      </Field>
-      <details className="small">
-        <summary>
-          {tr('In the wheel since')} {f.at ? when(f.at) : '—'} {wheel.spokes?.laced_default && f.at === wheel.spokes.laced_default ? tr('(the day the wheel was bought)') : ''}{tr('. Wheel re-built later?')}
-        </summary>
-        <Field label={tr('On the wheel since')} hint={tr('Only if the wheel was re-laced after you bought it. Broken spokes count from here.')}>
-          <input type="date" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} />
-        </Field>
-      </details>
-      <p className="small muted">{tr('Leave what you don\'t know empty. Spare spokes for repairs go under Inventory → Add spare stock (type Spokes), so a broken spoke can take one from there.')}</p>
-      <FormError error={err} />
-      <div className="form-actions">
-        <button className="btn btn-primary" disabled={busy || !f.label.trim()} onClick={save}>
-          {tr('Add spokes')}
-        </button>
-      </div>
+// The bike's photo, name and key numbers. Full on Overview; on the other sections a compact line (small
+// photo, name, km, what is due) so the content starts high on a phone.
+function BikeHeader({ bike, compact, openIncidents, onRecord, onRestore, menu }: { bike: BikeDetail; compact: boolean; openIncidents: number; onRecord: () => void; onRestore: () => void; menu: ReactNode }) {
+  const q = bike.queue
+  const overdue = q.filter((t) => t.status === 'OVERDUE').length
+  const due = q.filter((t) => t.status === 'DUE' || t.status === 'ATTENTION').length
+  const sub = [[bike.maker, bike.model].filter(Boolean).join(' '), bike.year, bike.groupset && bike.groupset.name !== tr('Groupset') ? bike.groupset.name : null].filter(Boolean).join(' · ')
+  const retired = bike.status === 'RETIRED'
+  const pills = (
+    <div className="garage-status">
+      {retired && <span className="pill pill-neutral">{tr('retired')}</span>}
+      {overdue > 0 && <span className="pill pill-bad">{tr('{n} overdue', { n: overdue })}</span>}
+      {due > 0 && <span className="pill pill-bad">{tr('{n} due', { n: due })}</span>}
+      {openIncidents > 0 && (
+        <span className="pill pill-bad">
+          <Icon name="alert" size={14} /> {trn('{n} open incident', '{n} open incidents', openIncidents)}
+        </span>
+      )}
+      {!retired && overdue + due + openIncidents === 0 && <span className="pill pill-ok">{tr('Nothing due')}</span>}
     </div>
+  )
+  const actions = (
+    <div className="bike-head-actions">
+      {retired ? (
+        <button className="btn btn-primary" onClick={onRestore}>
+          {tr('Restore bike')}
+        </button>
+      ) : (
+        // no floating button (it would cover rows and the bottom bar): in the header, an icon on a phone's compact header
+        <button className={`btn btn-primary ${compact ? 'record-compact' : ''}`} aria-label={tr('Record maintenance')} title={tr('Cleaning, lubing, waxing, charging, checks, bleeds, repairs: anything you did to the bike or a part')} onClick={onRecord}>
+          <Icon name="plus" /> <span className="hide-phone">{tr('Record maintenance')}</span>
+          {!compact && <span className="phone-only">{tr('Record')}</span>}
+        </button>
+      )}
+      {menu}
+    </div>
+  )
+  if (compact)
+    return (
+      <section className="card span-2 bike-head bike-head-compact">
+        <BikePhoto bike={bike} className="bike-thumb" />
+        <div className="bike-head-text">
+          <h1 className="bike-name">{bike.name}</h1>
+          <div className="bike-head-line">
+            <span className="garage-km">{usageText(bike.usage)}</span>
+            {pills}
+          </div>
+        </div>
+        {actions}
+      </section>
+    )
+  return (
+    <section className="card span-2 bike-head">
+      <BikePhoto bike={bike} className="bike-head-photo" />
+      <div className="bike-head-text">
+        <h1 className="bike-name">{bike.name}</h1>
+        {sub && <p className="muted bike-sub">{sub}</p>}
+        <div className="stats bike-stats">
+          <div>
+            <span className="stat">{usageText(bike.usage)}</span>
+            <span className="muted small">{certaintyLabel(bike.usage)}</span>
+          </div>
+          <div>
+            <span className="stat">{bike.usage.ride_count}</span>
+            <span className="muted small">
+              {bike.usage.ride_count === 1 ? tr('ride') : tr('rides')}
+              {(bike.usage.rides_before_start ?? 0) > 0 && tr(' (+{rides_before_start} before tracking, inside the starting km)', { rides_before_start: bike.usage.rides_before_start })}
+            </span>
+          </div>
+          <div>
+            <span className="stat">{bike.usage.hours.toFixed(0)} h</span>
+            <span className="muted small">{tr('ride time')}</span>
+          </div>
+        </div>
+        {pills}
+      </div>
+      {actions}
+    </section>
   )
 }
 
-// A bike created by mistake (nothing recorded on it) is deleted for good; any other bike is retired:
-// hidden from the list, rides and km kept, restorable. Its parts can come off into storage.
+const NOW = ['OVERDUE', 'DUE', 'ATTENTION']
+const BIKE_TASKS = 4
+
+// What this bike needs now, safety items first; the rest of its reminders (soon, snoozed, OK) one tap away.
+function BikeAttention({ bike, reload }: { bike: BikeDetail; reload: () => void }) {
+  const [all, setAll] = useState(false)
+  const now = prioritise(bike.queue.filter((t) => NOW.includes(t.status)))
+  const shown = all ? now : now.slice(0, BIKE_TASKS)
+  return (
+    <Card
+      title={<>{tr('Needs attention')} {now.length > 0 && <span className="count count-bad">{now.length}</span>}</>}
+      className="span-2 needs-attention"
+    >
+      {now.length === 0 ? (
+        <p className="all-clear">
+          <Icon name="check" /> {tr('Nothing due on this bike right now.')}
+        </p>
+      ) : (
+        <TaskList tasks={shown} onChange={reload} oneBike />
+      )}
+      {now.length > BIKE_TASKS && !all && (
+        <button type="button" className="linklike more-link" onClick={() => setAll(true)}>
+          {tr('Show all {n}', { n: now.length })} <Icon name="chevronDown" size={16} />
+        </button>
+      )}
+      <details className="task-group" data-group="all-reminders">
+        <summary>
+          <strong>{tr('All reminders of this bike')}</strong>
+          <span className="muted small">{trn('{n} reminder', '{n} reminders', bike.queue.length)}</span>
+        </summary>
+        {bike.queue.length === 0 ? <Empty title={tr('No rules apply to the installed parts yet.')} /> : <GroupedTasks tasks={bike.queue} onChange={reload} nothingDue={null} oneBike />}
+      </details>
+    </Card>
+  )
+}
+
+// The chain on the bike at a glance with its routine jobs one tap away. Rotation (several chains) is managed
+// on Components → Chain rotation; the chain's own page has its full history.
+function ChainSummary({ bikeId, refresh, onRecord, onRotation }: { bikeId: number; refresh: unknown; onRecord: (componentId: number, actionCode: string) => void; onRotation: () => void }) {
+  const { meta } = useApp()
+  const { data, reload } = useApi<ChainRotationData>(`/bikes/${bikeId}/chains`)
+  useEffect(() => {
+    reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh])
+  const c = data?.chains.find((x) => x.component_id === data.on)
+  if (!data || !c) return null
+  const ws = c.wax_status
+  const u = ws ? urgency(ws) : null
+  const quick = ['WAX_HOT', 'WAX_LIQUID', 'CHAIN_MEASURE_WEAR'].map((code) => meta.actions.find((a) => a.code === code)).filter((a): a is NonNullable<typeof a> => !!a)
+  const ready = data.chains.filter((x) => x.state === 'READY_TO_INSTALL' && x.component_id !== data.on).length
+  return (
+    <Card
+      title={
+        <>
+          {tr('Chain')} <span className="muted small">{c.label}</span>
+        </>
+      }
+      className="chain-card"
+      actions={<Link to={`/inventory/${c.component_id}`}>{tr('Open chain')}</Link>}
+    >
+      <div className="chain-stats">
+        <div>
+          <span className="stat">{c.km_since_hot_wax !== null ? km(c.km_since_hot_wax, 0) : '—'}</span>
+          <span className="muted small">{c.km_since_hot_wax !== null ? tr('since hot wax') : tr('no hot wax yet')}</span>
+        </div>
+        <div>
+          <span className="stat">{c.last_wear?.value != null ? `${c.last_wear.value.toLocaleString(locale)} ${c.last_wear.unit ?? ''}` : '—'}</span>
+          <span className="muted small">{c.last_wear ? tr('wear on {date}', { date: when(c.last_wear.date) }) : tr('wear not measured')}</span>
+        </div>
+        <div>
+          <span className="stat">{km(c.lifetime_km, 0)}</span>
+          <span className="muted small">{trn('lifetime · {n} wax cycle', 'lifetime · {n} wax cycles', c.wax_cycles)}</span>
+        </div>
+      </div>
+      {u && ws && ws.status !== 'OK' && <p className={`chain-urgency urg-${u.tone}`}>{ws.name}: {u.text}</p>}
+      <div className="chips">
+        {quick.map((a) => (
+          <button key={a.code} type="button" className="btn" onClick={() => onRecord(c.component_id, a.code)}>
+            {a.code === 'WAX_HOT' && <Icon name="droplet" size={16} />} {a.name}
+          </button>
+        ))}
+      </div>
+      {data.chains.length > 1 && (
+        <button type="button" className="linklike more-link" onClick={onRotation}>
+          {trn('Chain rotation: {n} chain', 'Chain rotation: {n} chains', data.chains.length)}
+          {ready > 0 ? ` · ${trn('{n} waxed and ready', '{n} waxed and ready', ready)}` : ''} <Icon name="chevronRight" size={16} />
+        </button>
+      )}
+    </Card>
+  )
+}
+
+// One tile per part group with what its parts need; a tap opens Components.
+function GroupTiles({ bike, onOpen, onAttention }: { bike: BikeDetail; onOpen: () => void; onAttention: () => void }) {
+  const { meta } = useApp()
+  const placed = placeRows(bike.setup, meta.component_types)
+  const status = partStatus(bike.queue)
+  const groups = PART_GROUPS.filter(([g]) => placed[g].length > 0)
+  if (!groups.length) return null
+  const anyWork = bike.setup.some((r) => NEEDS_WORK.includes(status.get(r.component_id) ?? 'OK'))
+  return (
+    <Card title={tr('Components')} className="group-tiles-card" actions={<button className="linklike small" onClick={onOpen}>{trn('All {n} part', 'All {n} parts', bike.setup.length)}</button>}>
+      <div className="group-tiles">
+        {groups.map(([g, label]) => {
+          const c = groupCounts(placed[g], status)
+          const pills = groupPills(c)
+          return (
+            <button key={g} type="button" className="group-tile" onClick={c.overdue || c.due || c.soon ? onAttention : onOpen}>
+              <strong>{label}</strong>
+              <span className="muted small">{trn('{n} part', '{n} parts', c.parts)}</span>
+              <span className="garage-status">
+                {pills.length ? pills.map((p) => <span key={p.text} className={`pill pill-${p.tone}`}>{p.text}</span>) : <span className="muted small">{tr('no reminders')}</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {anyWork && (
+        <button type="button" className="linklike more-link" onClick={onAttention}>
+          {tr('Parts that need work')} <Icon name="chevronRight" size={16} />
+        </button>
+      )}
+    </Card>
+  )
+}
+
+// The last few things done to the bike; the full log is under Service history.
+function RecentWork({ events, onAll }: { events: EventRow[]; onAll: () => void }) {
+  const rows = events.filter((e) => !e.voided).slice(0, 4)
+  return (
+    <Card title={tr('Recently done')} className="recent-work" actions={events.length > 0 && <button className="linklike small" onClick={onAll}>{tr('Service history')}</button>}>
+      {rows.length === 0 ? (
+        <p className="small muted">{tr('No work recorded yet.')}</p>
+      ) : (
+        <ul className="list recent-list">
+          {rows.map((e) => (
+            <li key={e.id}>
+              <span className="muted small recent-date">{dayShort(e.performed_at, e.date_only)}</span>
+              <span>
+                {e.action}
+                {e.component && <span className="muted"> · {e.component}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+const isWheel = (r: SetupRow) => r.component_type === 'FRONT_WHEEL' || r.component_type === 'REAR_WHEEL'
+
 function RetireBike({ bike, onRetired }: { bike: BikeDetail; onRetired: () => void }) {
   const nav = useNavigate()
   const { toast } = useApp()
@@ -889,98 +989,49 @@ const bareOf = (setup: SetupRow[], type = 'TIRE') => setup.filter((w) => isWheel
 // wheels without a recorded inner tube (Dirk rides tubes; tubeless wheels need none)
 const tubelessOf = (setup: SetupRow[]) => bareOf(setup, 'INNER_TUBE').filter((w) => w.tire_setup !== 'TUBELESS' && w.tire_setup !== 'TUBULAR')
 
-function ManageParts({ setup, onSwap, onRotate, onRemove, onInstall, onWheelset, onReplaceGroupset, onInstallTire, onInstallTube }: { setup: SetupRow[]; onSwap: (title: string, rows: SetupRow[], tube?: boolean) => void; onRotate: () => void; onRemove: (rows: SetupRow[]) => void; onInstall: () => void; onWheelset: () => void; onReplaceGroupset: () => void; onInstallTire: () => void; onInstallTube: () => void }) {
+// One "Change parts" menu for the bike (Phase 3): swaps, installs, removals and groupset work, which used to be
+// a card of buttons. Every action and form is the same as before; an item that cannot apply is shown
+// disabled with the reason.
+function ChangePartsMenu({ setup, hasGroupset, onSwap, onRotate, onRemove, onInstall, onWheelset, onReplaceGroupset, onAddGroupset, onInstallTire, onInstallTube }: { setup: SetupRow[]; hasGroupset: boolean; onSwap: (title: string, rows: SetupRow[], tube?: boolean) => void; onRotate: () => void; onRemove: (rows: SetupRow[]) => void; onInstall: () => void; onWheelset: () => void; onReplaceGroupset: () => void; onAddGroupset: () => void; onInstallTire: () => void; onInstallTube: () => void }) {
   const { meta } = useApp()
-  // same grouping as Installed now: drivetrain, brakes, controls and the Di2 / AXS battery
+  // drivetrain, brakes, controls and the Di2 / AXS battery
   const groupsetParts = setup.filter((r) => r.component_type === 'BATTERY' || CATEGORY_GROUP[meta.component_types.find((t) => t.code === r.component_type)?.category ?? ''] === 'GROUPSET')
   const of = (t: string) => setup.filter((r) => r.component_type === t)
   const wheelsets = of('WHEELSET')
   const looseWheels = setup.filter((r) => r.depth === 0 && isWheel(r))
   const bareWheels = bareOf(setup)
   const noTube = tubelessOf(setup)
-  // [key, button, sheet title, parts to pick from, why disabled]; the key (not the translated text) picks the form
-  const swaps: [string, string, string, SetupRow[], string][] = [
-    ['chain', tr('Swap chain'), tr('Swap chain'), of('CHAIN'), tr('No chain installed')],
-    wheelsets.length > 0
-      ? ['wheelset', tr('Swap wheelset'), tr('Swap wheelset'), wheelsets, '']
-      : ['wheels', tr('Swap wheels'), tr('Swap a wheel'), setup.filter(isWheel), tr('No wheels installed')],
-    ['tire', tr('Swap tire'), tr('Swap a tire'), of('TIRE'), tr('No tires installed')],
-    ['tube', tr('Swap tube'), tr('Swap tube'), [], ''],
-    ['other', tr('Swap another part'), tr('Swap a part'), setup, tr('Nothing installed yet')],
-  ]
-  // tires on wheels: front → rear with a new one on the front (or the other way) in one step
   const tiredWheels = setup.filter((r) => isWheel(r) && setup.some((t) => t.component_type === 'TIRE' && t.parent_component_id === r.component_id))
   const canRotate = setup.some((r) => r.component_type === 'FRONT_WHEEL') && setup.some((r) => r.component_type === 'REAR_WHEEL') && tiredWheels.length > 0
+  const item = (label: string, onClick: () => void, off?: string | false, title?: string) => (
+    <button type="button" role="menuitem" disabled={!!off} title={off || title || undefined} onClick={onClick}>
+      {label}
+      {off && <span className="menu-why">{off}</span>}
+    </button>
+  )
   return (
-    <Card title={tr('Manage parts')} className="span-2">
-      <div className="manage-parts">
-        <div>
-          <h3 className="small muted">{tr('Change parts')}</h3>
-          <div className="chips">
-            {swaps.map(([key, label, title, rows, none]) =>
-              key === 'tire' && rows.length === 0 && bareWheels.length > 0 ? (
-                <button key={key} className="btn" onClick={onInstallTire}>
-                  {tr('Install a tire')}
-                </button>
-              ) : (
-                <button key={key} className="btn" disabled={rows.length === 0 && key !== 'tube'} title={rows.length === 0 ? none || undefined : undefined} onClick={() => onSwap(title, rows, key === 'tube')}>
-                  {label}
-                </button>
-              ),
-            )}
-            <button className="btn" disabled={!canRotate} title={canRotate ? tr('Move a tire to the other wheel, take the tire there off and put a new one on, in one step') : tr('Needs a front and a rear wheel with a tire')} onClick={onRotate}>
-              {tr('Rotate tires')}
-            </button>
-          </div>
-        </div>
-        <div>
-          <h3 className="small muted">{tr('Groupset')}</h3>
-          <div className="chips">
-            <button className="btn" disabled={groupsetParts.length === 0} title={groupsetParts.length === 0 ? tr('No groupset parts on this bike') : tr('Change one part, e.g. an Ultegra crankset for a Dura-Ace one')} onClick={() => onSwap(tr('Change a groupset part'), groupsetParts)}>
-              {tr('Change a groupset part')}
-            </button>
-            <button className="btn" disabled={groupsetParts.length === 0} title={tr('Put a different groupset on: the old parts come off and keep their km')} onClick={onReplaceGroupset}>
-              {tr('Replace whole groupset')}
-            </button>
-          </div>
-        </div>
-        <div>
-          <h3 className="small muted">{tr('Add parts')}</h3>
-          <div className="chips">
-            <button className="btn" onClick={onInstall}>
-              {tr('Install a part')}
-            </button>
-            {bareWheels.length > 0 && (
-              <button className="btn" onClick={onInstallTire} title={tr('No tire on {join}', { join: bareWheels.map((w) => w.label).join(tr(' and ')) })}>
-                {tr('Install a tire')}
-              </button>
-            )}
-            {noTube.length > 0 && (
-              <button className="btn" onClick={onInstallTube} title={tr('No inner tube recorded on {join}. Once it is in, its km count.', { join: noTube.map((w) => w.label).join(tr(' and ')) })}>
-                {tr('Install an inner tube')}
-              </button>
-            )}
-            {looseWheels.length > 0 && (
-              <button className="btn" onClick={onWheelset}>
-                {tr('Group wheels into a wheelset')}
-              </button>
-            )}
-          </div>
-        </div>
-        <div>
-          <h3 className="small muted">{tr('Remove parts')}</h3>
-          <div className="chips">
-            <button className="btn" disabled={setup.length === 0} title={setup.length === 0 ? tr('Nothing installed yet') : tr('Take a part off without putting another one on')} onClick={() => onRemove(setup)}>
-              {tr('Remove a part')}
-            </button>
-          </div>
-        </div>
-      </div>
-      <p className="small muted">
-        {tr('A swap takes a stored spare, one from stock or a new item, and the old part keeps its km for next time.')}
-        {wheelsets.length === 0 && looseWheels.length > 0 && tr(' Wheels swap one at a time; group them into a wheelset to swap both in one go.')} {tr('To change one particular part, you can also click it under Installed now.')}
-      </p>
-    </Card>
+    <MoreMenu label={tr('Change parts')} text={tr('Change parts')} className="change-parts">
+      <span className="menu-head">{tr('Add parts')}</span>
+      {item(tr('Install a part'), onInstall)}
+      {bareWheels.length > 0 && item(tr('Install a tire'), onInstallTire, false, tr('No tire on {join}', { join: bareWheels.map((w) => w.label).join(tr(' and ')) }))}
+      {noTube.length > 0 && item(tr('Install an inner tube'), onInstallTube, false, tr('No inner tube recorded on {join}. Once it is in, its km count.', { join: noTube.map((w) => w.label).join(tr(' and ')) }))}
+      {!hasGroupset && item(tr('Add groupset'), onAddGroupset, false, tr('Set up the bike: all parts of a groupset template in one go'))}
+      <span className="menu-head">{tr('Swap')}</span>
+      {item(tr('Swap chain'), () => onSwap(tr('Swap chain'), of('CHAIN')), of('CHAIN').length === 0 && tr('No chain installed'))}
+      {wheelsets.length > 0
+        ? item(tr('Swap wheelset'), () => onSwap(tr('Swap wheelset'), wheelsets))
+        : item(tr('Swap wheels'), () => onSwap(tr('Swap a wheel'), setup.filter(isWheel)), setup.filter(isWheel).length === 0 && tr('No wheels installed'))}
+      {item(tr('Swap tire'), () => onSwap(tr('Swap a tire'), of('TIRE')), of('TIRE').length === 0 && tr('No tires installed'))}
+      {item(tr('Swap tube'), () => onSwap(tr('Swap tube'), [], true))}
+      {item(tr('Rotate tires'), onRotate, !canRotate && tr('Needs a front and a rear wheel with a tire'), tr('Move a tire to the other wheel, take the tire there off and put a new one on, in one step'))}
+      {item(tr('Swap another part'), () => onSwap(tr('Swap a part'), setup), setup.length === 0 && tr('Nothing installed yet'))}
+      <span className="menu-head">{tr('Groupset')}</span>
+      {item(tr('Change a groupset part'), () => onSwap(tr('Change a groupset part'), groupsetParts), groupsetParts.length === 0 && tr('No groupset parts on this bike'), tr('Change one part, e.g. an Ultegra crankset for a Dura-Ace one'))}
+      {item(tr('Replace whole groupset'), onReplaceGroupset, groupsetParts.length === 0 && tr('No groupset parts on this bike'), tr('Put a different groupset on: the old parts come off and keep their km'))}
+      {looseWheels.length > 0 && item(tr('Group wheels into a wheelset'), onWheelset)}
+      <span className="menu-sep" />
+      {item(tr('Remove a part'), () => onRemove(setup), setup.length === 0 && tr('Nothing installed yet'), tr('Take a part off without putting another one on'))}
+    </MoreMenu>
   )
 }
 
@@ -1087,32 +1138,6 @@ function BikeRides({ bikeId, onChanged }: { bikeId: number; onChanged: () => voi
 
 // Service status: what needs doing first; reminders that need a first entry and those that are fine fold away.
 
-function ServiceStatus({ tasks, reload, bikeId }: { tasks: Task[]; reload: () => void; bikeId: number }) {
-  return (
-    <Card title={tr('Service status')} className="span-2" actions={<Link to={`/todo?bike=${bikeId}`}>{tr('Print to-do list')}</Link>}>
-      {tasks.length === 0 ? <Empty title={tr('No rules apply to the installed parts yet.')} /> : <GroupedTasks tasks={tasks} onChange={reload} />}
-    </Card>
-  )
-}
-
-// "Installed now" in groups (groupset, wheels, cockpit ...): one line each, unfolded with the triangle.
-// A part mounted on another part (tire on a wheel) stays with the part it is mounted on.
-const SETUP_GROUPS: [string, string][] = [
-  ['GROUPSET', tr('Groupset')],
-  ['WHEELS', tr('Wheels and tires')],
-  ['COCKPIT', tr('Cockpit')],
-  ['CONTACT', tr('Contact points')],
-  ['FRAME', tr('Frame')],
-  ['ELECTRONICS', tr('Electronics')],
-  ['OTHER', tr('Other')],
-]
-// inside the groupset: one branch per area (catalog categories)
-const GROUPSET_SUBS: [string, string][] = [
-  [tr('Drivetrain'), tr('Drivetrain')],
-  [tr('Controls'), tr('Shifting and controls')],
-  [tr('Brakes'), tr('Brakes')],
-  ['OTHER', tr('Other')],
-]
 const CATEGORY_GROUP: Record<string, string> = {
   Drivetrain: 'GROUPSET',
   Brakes: 'GROUPSET',
@@ -1122,147 +1147,6 @@ const CATEGORY_GROUP: Record<string, string> = {
   'Contact points': 'CONTACT',
   Frame: 'FRAME',
   Electronics: 'ELECTRONICS',
-}
-
-// One line under each wheel: its spokes (type, count, lengths) and the broken spokes since it was laced.
-function SpokeLine({ row, onAdd, onBroken }: { row: SetupRow; onAdd: () => void; onBroken: () => void }) {
-  const sp = row.spokes
-  if (!sp) return null
-  const s = sp.specs
-  const lengths = row.component_type === 'REAR_WHEEL' && (s.length_drive_mm || s.length_non_drive_mm)
-    ? tr('{x} mm drive side / {x2} mm non-drive', { x: s.length_drive_mm ?? '?', x2: s.length_non_drive_mm ?? '?' })
-    : s.length_mm
-      ? `${s.length_mm} mm`
-      : null
-  const what = [s.count ? `${s.count} ×` : null, s.model ?? sp.product ?? sp.label, lengths].filter(Boolean).join(' ')
-  return (
-    <span className="spoke-line small">
-      {tr('Spokes:')}{' '}
-      {sp.component_id ? (
-        <>
-          <Link to={`/inventory/${sp.component_id}`}>{what}</Link>
-          {sp.from_product.length > 0 && <span className="muted"> {tr('(from product data, check)')}</span>}
-        </>
-      ) : (
-        <>
-          <span className="muted">{tr('not recorded')}</span>{' '}
-          <button className="btn btn-small" onClick={onAdd}>
-            {tr('Add spokes')}
-          </button>
-        </>
-      )}{' '}
-      <SpokeCount sp={sp} />{' '}
-      <button className="btn btn-small" onClick={onBroken}>
-        {tr('Broken spoke…')}
-      </button>
-    </span>
-  )
-}
-
-function SetupGroups({ setup, groupset, bikeId, onChange, reload, onAddSpokes, onBrokenSpoke, onInstallTire, onInstallTube }: { setup: SetupRow[]; groupset: GroupsetSummary | null; bikeId: number; onChange: (row: SetupRow) => void; reload: () => void; onAddSpokes: (row: SetupRow) => void; onBrokenSpoke: (row: SetupRow) => void; onInstallTire: (wheel: SetupRow) => void; onInstallTube: (wheel: SetupRow) => void }) {
-  const bare = new Set(bareOf(setup).map((w) => w.component_id))
-  const noTube = new Set(tubelessOf(setup).map((w) => w.component_id))
-  const { meta } = useApp()
-  const groupOf = (type: string) => {
-    if (type === 'BATTERY') return 'GROUPSET' // Di2 / AXS battery belongs to the shifting
-    const cat = meta.component_types.find((t) => t.code === type)?.category ?? ''
-    return CATEGORY_GROUP[cat] ?? 'OTHER'
-  }
-  const groups: Record<string, SetupRow[]> = {}
-  let current = 'OTHER'
-  for (const s of setup) {
-    if (s.depth === 0) current = groupOf(s.component_type)
-    ;(groups[current] ??= []).push(s)
-  }
-  // groupset parts by area (a part mounted on another stays with it, e.g. chainrings under the crankset)
-  const subs: Record<string, SetupRow[]> = {}
-  let sub = 'OTHER'
-  for (const s of groups.GROUPSET ?? []) {
-    if (s.depth === 0) sub = s.component_type === 'BATTERY' ? tr('Controls') : (meta.component_types.find((t) => t.code === s.component_type)?.category ?? 'OTHER')
-    ;(subs[sub] ??= []).push(s)
-  }
-  const row = (s: SetupRow) => (
-    <li key={s.installation_id} style={{ paddingLeft: `${s.depth * 1.2}rem` }}>
-      <span className="muted small">{slotName(s.slot)}</span>
-      <Link to={`/inventory/${s.component_id}`}>{s.label}</Link>
-      <span className="muted small">{tr('since')} {when(s.since)}</span>
-      {(s.component_type === 'FRONT_WHEEL' || s.component_type === 'REAR_WHEEL') && <TireSetupSelect wheelId={s.component_id} value={s.tire_setup} onSaved={reload} />}
-      {s.component_type === 'TIRE' && <PressureNote tireId={s.component_id} value={s.pressure_note} onSaved={reload} />}
-      <button className="btn btn-small" onClick={() => onChange(s)}>
-        {tr('Change')}
-      </button>
-      {bare.has(s.component_id) && (
-        <button className="btn btn-small" onClick={() => onInstallTire(s)}>
-          {tr('Install a tire')}
-        </button>
-      )}
-      {noTube.has(s.component_id) && (
-        <button className="btn btn-small" onClick={() => onInstallTube(s)}>
-          {tr('Install a tube')}
-        </button>
-      )}
-      {s.spokes && <SpokeLine row={s} onAdd={() => onAddSpokes(s)} onBroken={() => onBrokenSpoke(s)} />}
-    </li>
-  )
-  return (
-    <div className="setup-groups">
-      {SETUP_GROUPS.filter(([k]) => groups[k]?.length).map(([k, label]) => {
-        const rows = groups[k]
-        const top = rows.filter((r) => r.depth === 0).map((r) => r.label)
-        return (
-          <details key={k} className="setup-group" data-group={k}>
-            {k === 'GROUPSET' && groupset ? (
-              // same shape as the other groups (Dirk 2026-11-01): "Groupset 17 parts · Shimano Ultegra Di2 …", no link here
-              <summary>
-                <strong>{label}</strong>
-                <span className="muted small">
-                  {trn('{n} part', '{n} parts', groupset.parts)}
-                  {groupset.name !== tr('Groupset') ? ` · ${groupset.name}` : ''}
-                </span>
-              </summary>
-            ) : (
-              <summary>
-                <strong>{label}</strong>
-                <span className="muted small">
-                  {trn('{n} part', '{n} parts', rows.length)} · {top.slice(0, 3).join(', ')}
-                  {top.length > 3 ? ', …' : ''}
-                </span>
-              </summary>
-            )}
-            {k === 'GROUPSET' ? (
-              // the groupset as a tree, like a wheelset: drivetrain, brakes, shifting, each with its parts
-              <div className="setup-tree">
-                {GROUPSET_SUBS.filter(([sk]) => subs[sk]?.length).map(([sk, sl]) => (
-                  <details key={sk} className="setup-sub" data-sub={sk}>
-                    <summary>
-                      <strong>{sl}</strong>{' '}
-                      <span className="muted small">
-                        {trn('{n} part', '{n} parts', subs[sk].length)} ·{' '}
-                        {subs[sk]
-                          .filter((r) => r.depth === 0)
-                          .slice(0, 3)
-                          .map((r) => r.label)
-                          .join(', ')}
-                        {subs[sk].filter((r) => r.depth === 0).length > 3 ? ', …' : ''}
-                      </span>
-                    </summary>
-                    <ul className="list setup">{subs[sk].map(row)}</ul>
-                  </details>
-                ))}
-                {groupset && (
-                  <p className="small">
-                    <Link to={`/bikes/${bikeId}/groupset`}>{tr('Groupset page')}</Link> <span className="muted">{tr('(km, tasks and history of the whole groupset)')}</span>
-                  </p>
-                )}
-              </div>
-            ) : (
-              <ul className="list setup">{rows.map(row)}</ul>
-            )}
-          </details>
-        )
-      })}
-    </div>
-  )
 }
 
 const COST_KIND: Record<string, string> = { PART: 'part', BUNDLE: 'bundle', STOCK: tr('from stock'), SERVICE: 'service' }

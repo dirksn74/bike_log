@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { versionProblem } from './version'
-import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import Breadcrumbs from './components/Breadcrumbs'
+import { useRoot } from './crumbs'
 import { ConfirmHost, ErrorBox, Icon, Loading } from './components/ui'
 import type { IconName } from './components/ui/Icon'
 import { Ctx } from './context'
@@ -28,15 +29,37 @@ const NAV: [string, string, IconName][] = [
   ['/inventory', tr('Inventory'), 'inventory'],
 ]
 
-function sectionOf(pathname: string): string {
+// The main section a page belongs to. A part page is shared: opened from a bike (its trail starts at Bikes)
+// it belongs to Bikes, otherwise to Inventory (Dirk 2026-12-07).
+function sectionPath(pathname: string, root: string): string {
+  if (pathname.startsWith('/settings')) return '/settings'
+  if (/^\/inventory\/\d+/.test(pathname) && root === '/bikes') return '/bikes'
+  const hit = NAV.filter(([to]) => to !== '/' && pathname.startsWith(to))[0]
+  return hit ? hit[0] : '/'
+}
+
+function sectionOf(pathname: string, root: string): string {
   if (pathname.startsWith('/settings')) return tr('Settings')
   if (pathname.startsWith('/todo')) return tr('To-do list')
-  const hit = NAV.filter(([to]) => to !== '/' && pathname.startsWith(to))[0]
-  return hit ? hit[1] : tr('Home')
+  const at = sectionPath(pathname, root)
+  return NAV.find(([to]) => to === at)?.[1] ?? tr('Home')
+}
+
+// A new page starts at the top; going back (browser back, a crumb) leaves the scroll alone so a list can put
+// you back where you were (the bike's Components list does).
+function ScrollReset() {
+  const { pathname } = useLocation()
+  const how = useNavigationType()
+  useEffect(() => {
+    if (how === 'PUSH') window.scrollTo(0, 0)
+  }, [pathname, how])
+  return null
 }
 
 function TopBar() {
   const { pathname } = useLocation()
+  const root = useRoot()
+  const at = sectionPath(pathname, root)
   return (
     <header className="topbar">
       <div className="topbar-inner">
@@ -45,11 +68,11 @@ function TopBar() {
           <span className="brand-name">{tr('Bike Log')}</span>
         </Link>
         <span className="topbar-section" aria-hidden>
-          {sectionOf(pathname)}
+          {sectionOf(pathname, root)}
         </span>
         <nav className="topnav" aria-label={tr('Main')}>
           {NAV.map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}>
+            <NavLink key={to} to={to} end={to === '/'} aria-current={at === to ? 'page' : undefined} className={() => `navlink ${at === to ? 'active' : ''}`}>
               {label}
             </NavLink>
           ))}
@@ -64,10 +87,12 @@ function TopBar() {
 }
 
 function BottomBar() {
+  const { pathname } = useLocation()
+  const at = sectionPath(pathname, useRoot())
   return (
     <nav className="bottombar" aria-label={tr('Main')}>
       {NAV.map(([to, label, icon]) => (
-        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `bottomlink ${isActive ? 'active' : ''}`}>
+        <NavLink key={to} to={to} end={to === '/'} aria-current={at === to ? 'page' : undefined} className={() => `bottomlink ${at === to ? 'active' : ''}`}>
           <Icon name={icon} size={22} />
           <span>{label}</span>
         </NavLink>
@@ -132,6 +157,7 @@ export default function App() {
                 </span>
               </div>
             )}
+            <ScrollReset />
             <Breadcrumbs />
             <Routes>
               <Route path="/" element={<OverviewPage />} />

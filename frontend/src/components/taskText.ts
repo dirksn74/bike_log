@@ -10,7 +10,12 @@ export function urgency(t: Task): { text: string; tone: 'bad' | 'warn' } | null 
   if (!['OVERDUE', 'DUE', 'DUE_SOON', 'ATTENTION'].includes(t.status)) return null
   if (r !== null && r !== undefined && r < 0) return { text: tr('{km} overdue', { km: (t.km_at_least ? '≥ ' : '') + whole(r) }), tone: 'bad' }
   if (d !== null && d !== undefined && d < 0) return { text: trn('{n} day overdue', '{n} days overdue', -d), tone: 'bad' }
-  if (t.status === 'OVERDUE' || t.status === 'DUE') return { text: tr('due now'), tone: t.status === 'OVERDUE' ? 'bad' : 'warn' }
+  // a window rule (top-up 250–300 km after hot wax) past its window: say by how much, like the other rules
+  const w = t.window_max_km, u = t.used_km
+  if (t.status === 'OVERDUE' && w != null && u != null && u > w) return { text: tr('{km} overdue', { km: whole(u - w) }), tone: 'bad' }
+  // "Overdue" badge and "due now" in one row read as two answers (Dirk 2026-12-07): the line follows the status
+  if (t.status === 'OVERDUE') return { text: tr('overdue'), tone: 'bad' }
+  if (t.status === 'DUE') return { text: tr('due now'), tone: 'warn' }
   if (t.status === 'ATTENTION' || isSafety(t)) return { text: safetyText(t), tone: 'bad' }
   if (t.status !== 'DUE_SOON') return null
   const parts: string[] = []
@@ -43,6 +48,10 @@ export function safetyText(t: Task): string {
 
 /** The measurement behind the urgency, e.g. "1,197 of 1,000 km"; empty when the rule has no km interval. */
 export function measurement(t: Task): string {
+  if (t.used_km != null && t.window_max_km != null && !t.interval_km) {
+    const lo = t.window_min_km != null ? `${Math.round(t.window_min_km).toLocaleString(locale)}–` : ''
+    return tr('{used} of {interval}', { used: Math.round(t.used_km).toLocaleString(locale), interval: lo + km(t.window_max_km, 0) })
+  }
   if (t.used_km === null || t.used_km === undefined || !t.interval_km) return ''
   const used = Math.round(t.used_km).toLocaleString(locale)
   return tr('{used} of {interval}', { used: (t.km_at_least ? '≥ ' : '') + used, interval: km(t.interval_km, 0) })

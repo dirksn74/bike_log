@@ -966,3 +966,39 @@ you disagree. Dates are 2026-10-24 unless noted.
     (desktop/tablet chips + bike picker; ≤ 760 px one button + Sheet). Rides list up to 1024 px
     (`useMedia`), table above. Bulk bike picker starts at "Choose a bike…" with "— no bike —" as an explicit
     choice. Bike detail opened from a main page gets the trail Bikes › bike (crumbs.ts).
+
+159. **UX redesign phase 3, bike workspace and part pages** (Dirk 2026-12-06 wireframe approval with
+    refinements). Frontend only, no API or data change. Bike tabs: overview, components, rides, history, costs
+    (crumbs.ts `BIKE_TABS`, `bikeTab()` maps old `incidents`→rides, `maintenance`/`timeline`→history,
+    unknown → overview). Full hero only on Overview, compact header elsewhere; no floating Record button (it
+    would cover list rows), Record maintenance lives in the header (icon button on a phone). Part groups are
+    display only (components/bikeParts.ts `PART_GROUPS`/`groupOfType`; BATTERY and DI2 parts → Shifting and
+    electronics); a group's status is the worst status of its parts from the bike queue (OVERDUE, DUE,
+    ATTENTION, DUE_SOON, INSUFFICIENT_INFO, SNOOZED), never a score. Folded groups and scroll are kept in
+    sessionStorage `bike-parts-{id}`; App.tsx scrolls to the top on a forward navigation. The log sheet's
+    preview lists the part's open reminders for the chosen job (from service_status); the reset itself is
+    still the backend's. Replace uses the existing `?dry_run=true` for its live "What happens". Spokes (Add
+    spokes, Broken spoke…) and the tire pressure note moved from the bike page rows to the wheel / tire
+    page. No new safety classes: safety = existing ATTENTION status / `ATTENTION_*` rules (DECISIONS 158).
+
+160. **Phase 3 finishing and Phase 4 Record maintenance** (Dirk 2026-12-07). Frontend only. Breadcrumb
+    "home" of an installed part = its bike's Components (crumbs.ts `setHome`, used only when the page was
+    opened without a trail). Chain rotation order is display only (on, READY_TO_INSTALL, rest). German
+    "Install" = "Montieren" everywhere. Reminder line for OVERDUE says "overdue"; CYCLE_WINDOW rules show km
+    past `window_max_km` and "used of min–max km" (Task gets optional `window_min_km`/`window_max_km`, already
+    sent by the API). Record maintenance: suggestions = action codes counted in the bike's (or part's) events,
+    then `quick` actions, max 6, due ones excluded; All actions = search + groups by `ActionDef.kind`.
+    Required in the UI only (the API is unchanged): INSPECT actions with an outcome list need an outcome;
+    MEASURE actions need a numeric value. Save label by kind (`saveLabel`). Service history Edit/Delete in a
+    per-entry MoreMenu.
+
+161. **Phase 4 finishing** (Dirk 2026-12-07 09:56). Frontend only. (a) The active main section on a part
+   page follows the first step of the breadcrumb trail (`setRoot` in crumbs.ts), so the same `/inventory/:id`
+   page shows Bikes or Inventory as context; no new route. (b) Sheets are a flex column: header and footer
+   fixed, body scrolls (`min-height:0; overflow-y:auto`), height capped by `100dvh`; the viewport uses
+   `interactive-widget=resizes-content` so an open phone keyboard shrinks the sheet instead of covering the
+   buttons. (c) The Replace preview ignores late answers (sequence number) and shows a calculating state.
+   (d) ISO dates inside backend sentences are reformatted on screen by `datesIn` (display only; the backend
+   text and the API stay unchanged). (e) One inspection result for several ticked parts is kept; the dialog
+   says so instead of offering per-part results.
+

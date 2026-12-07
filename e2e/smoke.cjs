@@ -18,7 +18,19 @@ function check(name, ok, info = '') {
 // is then hidden; the footer button shows the same label and carries it as title). Other buttons are
 // clicked where they are.
 async function sheetButton(page, name, scope = page.locator('.sheet')) {
-  await scope.getByRole('button', { name, exact: true })
+  // Phase 3: save buttons name the action ("Save hot wax"); 'Save' finds those too
+  if (name === 'Save') name = /^Save\b/
+  // Record maintenance (Phase 4) shows only due and suggested jobs; any other is found under "All actions"
+  await page.waitForFunction(() => { const s = document.querySelector('.sheet'); return !s || !s.querySelector('.state-loading') }, null, { timeout: 8000 }).catch(() => {})
+  if (typeof name === 'string' && (await scope.locator('.log-pick').count())) {
+    if (!(await scope.locator('.log-pick').getByRole('button', { name, exact: true }).count())) {
+      if (!(await scope.locator('.log-all').count())) await scope.locator('.log-all-toggle').click()
+      await scope.getByLabel('Find an action').fill(name)
+      return scope.locator('.log-all .action-list').getByRole('button', { name, exact: true }).click()
+    }
+    return scope.locator('.log-pick').getByRole('button', { name, exact: true }).first().click()
+  }
+  await scope.getByRole('button', { name, exact: typeof name === 'string' })
     .or(page.locator('.sheet-foot .sheet-ok').and(page.getByTitle(name, { exact: typeof name === 'string' })))
     .first().click()
 }
@@ -52,6 +64,8 @@ async function closeIncident(scope, row, choice, before = async () => {}) {
 
 // shop dropdown: pick a shop used before, or "New shop…" and type it
 async function pickShop(page, label, name) {
+  // the log sheet folds the optional fields under "More details" (Phase 3)
+  await page.locator('.sheet details.log-more').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
   const sel = page.locator('.sheet').getByLabel(label, { exact: true })
   await sel.locator('option').first().waitFor({ state: 'attached' })
   const have = await sel.locator('option').allInnerTexts()
@@ -68,44 +82,61 @@ async function saveNewPart(page, label) {
   await page.goto(BASE + `#/inventory/${id}`)
 }
 
-// bike page: "Installed now" groups start folded; unfold them all (again after a reload)
+// bike page (Phase 3): the parts are on the Components section, in open groups; go there and unfold all
+async function toParts(page) {
+  if (!(await page.locator('.parts-card').count())) {
+    await page.getByRole('tab', { name: 'Components' }).click()
+  }
+  await page.locator('.parts-card').waitFor()
+}
 async function openGroups(page) {
-  await page.locator('details.setup-group').first().waitFor({ state: 'attached' })
-  await page.locator('details.setup-group, details.setup-sub').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
+  await toParts(page)
+  await page.locator('details.part-group').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
 }
 
-// waits until a part shows in "Installed now" (unfolding groups that appear after a reload)
+// waits until a part shows in "Installed now" (Components section)
 async function setupItem(page, text) {
-  await page.waitForLoadState('networkidle')   // a late reload re-renders the groups folded
+  await page.waitForLoadState('networkidle')
+  await toParts(page)
   for (let i = 0; i < 100; i++) {
-    await page.locator('details.setup-group, details.setup-sub').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
-    const li = page.locator('.list.setup li').filter({ hasText: text })
+    await page.locator('details.part-group').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
+    const li = page.locator('.part-rows li.part-row').filter({ hasText: text })
     if (await li.count()) return li.first()
     await page.waitForTimeout(100)
   }
   throw new Error('not installed: ' + text)
 }
 
-// click a button on a part row in "Installed now"; a late re-render folds the groups again, so unfold and
-// retry until the button is visible
-async function clickInSetup(page, text, name) {
-  for (let i = 0; i < 20; i++) {
-    const row = await setupItem(page, text)
-    const btn = row.getByRole('button', { name, exact: true })
-    try {
-      await btn.click({ timeout: 1000 })
-      return
-    } catch (e) {
-      await page.waitForTimeout(200)
-    }
-  }
-  throw new Error(`no ${name} button on ${text}`)
+// open a part from the bike's Components list
+async function openPart(page, text) {
+  const row = await setupItem(page, text)
+  await row.locator('a.part-link').click()
+  await page.locator('.part-head').waitFor()
+}
+
+// the bike's one "Change parts" menu (Phase 3): open it and pick an item
+async function changeParts(page, name) {
+  await toParts(page)
+  await page.getByRole('button', { name: 'Change parts' }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
+// a menu item in the ⋯ menu of the part page or bike header
+async function moreMenu(page, name, scope = page.locator('.part-head, .bike-head').first()) {
+  await scope.getByRole('button', { name: /^More for / }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
 // bike page: unfold "Need a first entry" and "Up to date" in Service status
 async function openTaskGroups(page) {
   await page.locator('details.task-group').first().waitFor({ state: 'attached' })
   await page.locator('details.task-group').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
+}
+
+// an entry's ⋯ menu (service history rows): open it and pick an item
+async function rowMenu(page, row, name) {
+  await row.getByRole('button', { name: /^More for / }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
 }
 
 async function bikeTab(page, name) {
@@ -165,6 +196,7 @@ async function bikeTab(page, name) {
   check('installed chain preselected for hot wax', preselected === 1, `${preselected} checked`)
   {
     const waxForm = page.locator('.sheet')
+    await waxForm.locator('.log-more > summary').click() // optional fields are folded (Phase 3)
     const fieldsShown = await waxForm.locator('.field-label').allInnerTexts()
     const supplyLink = await waxForm.getByRole('link', { name: 'Inventory → Supplies' }).count()
     check('Hot wax form: product used, no Amount and no Cost; link to the supplies', fieldsShown.includes('Product used (optional)') && !fieldsShown.includes('Amount') && !fieldsShown.some((t) => t.startsWith('Cost')) && supplyLink === 1, fieldsShown.join(' | '))
@@ -221,7 +253,7 @@ async function bikeTab(page, name) {
     const tok = await page.locator('meta[name="bikelog-token"]').getAttribute('content')
     const nb = await (await page.request.post(BASE + 'api/bikes', { headers: { 'X-BikeLog-Token': tok }, data: { name: 'Install test bike' } })).json()
     await page.goto(BASE + `#/bikes/${nb.id}`)
-    await page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Manage parts' }) }).getByRole('button', { name: 'Install a part' }).click()
+    await changeParts(page, 'Install a part')
     const sh = page.locator('.sheet')
     await sh.getByRole('button', { name: 'A new part' }).click()
     await sh.getByLabel('Type').selectOption('SADDLE')
@@ -244,20 +276,27 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
   await setupItem(page, 'Chain A')
-  check('header keeps only "Record maintenance"', (await page.locator('.card').first().getByRole('button', { name: 'Install a part' }).count()) === 0)
-  const manage = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Manage parts' }) })
-  check('Manage parts: Add, Remove and Change parts (with Replace whole groupset); no Add groupset there',
-    (await manage.getByRole('button', { name: 'Add groupset' }).count()) === 0 && (await manage.getByRole('button', { name: 'Replace whole groupset' }).count()) === 1 && (await manage.getByRole('button', { name: 'Remove a part' }).count()) === 1 &&
-    (await manage.getByText('Change parts').count()) === 1)
+  check('header keeps only "Record maintenance"', (await page.locator('.bike-head').getByRole('button', { name: 'Install a part' }).count()) === 0)
+  {
+    await page.getByRole('button', { name: 'Change parts' }).click()
+    const items = await page.locator('.menu-pop [role=menuitem]').allInnerTexts()
+    await page.keyboard.press('Escape')
+    check('Change parts menu: install, swaps, groupset and remove; no Add groupset when the bike has one',
+      items.some((t) => t.startsWith('Replace whole groupset')) && items.some((t) => t.startsWith('Remove a part')) && items.some((t) => t.startsWith('Swap chain')) && !items.some((t) => t.startsWith('Add groupset')), items.join(' | '))
+  }
   {
     const tok = await page.locator('meta[name="bikelog-token"]').getAttribute('content')
     const nb = await (await page.request.post(BASE + 'api/bikes', { headers: { 'X-BikeLog-Token': tok }, data: { name: 'Empty test bike' } })).json()
     await page.goto(BASE + `#/bikes/${nb.id}`)
-    const inst = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Installed now' }) })
-    await inst.getByRole('button', { name: 'Add groupset' }).waitFor()
-    check('a new bike offers Add groupset under Installed now', true)
+    await page.locator('.setup-start').getByRole('button', { name: 'Add groupset' }).waitFor()
+    await toParts(page)
+    await page.getByRole('button', { name: 'Change parts' }).click()
+    await page.getByRole('menuitem', { name: /^Add groupset/ }).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('tab', { name: 'Overview' }).click()
+    check('a new bike offers Add groupset on Overview and in Change parts', true)
     // a bike created by mistake is deleted for good; one to keep is retired and can be restored
-    await page.getByRole('button', { name: 'Retire or delete' }).click()
+    await moreMenu(page, 'Retire or delete…')
     await sheetButton(page, 'Delete bike')
     await confirmYes(page)
     await page.getByRole('heading', { name: 'Bikes' }).waitFor()
@@ -266,7 +305,7 @@ async function bikeTab(page, name) {
     const pb = await (await page.request.post(BASE + 'api/bikes', { headers: { 'X-BikeLog-Token': tok }, data: { name: 'Purge test bike' } })).json()
     await page.request.post(BASE + 'api/rides', { headers: { 'X-BikeLog-Token': tok }, data: { bike_id: pb.id, when: '2026-10-03', distance: 12, name: 'Purge test ride' } })
     await page.goto(BASE + `#/bikes/${pb.id}`)
-    await page.getByRole('button', { name: 'Retire or delete' }).click()
+    await moreMenu(page, 'Retire or delete…')
     await page.locator('.sheet details.purge-bike summary').click()
     const purgeBtn = page.locator('.sheet').getByRole('button', { name: 'Delete for good' })
     await purgeBtn.waitFor()
@@ -278,7 +317,7 @@ async function bikeTab(page, name) {
     check('Delete for good: needs the typed name, then the bike and its rides are in no list', purgeDisabled && (await page.getByRole('link', { name: /Purge test bike/ }).count()) === 0 && ridesLeft === 0)
     const rb = await (await page.request.post(BASE + 'api/bikes', { headers: { 'X-BikeLog-Token': tok }, data: { name: 'Old winter bike' } })).json()
     await page.goto(BASE + `#/bikes/${rb.id}`)
-    await page.getByRole('button', { name: 'Retire or delete' }).click()
+    await moreMenu(page, 'Retire or delete…')
     await sheetButton(page, 'Retire bike')
     await page.getByRole('button', { name: 'Restore bike' }).waitFor()
     await page.goto(BASE + '#/bikes')
@@ -288,7 +327,7 @@ async function bikeTab(page, name) {
     check('a retired bike moves to the folded Retired bikes list', (await page.locator('[data-group=retired-bikes]').getByRole('link', { name: 'Old winter bike' }).count()) === 1)
     await page.locator('[data-group=retired-bikes]').getByRole('link', { name: 'Old winter bike' }).click()
     await page.getByRole('button', { name: 'Restore bike' }).click()
-    await page.getByRole('button', { name: 'Retire or delete' }).waitFor()
+    await page.getByRole('button', { name: 'Record maintenance' }).waitFor()
     check('Restore bike brings it back', true)
     await page.request.post(BASE + `api/bikes/${rb.id}/retire`, { headers: { 'X-BikeLog-Token': tok } })
     // the frame (with fork, one piece) is a part: the bike gets it, the frame has a warranty date and its own history
@@ -297,7 +336,7 @@ async function bikeTab(page, name) {
     check('a new bike gets its frame (with fork) as one part', !!frame && !rbd.setup.some((p) => p.component_type === 'FORK'))
     await page.goto(BASE + `#/inventory/${frame.component_id}`)
     await page.getByRole('heading', { name: 'Frame and fork history' }).waitFor()
-    await page.getByRole('button', { name: 'Edit details' }).click()
+    await moreMenu(page, 'Edit details')
     await page.locator('.sheet').getByLabel('Warranty until').fill('2031-03-01')
     await sheetButton(page, 'Save')
     await page.getByText(/· warranty until/).first().waitFor()
@@ -308,8 +347,7 @@ async function bikeTab(page, name) {
     const rpd = await (await page.request.get(BASE + `api/bikes/${rp.id}`)).json()
     const rframe = rpd.setup.find((p) => p.component_type === 'FRAME')
     await page.goto(BASE + `#/inventory/${rframe.component_id}`)
-    await page.locator('.more-menu > summary').click() // less frequent part actions sit under More…
-    await page.getByRole('button', { name: 'Send away for repair' }).click()
+    await moreMenu(page, 'Send away for repair…') // less frequent part actions sit in the ⋯ menu
     await page.locator('.sheet').getByLabel('Sent on').fill(yesterday)
     await pickShop(page, 'Shop or maker', 'Carbon repair shop')
     await page.locator('.sheet').getByLabel('What is wrong').fill('crack at the top tube')
@@ -336,22 +374,21 @@ async function bikeTab(page, name) {
     await page.getByRole('link', { name: /TIME NXR/ }).click()
     await setupItem(page, 'Chain A')
   }
-  await manage.getByRole('button', { name: 'Remove a part' }).click()
+  await changeParts(page, 'Remove a part')
   await page.locator('.sheet').getByLabel('Chain A').check().catch(() => {})
   await page.locator('.sheet').getByText(/What happened to Chain A|What happened/).first().waitFor()
   check('Remove a part: pick the part, then say what happened to it', true)
   await closeSheet(page)
-  await page.getByRole('button', { name: 'Swap chain' }).click()
+  await changeParts(page, 'Swap chain')
   await page.locator('.sheet').getByText('Outgoing:').filter({ hasText: 'Chain A' }).waitFor()
   await page.locator('.sheet .pick').filter({ hasText: 'Chain B' }).click()
   await page.locator('.sheet').getByLabel('Installed on').fill('2026-10-03')
   const keep = await page.locator('.sheet label.chip-on').innerText()
   check('chain outcome defaults to stored spare', /Stored as a reusable spare/.test(keep), keep)
-  await page.locator('.sheet .form-actions').getByRole('button', { name: 'Preview' }).click()
-  await page.locator('.sheet .notice-preview').waitFor()
-  await sheetButton(page, 'Replace', page.locator('.sheet .form-actions'))
+  await page.locator('.sheet .replace-preview .notice-preview').waitFor() // the preview follows the form (Phase 3)
+  await sheetButton(page, /^Replace /, page.locator('.sheet .form-actions'))
   await setupItem(page, 'Chain B')
-  check('swap chain via Manage parts → Swap chain', true)
+  check('swap chain via Change parts → Swap chain', true)
   await page.goto(BASE + '#/rides')
   await page.getByRole('button', { name: 'Add ride' }).click()
   await page.waitForFunction(() => document.querySelector('.sheet select')?.value)   // the bike list has loaded
@@ -384,13 +421,13 @@ async function bikeTab(page, name) {
   const ledgerRows = await page.locator('.card').filter({ hasText: 'Where the kilometres come from' }).locator('tbody tr').count()
   check('ledger lists contributions', ledgerRows === 1, `${ledgerRows} rows`)
   {
-    // part page layout: Service status right under the header; rare actions under More…; the km table folded
+    // part page layout (Phase 3): routine Record first, then Service status; rare actions in ⋯; the km table folded
     const heads = await page.locator('.grid > .card h2').allInnerTexts()
     const ledgerOpen = await page.locator('details[data-group="ledger"]').evaluate((d) => d.open)
-    await page.locator('.more-menu > summary').click()
-    const more = await page.locator('.more-items').innerText()
-    await page.locator('.more-menu > summary').click()
-    check('part page: Service status second, More… holds Starting km/Retire, km table folded', heads[1] === 'Service status' && /Starting km/.test(more) && /Retire/.test(more) && !ledgerOpen, heads.slice(0, 4).join(' › ') + ' | ' + more.replace(/\s+/g, ' '))
+    await page.locator('.part-head').getByRole('button', { name: /^More for / }).click()
+    const more = await page.locator('.menu-pop').innerText()
+    await page.keyboard.press('Escape')
+    check('part page: Record, then Service status; ⋯ holds Starting km (or Add km from before) and Retire; km table folded', heads[0] === 'Record' && heads[1] === 'Service status' && /Starting km|Add km from before/.test(more) && /Retire/.test(more) && !ledgerOpen, heads.slice(0, 4).join(' › ') + ' | ' + more.replace(/\s+/g, ' '))
   }
   await page.screenshot({ path: path.join(OUT, '03-component-detail.png'), fullPage: true })
 
@@ -399,12 +436,12 @@ async function bikeTab(page, name) {
   const waxRow = await page.locator('table.wax-apps tbody tr').first().innerText()
   check('chain page: one row per wax application (type, at chain km, active, next due)', /Hot wax/.test(waxRow) && /Yes/.test(waxRow) && /Top-up at 250–300 km/.test(waxRow), waxRow.replace(/\s+/g, ' '))
   // chain rotation: a mark tells identical chains apart; the bike shows which is on, ready or dirty
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await moreMenu(page, 'Edit details')
   await page.locator('.sheet').getByLabel('Mark').fill('dot')
   await sheetButton(page, 'Save')
   await page.getByText('Chain A [dot]').first().waitFor()
   check('a mark is shown after the name: "Chain A [dot]"', true)
-  await page.getByRole('button', { name: 'Edit details' }).click()
+  await moreMenu(page, 'Edit details')
   check('Edit details shows the name without the mark', (await page.locator('.sheet').getByLabel('Name / label').inputValue()) === 'Chain A')
   await page.locator('.sheet').getByLabel('Mark').fill('')
   await sheetButton(page, 'Save')
@@ -414,6 +451,7 @@ async function bikeTab(page, name) {
     (await chainCard.getByLabel('Chain rotation').locator('option:checked').innerText()) === 'TIME NXR' && (await chainCard.locator('tbody tr').count()) === 1)
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
+  await toParts(page)
   const rotation = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Chain rotation' }) })
   await rotation.locator('li[data-chain="Chain A"]').waitFor()
   const rowA = await rotation.locator('li[data-chain="Chain A"]').innerText()
@@ -427,11 +465,11 @@ async function bikeTab(page, name) {
   check('Wax chains ticks every dirty chain', ticked === 2, `${ticked} ticked`)
   await waxSheet.locator('label.check').filter({ hasText: 'Chain B' }).locator('input').uncheck()
   await waxSheet.getByLabel('Waxed on').fill('2026-10-04')
-  check('unticking the chain on the bike keeps it on', /Keep Chain B on/.test(await waxSheet.getByLabel('Then put on the bike').locator('option:checked').innerText()))
+  check('unticking the chain on the bike keeps it on', /Keep Chain B on/.test(await waxSheet.getByLabel('Then install on the bike').locator('option:checked').innerText()))
   await sheetButton(page, 'Hot wax 1 chain', waxSheet)
   await page.locator('.toast').filter({ hasText: 'Hot waxed Chain A.' }).waitFor()
-  await rotation.locator('li[data-chain="Chain A"]').filter({ hasText: 'waxed, ready' }).getByRole('button', { name: 'Put on' }).waitFor()
-  check('after waxing, Chain A is waxed and ready with a one-click "Put on"', true)
+  await rotation.locator('li[data-chain="Chain A"]').filter({ hasText: 'waxed, ready' }).getByRole('button', { name: 'Install', exact: true }).waitFor()
+  check('after waxing, Chain A is waxed and ready with a one-click "Install"', true)
   check('a wax on a ride day comes after that ride (Chain B keeps its 40 km)', /40 km lifetime/.test(await rotation.locator('li[data-chain="Chain B"]').innerText()))
   await rotation.getByText('Rotation history').click()
   const hist = await rotation.locator('[data-group=rotation-history]').innerText()
@@ -559,12 +597,12 @@ async function bikeTab(page, name) {
   await page.locator('.sheet').getByLabel('Since').fill('2026-10-01')
   await saveNewPart(page, 'Rear pads')
   await page.getByRole('heading', { name: /Rear pads/ }).waitFor()
-  await page.getByRole('button', { name: 'Replace', exact: true }).click()
+  await moreMenu(page, 'Replace…')
   await page.locator('.sheet .pick').filter({ hasText: 'One from stock' }).waitFor()
   const suggested = await page.locator('.sheet label.chip-on').innerText()
   check('replace preselects stock and suggests discarding old pads', /Discarded/.test(suggested), suggested)
   await page.screenshot({ path: path.join(OUT, '07-replace-pads.png'), fullPage: true })
-  await sheetButton(page, 'Replace', page.locator('.sheet .form-actions'))
+  await sheetButton(page, /^Replace /, page.locator('.sheet .form-actions'))
   await page.locator('.toast').filter({ hasText: 'installed' }).waitFor()
   await page.goto(BASE + '#/inventory')
   await padRow.filter({ hasText: '2 new sets' }).waitFor()
@@ -583,7 +621,7 @@ async function bikeTab(page, name) {
   // groupset import: whole Ultegra Di2 R8100 group in one action, then undo
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
-  await page.getByRole('button', { name: 'Replace whole groupset' }).click()
+  await changeParts(page, 'Replace whole groupset')
   await page.locator('.sheet').getByText('Keep the current part; the new one becomes a spare').click()
   // other groupsets: SRAM RED E1 puts an AXS battery on each derailleur; then back to Ultegra
   await page.locator('.sheet').getByLabel('Groupset').selectOption('SRAM_RED_AXS_E1_2X12')
@@ -603,19 +641,19 @@ async function bikeTab(page, name) {
   await page.locator('.toast').filter({ hasText: 'parts added' }).waitFor()
   await setupItem(page, 'Ultegra crankset')
   await setupItem(page, 'Ultegra outer chainring 50T')
-  const groupSummary = await page.locator('details.setup-group[data-group=GROUPSET] > summary').innerText()
-  check('groupset import installs crankset and chainrings', /Groupset/.test(groupSummary), groupSummary)
-  const drive = page.locator('details.setup-group[data-group=GROUPSET] details.setup-sub[data-sub=Drivetrain]')
-  const subs = await page.locator('details.setup-group[data-group=GROUPSET] details.setup-sub > summary strong').allInnerTexts()
-  check('Installed now: the groupset unfolds into drivetrain, shifting and brakes like a wheelset',
-    subs[0] === 'Drivetrain' && subs.includes('Brakes') && (await drive.locator('li').filter({ hasText: 'Ultegra outer chainring 50T' }).count()) === 1, subs.join(', '))
-  await page.locator('details.setup-group[data-group=GROUPSET]').scrollIntoViewIfNeeded()
+  const groupSummary = await page.locator('details.part-group[data-group=DRIVETRAIN] > summary').innerText()
+  check('groupset import installs crankset and chainrings', /Drivetrain/.test(groupSummary), groupSummary)
+  const drive = page.locator('details.part-group[data-group=DRIVETRAIN]')
+  const subs = await page.locator('details.part-group > summary strong').allInnerTexts()
+  check('Components: parts in rider groups (drivetrain, shifting, brakes), chainrings under the crankset',
+    subs[0] === 'Drivetrain' && subs.includes('Brakes') && subs.includes('Shifting and electronics') && (await drive.locator('li.part-row').filter({ hasText: 'Ultegra outer chainring 50T' }).evaluate((el) => getComputedStyle(el).getPropertyValue('--depth').trim())) === '1', subs.join(', '))
+  await page.locator('details.part-group[data-group=DRIVETRAIN]').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(OUT, '09a-groupset-tree.png'), fullPage: true })
   await bikeTab(page, 'Costs')
   const costText = await page.locator('.card').filter({ hasText: 'running cost' }).innerText()
   check('groupset price counts as running cost of the bike', /parts €450\.00/.test(costText), costText.replace(/\s+/g, ' ').slice(0, 160))
   // timeline: the groupset going on is one folded line; filter by type; CSV export of what is shown
-  await bikeTab(page, 'Timeline')
+  await bikeTab(page, 'Service history')
   await page.locator('[data-testid=timeline]').waitFor()
   const group = page.locator('[data-testid=timeline] > li.timeline-group').first()
   check('timeline: a groupset going on folds into one line', /\d+ part changes/.test(await group.innerText()), (await group.innerText()).slice(0, 80))
@@ -641,14 +679,14 @@ async function bikeTab(page, name) {
   await page.getByRole('link', { name: /TIME NXR/ }).click()
   await page.getByRole('heading', { name: 'TIME NXR' }).waitFor()
   await openGroups(page)
-  check('undo removes the whole groupset again', (await page.locator('.list.setup').getByRole('link', { name: 'Ultegra crankset' }).count()) === 0)
+  check('undo removes the whole groupset again', (await page.locator('.part-rows').getByRole('link', { name: /Ultegra crankset/ }).count()) === 0)
   await bikeTab(page, 'Costs')
   const costAfter = await page.locator('.card').filter({ hasText: 'running cost' }).innerText()
   check('undo takes the groupset price out of the running cost', /parts €0\.00/.test(costAfter))
-  await bikeTab(page, 'Parts and service')
+  await bikeTab(page, 'Components')
 
   // groupset bought as one bundle; the BSA bottom bracket goes to storage; km from before on a part
-  await page.getByRole('button', { name: 'Replace whole groupset' }).click()
+  await changeParts(page, 'Replace whole groupset')
   await page.locator('.sheet').getByText('Keep the current part; the new one becomes a spare').click()
   await page.locator('.sheet').getByLabel('Bundle price').fill('1899')
   await pickShop(page, 'Shop', 'bike-components.de')
@@ -657,13 +695,13 @@ async function bikeTab(page, name) {
   await sheetButton(page, /^Add \d+ parts$/)
   await page.locator('.toast').filter({ hasText: 'recorded as the bundle' }).waitFor()
   await setupItem(page, 'Ultegra crankset')
-  check('bottom bracket kept as spare is not installed', (await page.locator('.list.setup').getByText(/bottom bracket/i).count()) === 0)
+  check('bottom bracket kept as spare is not installed', (await page.locator('.part-rows').getByText(/bottom bracket/i).count()) === 0)
   // the groupset is one line on the bike; its page has combined numbers and the parts tree
-  const gsHead = await page.locator('details.setup-group[data-group=GROUPSET] > summary').innerText()
-  check('Installed now: groupset header like the wheels header, "Groupset N parts · name", no link',
-    /^Groupset\s*\d+ parts · .*Ultegra/.test(gsHead) && (await page.locator('details.setup-group > summary a').count()) === 0, gsHead)
+  const gsHead = await page.locator('.parts-card h2').innerText()
+  check('Installed now: "N parts · groupset name" in the heading, no link in group headers',
+    /\d+ parts · .*Ultegra/.test(gsHead) && (await page.locator('details.part-group > summary a').count()) === 0, gsHead)
   await openGroups(page)
-  await page.locator('details.setup-group[data-group=GROUPSET]').getByRole('link', { name: 'Groupset page' }).click()
+  await page.locator('details.part-group[data-group=DRIVETRAIN]').getByRole('link', { name: 'Groupset page' }).click()
   await page.getByRole('heading', { name: 'Service tasks' }).waitFor()
   const gsStats = await page.locator('.card').first().innerText()
   check('groupset page shows km, ride time and number of parts', /on this bike since then/.test(gsStats) && /parts/.test(gsStats), gsStats.replace(/\s+/g, ' ').slice(0, 160))
@@ -681,10 +719,10 @@ async function bikeTab(page, name) {
   const crumbs = async (p = page) => (await p.locator('nav.breadcrumbs li').allInnerTexts()).join(' › ')
   await page.locator('nav.breadcrumbs li').filter({ hasText: /chainring/i }).waitFor()
   const ringTrail = await crumbs()
-  check('breadcrumbs: Bikes › TIME NXR › Groupset › the part', /^Bikes › TIME NXR › Groupset › .*chainring/i.test(ringTrail), ringTrail)
+  check('breadcrumbs: Bikes › TIME NXR › Groupset › the part', /^Bikes › TIME NXR › (Components › )?Groupset › .*chainring/i.test(ringTrail), ringTrail)
   await page.locator('nav.breadcrumbs').getByRole('link', { name: 'Groupset' }).click()
   await page.getByRole('heading', { name: 'Service tasks' }).waitFor()
-  check('breadcrumbs: a crumb goes back and the trail ends there', (await crumbs()) === 'Bikes › TIME NXR › Groupset', await crumbs())
+  check('breadcrumbs: a crumb goes back and the trail ends there', /^Bikes › TIME NXR › (Components › )?Groupset$/.test(await crumbs()), await crumbs())
   await page.locator('nav.breadcrumbs').getByRole('link', { name: 'TIME NXR' }).click()
   await page.getByRole('heading', { name: 'TIME NXR' }).waitFor()
   await bikeTab(page, 'Costs')
@@ -814,7 +852,7 @@ async function bikeTab(page, name) {
   await page.screenshot({ path: path.join(OUT, '09h-punctures.png'), fullPage: true })
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
-  await bikeTab(page, 'Incidents')
+  await bikeTab(page, 'Rides and incidents')
   const bikeInc = page.locator('.incident-row').filter({ hasText: 'glass shard' })
   await bikeInc.waitFor()
   const bikeIncText = await bikeInc.innerText()
@@ -824,7 +862,6 @@ async function bikeTab(page, name) {
   await page.locator('.incident-form').getByRole('button', { name: 'Cancel' }).click()
   check('bike page lists its incidents with the ride, Close incident and Edit work there', /Rear tube/.test(bikeIncText) && /Ride/.test(bikeIncText), bikeIncText.replace(/\s+/g, ' ').slice(0, 140))
   await page.screenshot({ path: path.join(OUT, '09e-bike-incidents.png'), fullPage: true })
-  await bikeTab(page, 'Rides')
   const bikeRides = page.locator('table.bike-rides tbody tr')
   await bikeRides.first().waitFor()
   const rideCount = await bikeRides.count()
@@ -900,7 +937,7 @@ async function bikeTab(page, name) {
   await page.locator('.card').filter({ hasText: 'initial cost' }).getByText('€3,499.00').first().waitFor()
   check('bike shows initial cost after entering the purchase price', true)
   check('with a bike purchase price the frame is shown as included, not counted twice', /included in the bike purchase price/.test(await frameLine.innerText()) && !/€1,999\.00/.test(await page.locator('.card .stats').first().innerText()), await frameLine.innerText())
-  await bikeTab(page, 'Journal and history')
+  await bikeTab(page, 'Service history')
   await page.getByLabel('Journal note').fill('Creak from the bottom bracket when climbing')
   await page.getByRole('button', { name: 'Add note' }).click()
   await page.locator('.list.journal li').filter({ hasText: 'Creak from the bottom bracket' }).waitFor()
@@ -936,8 +973,8 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
   const wheelRow = await setupItem(page, 'Zipp 303 front')
-  check('bike page shows the wheel with its tire setup', (await wheelRow.getByLabel('Tire setup').inputValue()) === 'TUBELESS')
-  await bikeTab(page, 'Journal and history')
+  check('bike page shows the wheel with its tire setup', /tubeless/i.test(await wheelRow.innerText()), (await wheelRow.innerText()).replace(/\s+/g, ' '))
+  await bikeTab(page, 'Service history')
   const bikeLogCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Change log' }) })
   await bikeLogCard.locator('tr').filter({ hasText: 'purchase price' }).waitFor()
   const bikeLog = await bikeLogCard.innerText()
@@ -947,26 +984,29 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
   await setupItem(page, 'Zipp 303 front')
-  const groupBtn = page.getByRole('button', { name: 'Group wheels into a wheelset' })
+  await page.getByRole('button', { name: 'Change parts' }).click()
+  const groupBtn = page.getByRole('menuitem', { name: 'Group wheels into a wheelset', exact: true })
   if (await groupBtn.count()) {
     await groupBtn.click()
     await page.locator('.sheet').getByLabel('Wheelset name').fill('Test wheelset')
     await sheetButton(page, 'Group wheels')
     await setupItem(page, 'Test wheelset')
+    await page.getByRole('button', { name: 'Change parts' }).click()
     check('wheels grouped into a wheelset', (await groupBtn.count()) === 0)
-    await page.getByRole('button', { name: 'Swap wheelset' }).click()
+    await page.keyboard.press('Escape')
+    await changeParts(page, 'Swap wheelset')
     await page.locator('.sheet').getByText('Outgoing:').filter({ hasText: 'Test wheelset' }).waitFor()
     await page.locator('.sheet .check input').first().waitFor()
     const carried = await page.locator('.sheet .check input:checked').count()
     const wheelsOn = await page.locator('.sheet .check input').count()
     check('Swap wheelset opens the replace dialog for the wheelset, its wheels ticked to move to a new one', carried > 0 && carried === wheelsOn, `${carried}/${wheelsOn}`)
     await closeSheet(page)
-    await page.getByRole('button', { name: 'Swap tube' }).click()
+    await changeParts(page, 'Swap tube')
     await page.locator('.sheet').getByText('Rear wheel').click()
     await page.locator('.sheet .pick').filter({ hasText: 'One from stock' }).waitFor()
     await sheetButton(page, 'Swap tube')
     await page.locator('.toast').filter({ hasText: 'Rear tube: replaced with one from stock (Conti Race 28, 2 left)' }).waitFor()
-    check('Manage parts → Swap tube takes one from stock', true)
+    check('Change parts → Swap tube takes one from stock', true)
     // Add part: a hub goes on a wheel, listed with the wheelset it sits in
     await page.goto(BASE + '#/inventory')
     await page.getByRole('button', { name: 'Add part' }).click()
@@ -983,19 +1023,20 @@ async function bikeTab(page, name) {
     check('hub mounted on the front wheel', /TIME NXR → Test wheelset → Zipp 303 front/.test(await page.locator('main').innerText()))
     await page.goto(BASE + '#/bikes')
     await page.getByRole('link', { name: /TIME NXR/ }).click()
-    // spokes on each wheel: add them, then the wheel shows type, count, length and broken spokes
-    await clickInSetup(page, 'Zipp 303 front', 'Add spokes')
+    // spokes on each wheel (Phase 3: on the wheel's own page): add them, then the wheel shows type, count, length and broken spokes
+    await openPart(page, 'Zipp 303 front')
+    await page.locator('.spokes-card').getByRole('button', { name: 'Add spokes' }).click()
     await page.locator('.sheet').getByLabel('Spoke model').fill('Sapim CX-Ray')
     await page.locator('.sheet').getByLabel('Number of spokes').fill('24')
     await page.locator('.sheet').getByLabel('Length (mm)').fill('286')
     await sheetButton(page, 'Add spokes')
     await page.locator('.toast').filter({ hasText: 'Spokes added.' }).waitFor()
-    const spokeLine = (await setupItem(page, 'Zipp 303 front')).locator('.spoke-line')
+    const spokeLine = page.locator('.spokes-card .spoke-line')
     await spokeLine.getByText('24 × Sapim CX-Ray 286 mm').waitFor()
     check('wheel shows its spokes and broken spokes since lacing', /0 of 3 broken spokes/.test(await spokeLine.innerText()), await spokeLine.innerText())
     await page.screenshot({ path: path.join(OUT, '11c-spokes.png'), fullPage: true })
     // broken spokes (DECISIONS 109): one broke and is not replaced yet, replaced later; the 3rd says replace the wheel
-    await spokeLine.getByRole('button', { name: 'Broken spoke…' }).click()
+    await page.locator('.spokes-card').getByRole('button', { name: 'Broken spoke…' }).click()
     const bs = page.locator('.sheet .broken-spokes')
     await bs.getByLabel('Note (optional)').fill('drive side')
     await sheetButton(page, 'Save broken spoke')
@@ -1028,6 +1069,8 @@ async function bikeTab(page, name) {
     await bs.getByText('None so far.').waitFor({ state: 'attached' })
     check('a wrong broken spoke can be removed', /0 of 3 broken spokes/.test(await bs.innerText()))
     await closeSheet(page)
+    await page.goto(BASE + '#/bikes')
+    await page.getByRole('link', { name: /TIME NXR/ }).click()
     // Di2 wires belong to the groupset (Dirk 2026-11-01: they showed under "Other")
     {
       const r = await page.evaluate(async () => {
@@ -1038,11 +1081,11 @@ async function bikeTab(page, name) {
       })
       await page.reload()
       const li = await setupItem(page, 'Test Di2 wires')
-      const group = await li.evaluate((el) => el.closest('details.setup-group')?.querySelector('summary')?.textContent ?? '')
-      check('Di2 wires are listed under the groupset, not Other', r === 201 && /Groupset/.test(group), `${r} ${group}`)
+      const group = await li.evaluate((el) => el.closest('details.part-group')?.querySelector('summary')?.textContent ?? '')
+      check('Di2 wires are listed under Shifting and electronics, not Other', r === 201 && /Shifting and electronics/.test(group), `${r} ${group}`)
     }
     // wheelset page: front and rear wheel, each unfolding to the parts on it, with links
-    await (await setupItem(page, 'Test wheelset')).getByRole('link', { name: 'Test wheelset' }).click()
+    await (await setupItem(page, 'Test wheelset')).locator('a.part-link').click()
     const onIt = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Parts on it' }) })
     await onIt.waitFor()
     const wheelNames = await onIt.locator(':scope .part-tree > li').evaluateAll((ls) => ls.filter((l) => !l.parentElement.closest('li')).map((l) => l.dataset.part))
@@ -1058,7 +1101,8 @@ async function bikeTab(page, name) {
     await page.goto(BASE + '#/bikes')
     await page.getByRole('link', { name: /TIME NXR/ }).click()
   } else {
-    check('wheels grouped into a wheelset', false, 'button not shown')
+    await page.keyboard.press('Escape')
+    check('wheels grouped into a wheelset', false, 'menu item not shown')
   }
 
   // tire pressure: a note per tire, shown on the bike page (no reminder)
@@ -1068,18 +1112,24 @@ async function bikeTab(page, name) {
   const made = await page.request.post(BASE + 'api/components', { headers: { 'X-BikeLog-Token': apiToken }, data: { component_type: 'TIRE', label: 'GP5000 front', install: { at: '2026-10-01', parent_component_id: zipp.id } } })
   check('tire added on the wheel', made.ok(), String(made.status()))
   await page.reload()
+  await openPart(page, 'GP5000 front')
+  const tireDet = page.locator('.part-details')
+  await tireDet.getByRole('button', { name: 'Add pressure' }).click()
+  await tireDet.getByLabel('Tire pressure').fill('4.8 bar')
+  await tireDet.getByRole('button', { name: 'Save' }).click()
+  await tireDet.getByRole('button', { name: 'Pressure: 4.8 bar' }).waitFor()
+  await page.goBack()
   const tireRow = await setupItem(page, 'GP5000 front')
-  await tireRow.getByRole('button', { name: 'Add pressure' }).click()
-  await tireRow.getByLabel('Tire pressure').fill('4.8 bar')
-  await tireRow.getByRole('button', { name: 'Save' }).click()
-  await tireRow.getByRole('button', { name: 'Pressure: 4.8 bar' }).waitFor()
-  check('bike page shows the tire pressure note', true)
+  await tireRow.getByText(/4\.8 bar/).waitFor()
+  check('tire pressure note set on the tire page, shown on the bike page', true)
 
   // whole-bike reminders: shifting set on the bike page, torque check logged for the whole bike
   await page.goto(BASE + '#/bikes')
   await page.getByRole('link', { name: /TIME NXR/ }).click()
-  await page.getByRole('combobox', { name: 'Shifting' }).first().selectOption('ELECTRONIC')
+  await moreMenu(page, 'Edit bike')
+  await page.locator('.sheet').getByRole('combobox', { name: 'Shifting' }).selectOption('ELECTRONIC')
   await page.locator('.toast').filter({ hasText: 'Shifting set to electronic' }).waitFor()
+  await closeSheet(page)
   await openTaskGroups(page)
   const torqueTask = page.locator('.task').filter({ hasText: 'Torque check' }).filter({ hasText: 'whole bike' })
   await torqueTask.first().waitFor()
@@ -1292,7 +1342,7 @@ async function bikeTab(page, name) {
     const tws = await post('/components', { component_type: 'WHEELSET', label: 'TT set' })
     const spare = await post('/components', { component_type: 'TIRE', label: 'TT spare tire' })
     await page.goto(BASE + `#/inventory/${tws.id}`)
-    await page.getByRole('button', { name: 'Install a tire' }).click()
+    await moreMenu(page, 'Install a tire')
     const where = page.locator('.sheet [role=radiogroup][aria-label="Where does it go?"]')
     await where.getByText('Front wheel · TT set front wheel').waitFor()
     check('a wheelset added on its own comes with its front and rear wheel; Install a tire offers both', (await where.innerText()).includes('Rear wheel · TT set rear wheel'))
@@ -1306,12 +1356,12 @@ async function bikeTab(page, name) {
     check('tires, case 2: a new tire goes on the front wheel', (await comp('TT new tire')).usage.total_km === 0)
     // case 3a: move the front tire to the rear wheel
     await page.waitForTimeout(1100)   // times are kept to the second; a move must come after the install
-    await page.getByRole('button', { name: 'Install a tire' }).click()
+    await moreMenu(page, 'Install a tire')
     await sheetButton(page, 'Move the front tire to the rear wheel')
     await page.locator('.toast').filter({ hasText: 'TT new tire moved to the rear wheel' }).waitFor()
     check('tires, case 3: the front tire moves to the rear wheel', /TT set rear wheel/.test((await comp('TT new tire')).location.text))
     // case 1: a used tire with km from before on the front
-    await page.getByRole('button', { name: 'Install a tire' }).click()
+    await moreMenu(page, 'Install a tire')
     await where.getByText('has TT new tire').waitFor()
     await sheetButton(page, /^A used tire/)
     await page.locator('.sheet').getByLabel('Name / label').fill('TT used tire')
@@ -1321,12 +1371,12 @@ async function bikeTab(page, name) {
     check('tires, case 1: a used tire starts with its km from before', (await comp('TT used tire')).usage.total_km === 1200)
     // case 3b: swap front and rear in one click
     await page.waitForTimeout(1100)
-    await page.getByRole('button', { name: 'Install a tire' }).click()
+    await moreMenu(page, 'Install a tire')
     await sheetButton(page, 'Swap front and rear tire')
     await page.locator('.toast').filter({ hasText: 'Swapped' }).waitFor()
     const used = await comp('TT used tire'), fresh = await comp('TT new tire')
     check('tires, case 3: Swap front and rear tire, km kept', /rear wheel/.test(used.location.text) && /front wheel/.test(fresh.location.text) && used.usage.total_km === 1200, `${used.location.text} / ${fresh.location.text}`)
-    await page.getByRole('button', { name: 'Install a tire' }).click()
+    await moreMenu(page, 'Install a tire')
     await where.getByText('has TT used tire').waitFor()
     check('Install a tire: a wheel that has a tire says so, with "Replace <that tire>"', (await page.locator('.sheet').getByRole('button', { name: /^Replace TT (used|new) tire$/ }).count()) === 2)
     await closeSheet(page)
@@ -1343,7 +1393,7 @@ async function bikeTab(page, name) {
     check('stored tire page: Install puts it on a wheel, with its km from before', (await comp('TT spare tire')).usage.total_km === 300)
     // an inner tube from stock: it gets its own record, its km count from now on (Dirk 2026-11-02)
     await page.goto(BASE + `#/inventory/${tws.id}`)
-    await page.getByRole('button', { name: 'Install an inner tube' }).click()
+    await moreMenu(page, 'Install an inner tube')
     await page.locator('.sheet').getByText('Rear wheel · TT set rear wheel').click()
     await sheetButton(page, /^From stock \(Conti Race 28: \d+\)/)
     await page.screenshot({ path: path.join(OUT, '15b-install-tube.png') })
@@ -1360,7 +1410,7 @@ async function bikeTab(page, name) {
       ttText.includes(tube.label) && /in since/.test(ttText) && /on this wheel/.test(ttText) && (await tt.getByRole('button', { name: 'Replace tube' }).count()) === 1, ttText)
     await page.screenshot({ path: path.join(OUT, '15c-wheel-tire-tube.png') })
     // from a wheel page, Install an inner tube offers only that wheel (Dirk 2026-11-02)
-    await page.getByRole('button', { name: 'Install an inner tube' }).first().click()
+    await moreMenu(page, 'Install an inner tube')
     const wh = page.locator('.sheet [role=radiogroup][aria-label="Where does it go?"]')
     await wh.locator('.where-row').first().waitFor()
     const whText = await wh.innerText()
@@ -1373,23 +1423,23 @@ async function bikeTab(page, name) {
   {
     const chainA = await page.evaluate(async () => (await (await fetch('api/components')).json()).find((c) => c.label === 'Chain A').id)
     await page.goto(BASE + `#/inventory/${chainA}`)
-    const logCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Maintenance log' }) })
+    const logCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Service history' }) })
     const entry = logCard.locator('.event-log li').filter({ hasText: 'Hot wax' }).first()
     await entry.waitFor()
     const evId = await entry.getAttribute('data-event')
     const row = logCard.locator(`.event-log li[data-event="${evId}"]`)
-    await row.getByRole('button', { name: 'Edit' }).click()
+    await rowMenu(page, row, 'Edit')
     await page.locator('.sheet').getByLabel('Notes').fill('should not stay')
     await closeSheet(page)
     await page.locator('.sheet').waitFor({ state: 'detached' })
     check('log entry: Cancel closes the edit without saving', !(await row.innerText()).includes('should not stay'))
-    await row.getByRole('button', { name: 'Edit' }).click()
+    await rowMenu(page, row, 'Edit')
     await page.locator('.sheet').getByLabel('Notes').fill('fresh wax pot')
     await sheetButton(page, 'Save')
     await page.locator('.toast').filter({ hasText: 'Entry saved.' }).waitFor()
     await row.filter({ hasText: 'fresh wax pot' }).waitFor()
     check('log entry: Edit and Save change the entry', true)
-    await row.getByRole('button', { name: 'Delete' }).click()
+    await rowMenu(page, row, 'Delete')
     await confirmYes(page)
     await page.locator('.toast').filter({ hasText: 'Entry deleted' }).waitFor()
     await row.waitFor({ state: 'detached' })
@@ -1512,6 +1562,216 @@ async function bikeTab(page, name) {
   await page.getByRole('link', { name: /TIME NXR/ }).waitFor()
   check('restoring the kept backup brings the data back', true)
   await page.screenshot({ path: path.join(OUT, '12-fresh-start.png'), fullPage: true })
+
+  // ---- Phase 3 finishing and Phase 4 (Dirk 2026-12-07) ----
+  {
+    const getJson = (url) => page.evaluate(async (u) => (await fetch(u)).json(), url)
+    const bikeId = (await getJson('api/bikes')).find((b) => b.name === 'TIME NXR').id
+    const detail = await getJson(`api/bikes/${bikeId}`)
+    // wide screen: Overview in two columns, maintenance and incidents left, chain and part groups right
+    await page.goto(BASE + `#/bikes/${bikeId}`)
+    await page.locator('.ov-side .group-tiles, .ov-side .card').first().waitFor()
+    const cols = await page.evaluate(() => {
+      const m = document.querySelector('.ov-main')?.getBoundingClientRect(), s = document.querySelector('.ov-side')?.getBoundingClientRect()
+      return { grid: getComputedStyle(document.querySelector('.ov-cols')).display, side: !!(m && s && s.left > m.right - 1) }
+    })
+    check('bike Overview at 1280 px: two columns (maintenance left, chain and parts right)', cols.grid === 'grid' && cols.side, JSON.stringify(cols))
+
+    // a part opened directly (new tab, no trail): the trail of its bike, and the Components crumb goes there
+    const part = detail.setup.find((r) => r.component_type === 'CASSETTE') ?? detail.setup.find((r) => r.component_type !== 'FRAME')
+    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const tab2 = await ctx2.newPage()
+    await tab2.goto(BASE + `#/inventory/${part.component_id}`)
+    await tab2.locator('.part-head').waitFor()
+    await tab2.waitForFunction(() => document.querySelectorAll('nav.breadcrumbs li').length >= 4, null, { timeout: 8000 }).catch(() => {})
+    const trail2 = (await tab2.locator('nav.breadcrumbs li').allInnerTexts()).join(' › ')
+    check('an installed part opened directly shows Bikes › bike › Components › part', /^Bikes › TIME NXR › Components › /.test(trail2), trail2)
+    await tab2.locator('nav.breadcrumbs').getByRole('link', { name: 'Components' }).click()
+    await tab2.locator('.parts-card').waitFor()
+    check('the Components crumb opens the bike on Components', /tab=components/.test(tab2.url()))
+    await ctx2.close()
+
+    // back from a part to the bike: the Components list again, with the groups as they were
+    await page.goto(BASE + `#/bikes/${bikeId}?tab=components`)
+    const first = page.locator('.part-rows a.part-link').first()
+    await first.waitFor()
+    const closed = page.locator('details.part-group').first()
+    await closed.locator('summary').click()   // fold the first group
+    const row = page.locator('details.part-group[open] a.part-link').first()
+    await row.click()
+    await page.locator('.part-head').waitFor()
+    await page.goBack()
+    await page.locator('.parts-card').waitFor()
+    const stillClosed = await page.locator('details.part-group').first().evaluate((d) => !d.open)
+    check('back from a part returns to the Components list with the same groups folded', /tab=components/.test(page.url()) && stillClosed)
+    await page.locator('details.part-group').first().locator('summary').click()   // unfold again for later steps
+
+    // Record maintenance: due and suggested jobs only; the rest under All actions; the choice folds the list
+    await page.goto(BASE + `#/bikes/${bikeId}`)
+    await page.locator('.bike-head .btn-primary').first().click()
+    const pick = page.locator('.sheet .log-pick')
+    await pick.waitFor()
+    await page.waitForFunction(() => !document.querySelector('.sheet .state-loading'))
+    const chipsShown = await pick.locator('.chips button').count()
+    const total = Number(((await pick.locator('.log-all-toggle').innerText()).match(/\d+/) ?? ['0'])[0])
+    check('Record maintenance shows due and suggested jobs, not every job', chipsShown > 0 && chipsShown <= 12 && total > chipsShown, `${chipsShown} chips of ${total}`)
+    await pick.locator('.log-all-toggle').click()
+    await page.locator('.sheet').getByLabel('Find an action').fill('record insp')
+    await page.locator('.sheet .log-all .action-list').getByRole('button', { name: 'Record inspection', exact: true }).click()
+    await page.locator('.sheet .log-chosen').getByText('Record inspection').waitFor()
+    check('choosing a job folds the list: the job and Change action stay', (await page.locator('.sheet .log-pick').count()) === 0 && (await page.locator('.sheet').getByRole('button', { name: 'Change action' }).count()) === 1)
+    // pick two parts, untick one again; the result is required for an inspection
+    const boxes = page.locator('.sheet .pick-list input[type=checkbox]')
+    await boxes.nth(0).check()
+    await boxes.nth(1).check()
+    await boxes.nth(1).uncheck()
+    const ok = page.locator('.sheet-foot .sheet-ok')
+    check('an inspection cannot be saved without its result', await ok.isDisabled() && (await page.locator('.sheet .log-missing').innerText()).includes('result'), await page.locator('.sheet .log-missing').innerText())
+    await page.locator('.sheet .log-outcome').getByRole('radio').first().click()
+    check('the save button says "Save inspection"', (await ok.innerText()).trim() === 'Save inspection', await ok.innerText())
+    // a failed save keeps everything entered; a second press is not sent twice
+    let posts = 0
+    let failNext = true
+    await page.route('**/api/maintenance/events', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue()
+      posts++
+      if (failNext) {
+        failNext = false
+        return r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Simulated server error' }) })
+      }
+      await new Promise((res) => setTimeout(res, 800))
+      return r.continue()
+    })
+    await ok.click()
+    await page.locator('.sheet .form-error').filter({ hasText: 'Simulated server error' }).waitFor()
+    const keptTick = await boxes.nth(0).isChecked()
+    const keptResult = await page.locator('.sheet .log-outcome [aria-checked=true]').count()
+    check('a failed save shows the error and keeps the ticked part and the result', keptTick && keptResult === 1)
+    await ok.click()
+    await ok.click({ force: true }).catch(() => {})
+    await page.locator('.toast').filter({ hasText: /Record inspection logged for 1 part/ }).waitFor()
+    await page.unroute('**/api/maintenance/events')
+    check('two presses on Save send the entry once (after the failed try)', posts === 2, `${posts} requests`)
+
+    // German app language and a German browser: date fields and decimal comma
+    const tok = await page.locator('meta[name="bikelog-token"]').getAttribute('content')
+    await page.request.patch(BASE + 'api/settings', { headers: { 'X-BikeLog-Token': tok }, data: { language: 'de' } })
+    const de = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', isMobile: true, hasTouch: true })
+    const dp = await de.newPage()
+    dp.on('pageerror', (e) => consoleErrors.push(e.message))
+    const chainOn = detail.setup.find((r) => r.component_type === 'CHAIN')
+    await dp.goto(BASE + `#/inventory/${chainOn.component_id}`)
+    await dp.locator('.part-record').waitFor()
+    await dp.locator('.part-record').getByRole('button', { name: 'Kettenverschleiß messen' }).click()
+    const meas = dp.locator('.sheet').getByLabel('Messung', { exact: true })
+    check('German: the measurement field shows a decimal comma example', (await meas.getAttribute('placeholder')) === '0,5', await meas.getAttribute('placeholder'))
+    await meas.fill('0,5')
+    await dp.locator('.sheet input[type=date]').first().fill('2026-11-30')
+    const okDe = dp.locator('.sheet-foot .sheet-ok')
+    check('German: the save button says "Messung speichern"', (await okDe.innerText()).trim() === 'Messung speichern', await okDe.innerText())
+    await okDe.click()
+    await dp.locator('.toast').first().waitFor()
+    const evs = await dp.evaluate(async (id) => (await (await fetch(`api/maintenance/events?component_id=${id}`)).json()), chainOn.component_id)
+    const ev = (Array.isArray(evs) ? evs : evs.items ?? []).find((e) => e.action_code === 'CHAIN_MEASURE_WEAR' && String(e.performed_on ?? e.performed_at).startsWith('2026-11-30'))
+    check('German: "0,5" on a backdated day is saved as 0.5 on 30 Nov', !!ev && ev.measurement_value === 0.5, JSON.stringify(ev && { v: ev.measurement_value, at: ev.performed_at }))
+    await de.close()
+    await page.request.patch(BASE + 'api/settings', { headers: { 'X-BikeLog-Token': tok }, data: { language: 'en' } })
+
+    // backdated replacement: the preview follows the date; the new part starts on that day, the old one ends there
+    const pads = detail.setup.find((r) => r.component_type === 'BRAKE_PADS') ?? part
+    await page.goto(BASE + `#/inventory/${pads.component_id}`)
+    await page.locator('.part-head').waitFor()
+    await moreMenu(page, 'Replace…')
+    await page.locator('.sheet').getByText('Newly bought item').click()
+    await page.locator('.sheet .replace-preview .notice-preview').waitFor()
+    const p1 = await page.locator('.sheet .replace-preview').innerText()
+    await page.locator('.sheet').getByLabel('Installed on').fill('2026-10-03')
+    await page.waitForFunction((t) => document.querySelector('.sheet .replace-preview')?.textContent !== t && !!document.querySelector('.sheet .replace-preview .notice-preview'), p1.replace(/\n/g, ''), { timeout: 8000 }).catch(() => {})
+    const p2 = await page.locator('.sheet .replace-preview').innerText()
+    check('backdated replacement: "What happens" changes with the date', p1 !== p2, p2.replace(/\s+/g, ' ').slice(0, 160))
+    await sheetButton(page, /^Replace /)
+    await page.locator('.sheet').waitFor({ state: 'detached' })
+    const hist = (await getJson(`api/bikes/${bikeId}`)).history
+    const oldRow = hist.find((h) => h.component_id === pads.component_id && !h.voided)
+    const newRow = hist.find((h) => h.slot === oldRow?.slot && h.component_id !== pads.component_id && !h.removed_at && !h.voided)
+    check('backdated replacement: old part ends and new part starts on 3 Oct, no overlap', !!oldRow && !!newRow && String(oldRow.removed_at).startsWith('2026-10-03') && String(newRow.installed_at).startsWith('2026-10-03'), JSON.stringify({ off: oldRow?.removed_at, on: newRow?.installed_at }))
+
+    // chain rotation: on the bike first, then waxed and ready; Install keeps each chain's own km and wax cycles
+    await page.goto(BASE + `#/bikes/${bikeId}?tab=components&part=chains`)
+    const rot = page.locator('.rotation-card')
+    await rot.locator('.rotation-rows > li').first().waitFor()
+    const order = await rot.locator('.rotation-rows > li').evaluateAll((ls) => ls.map((l) => (l.classList.contains('rotation-on') ? 'on' : l.querySelector('button') ? 'ready' : 'other')))
+    const rank = { on: 0, ready: 1, other: 2 }
+    check('chain rotation: the chain on the bike first, then the ready ones, then the rest', order[0] === 'on' && order.every((o, i) => i === 0 || rank[order[i - 1]] <= rank[o]), order.join(' | '))
+    const chainKm = async () => Object.fromEntries((await getJson(`api/bikes/${bikeId}/chains`)).chains.map((c) => [c.label, `${c.lifetime_km}/${c.wax_cycles}`]))
+    const readyRow = rot.locator('.rotation-rows > li').filter({ has: page.getByRole('button', { name: 'Install', exact: true }) }).first()
+    if (await readyRow.count()) {
+      const before = await chainKm()
+      const label = await readyRow.getAttribute('data-chain')
+      await readyRow.getByRole('button', { name: 'Install', exact: true }).click()
+      await sheetButton(page, `Install ${label}`)
+      await rot.locator(`li.rotation-on[data-chain="${label}"]`).waitFor()
+      const after = await chainKm()
+      check('Install a waxed chain: it goes on and every chain keeps its own km and wax cycles', JSON.stringify(before) === JSON.stringify(after), `${JSON.stringify(before)} → ${JSON.stringify(after)}`)
+    } else {
+      check('Install a waxed chain: it goes on and every chain keeps its own km and wax cycles', false, 'no ready chain at this point')
+    }
+  }
+
+  // ---- Phase 4 finishing (Dirk 2026-12-07) ----
+  {
+    const bikeId = (await page.evaluate(async () => (await (await fetch('api/bikes')).json()))).find((b) => b.name === 'TIME NXR').id
+    // a part opened from the bike keeps Bikes active in the menu; from Inventory it stays under Inventory
+    await page.goto(BASE + `#/bikes/${bikeId}?tab=components`)
+    await openGroups(page)
+    await page.locator('details.part-group[open] a.part-link').first().click()
+    await page.locator('.part-head').waitFor()
+    const navFromBike = await page.locator('.topnav .navlink.active').innerText()
+    await page.goto(BASE + '#/inventory')
+    await page.goto(BASE + '#/inventory?tab=all')
+    await page.locator('main a[href^="#/inventory/"]').first().click()
+    await page.locator('.part-head').waitFor()
+    const navFromInv = await page.locator('.topnav .navlink.active').innerText()
+    check('a part opened from a bike keeps Bikes active; from Inventory, Inventory', navFromBike === 'Bikes' && navFromInv === 'Inventory', `${navFromBike} / ${navFromInv}`)
+    // Replace on small screens and with the keyboard open: the form scrolls, the buttons stay in view
+    const allParts = await page.evaluate(async () => (await (await fetch('api/components')).json()))
+    const fitted = allParts.filter((c) => c.status === 'ACTIVE' && c.location?.state === 'INSTALLED' && !c.location?.parent_component_id && c.location?.since < new Date().toISOString().slice(0, 10))
+    const chainOn = { component_id: (fitted.find((c) => c.component_type === 'CHAIN') ?? fitted.find((c) => c.component_type === 'BRAKE_PADS')).id }
+    for (const [w, h] of [[390, 844], [360, 640], [390, 420], [768, 1024]]) {
+      const ph = await browser.newPage({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 500 })
+      ph.on('pageerror', (e) => consoleErrors.push(e.message))
+      await ph.goto(BASE + `#/inventory/${chainOn.component_id}`)
+      await ph.locator('.part-head').waitFor()
+      await ph.locator('.part-head').getByRole('button', { name: /^More for / }).click()
+      await ph.getByRole('menuitem', { name: 'Replace…', exact: true }).click()
+      await ph.locator('.sheet .replace-preview .notice-preview').waitFor()
+      const box = await ph.evaluate(() => {
+        const r = (sel) => document.querySelector(sel)?.getBoundingClientRect()
+        const ok = r('.sheet-foot .sheet-ok'), cancel = r('.sheet-foot .btn:not(.sheet-ok)'), prev = r('.sheet .replace-preview'), body = document.querySelector('.sheet-body')
+        return { okIn: !!ok && ok.bottom <= innerHeight + 1 && ok.top >= 0, cancelIn: !!cancel && cancel.bottom <= innerHeight + 1, prevAboveFoot: !!prev && !!ok && prev.bottom <= ok.top + 1, prevH: prev ? Math.round(prev.height) : 0, scrolls: body.scrollHeight > body.clientHeight && getComputedStyle(body).overflowY === 'auto', h: innerHeight }
+      })
+      // the first field can still be reached by scrolling the form
+      await ph.locator('.sheet .pick input').first().scrollIntoViewIfNeeded()
+      const firstVisible = await ph.locator('.sheet .pick input').first().isVisible()
+      check(`Replace at ${w}×${h}: Cancel and Replace in view, "What happens" above them (≤ ${Math.round(h / 4)} px), form scrolls`, box.okIn && box.cancelIn && box.prevAboveFoot && box.prevH <= Math.max(h / 4 + 2, 120) && firstVisible && (box.scrolls || h > 900), JSON.stringify(box))
+      await ph.close()
+    }
+    // several parts in one inspection: the dialog says the result goes to all of them
+    await page.goto(BASE + `#/bikes/${bikeId}`)
+    await page.locator('.bike-head .btn-primary').first().click()
+    await sheetButton(page, 'Record inspection')
+    const boxes = page.locator('.sheet .pick-list input[type=checkbox]')
+    await boxes.nth(0).check()
+    await boxes.nth(1).check()
+    const same = await page.locator('.sheet .log-same').innerText()
+    check('inspection with two parts ticked: "This result is saved for all 2 ticked parts"', /all 2 ticked parts/.test(same), same)
+    await closeSheet(page)
+    // dates inside the app's sentences use the normal date format, not 2026-10-02
+    await page.goto(BASE + `#/bikes/${bikeId}?tab=components&part=chains`)
+    await page.locator('.rotation-card').waitFor()
+    const rotText = await page.locator('.rotation-card').innerText()
+    check('chain texts show dates like the rest of the app (no ISO dates)', !/\b\d{4}-\d{2}-\d{2}\b/.test(rotText), (rotText.match(/\d{4}-\d{2}-\d{2}/) ?? [''])[0])
+  }
 
   check('no version mismatch bar (app and screens from the same commit)', (await page.locator('.version-banner').count()) === 0)
   check('no uncaught page errors', consoleErrors.length === 0, consoleErrors.join(' | '))

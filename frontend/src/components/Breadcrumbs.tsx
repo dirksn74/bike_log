@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { MAIN, isMain, loadTrail, nextTrail, saveTrail, tabLabel, useLabels } from '../crumbs'
+import { MAIN, isMain, loadTrail, nextTrail, saveTrail, setRoot, tabLabel, useHomes, useLabels } from '../crumbs'
 import { tr } from '../i18n'
 
 // shown until the page has loaded its name
@@ -16,13 +16,24 @@ export default function Breadcrumbs() {
   const { pathname, search } = useLocation()
   const here = pathname + search
   const labels = useLabels()
-  const [state, setState] = useState(() => ({ at: here, trail: nextTrail(loadTrail(), pathname, search) }))
+  const homes = useHomes()
+  // direct = opened without a trail (a bookmark, a new tab): the page may say where it lives once loaded
+  const [state, setState] = useState(() => {
+    const before = loadTrail()
+    return { at: here, trail: nextTrail(before, pathname, search), direct: before.length === 0 }
+  })
   let trail = state.trail
   if (state.at !== here) {
     trail = nextTrail(state.trail, pathname, search)
-    setState({ at: here, trail })
+    setState({ at: here, trail, direct: false })
+    saveTrail(trail)
+  } else if (state.direct && homes[pathname]) {
+    trail = [...homes[pathname], here]
+    setState({ at: here, trail, direct: false })
     saveTrail(trail)
   }
+  const first = isMain(pathname) ? pathname : (trail[0] ?? '').split('?')[0]
+  useEffect(() => setRoot(first), [first])
   if (isMain(pathname)) return null
   const crumbs: { to: string; label: string }[] = []
   for (const step of trail) {

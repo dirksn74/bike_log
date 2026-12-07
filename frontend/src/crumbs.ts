@@ -27,20 +27,28 @@ export const INVENTORY_TABS: [string, string][] = [
   ['all', tr('All parts')],
 ]
 
-export const BIKE_TABS: [string, string][] = [
-  ['overview', tr('Parts and service')],
-  ['rides', tr('Rides')],
-  ['incidents', tr('Incidents')],
-  ['maintenance', tr('Maintenance')],
-  ['timeline', tr('Timeline')],
-  ['costs', tr('Costs')],
-  ['history', tr('Journal and history')],
+// the bike page's five sections (Phase 3, DECISIONS 159); older links (?tab=incidents, maintenance, timeline)
+// open the section that holds that content now
+// [key, label, short label for a phone]
+export const BIKE_TABS: [string, string, string][] = [
+  ['overview', tr('Overview'), tr('Overview')],
+  ['components', tr('Components'), tr('Parts')],
+  ['rides', tr('Rides and incidents'), tr('Rides')],
+  ['history', tr('Service history'), tr('History')],
+  ['costs', tr('Costs'), tr('Costs')],
 ]
+const OLD_BIKE_TABS: Record<string, string> = { incidents: 'rides', maintenance: 'history', timeline: 'history' }
+export const bikeTab = (tab: string | null): string => {
+  const t = tab ? (OLD_BIKE_TABS[tab] ?? tab) : 'overview'
+  return BIKE_TABS.some(([k]) => k === t) ? t : 'overview'
+}
 
 // the tab a page was on is a crumb of its own (Inventory › Installed), so going back opens that tab again
 export function tabLabel(pathname: string, search: string): string | null {
-  const tab = new URLSearchParams(search).get('tab')
-  if (!tab) return null
+  const raw = new URLSearchParams(search).get('tab')
+  if (!raw) return null
+  const tab = /^\/bikes\/\d+$/.test(pathname) ? bikeTab(raw) : raw
+  if (tab === 'overview') return null
   const tabs = pathname === '/inventory' ? INVENTORY_TABS : /^\/bikes\/\d+$/.test(pathname) ? BIKE_TABS : null
   return tabs?.find(([k]) => k === tab)?.[1] ?? null
 }
@@ -108,6 +116,43 @@ export function useCrumb(pathname: string, label: string | null | undefined, par
   useEffect(() => {
     if (label) setLabels({ ...(JSON.parse(extra) as Labels), [pathname]: label })
   }, [pathname, label, extra])
+}
+
+// Where a page lives when it is opened directly, once the page knows it: an installed part lives under its
+// bike (Bikes › bike › Components › part) rather than under Inventory (Dirk 2026-12-07).
+let homes: Record<string, string[]> = {}
+export function setHome(pathname: string, steps: string[], names: Labels) {
+  setLabels(names)
+  if (JSON.stringify(homes[pathname]) === JSON.stringify(steps)) return
+  homes = { ...homes, [pathname]: steps }
+  listeners.forEach((l) => l())
+}
+export function useHomes(): Record<string, string[]> {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => homes,
+  )
+}
+
+// The main section the current trail starts in: a part opened from a bike stays under Bikes in the menus,
+// the same part opened from Inventory under Inventory (Dirk 2026-12-07)
+let root = ''
+export function setRoot(r: string) {
+  if (r === root) return
+  root = r
+  listeners.forEach((l) => l())
+}
+export function useRoot(): string {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => root,
+  )
 }
 
 export function loadTrail(): string[] {

@@ -5,7 +5,7 @@ import { Icon } from './Icon'
  * "⋯" button with a small menu of less frequent actions (snooze, open part …). The items are plain
  * buttons or links; a click on any of them closes the menu. Escape and a click outside close it too.
  */
-export function MoreMenu({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
+export function MoreMenu({ label, children, className = '', text }: { label: string; children: ReactNode; className?: string; /** a text button ("Change parts ▾") instead of ⋯ */ text?: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -30,8 +30,14 @@ export function MoreMenu({ label, children, className = '' }: { label: string; c
   }, [open])
   return (
     <div className={`menu-wrap ${className}`} ref={ref}>
-      <button ref={btn} type="button" className="btn btn-icon" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
-        <Icon name="more" />
+      <button ref={btn} type="button" className={text ? 'btn btn-small' : 'btn btn-icon'} aria-label={text ? undefined : label} title={text ? undefined : label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
+        {text ? (
+          <>
+            {text} <Icon name="chevronDown" size={16} />
+          </>
+        ) : (
+          <Icon name="more" />
+        )}
       </button>
       {open && (
         <div id={id} className="menu-pop" role="menu" onClick={() => setOpen(false)}>

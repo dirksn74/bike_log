@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCrumb } from '../crumbs'
 import { ErrorBox, Loading } from '../components/ui'
-import { STATUS_LABEL, today, when } from '../format'
+import { STATUS_LABEL, datesIn, today, when } from '../format'
 import { useApi } from '../hooks'
 import type { Bike, RideIncident, ShoppingItem, Task } from '../types'
 import { tr, trn } from '../i18n'
@@ -34,8 +34,8 @@ function TaskRow({ t }: { t: Task }) {
           {' · '}
           {t.component ?? tr('(whole bike)')}
         </div>
-        <div className="todo-why">{t.explanation}</div>
-        {t.forecast && !['DUE', 'OVERDUE'].includes(t.status) && <div className="todo-why">{t.forecast.text}</div>}
+        <div className="todo-why">{datesIn(t.explanation)}</div>
+        {t.forecast && !['DUE', 'OVERDUE'].includes(t.status) && <div className="todo-why">{datesIn(t.forecast.text)}</div>}
       </div>
     </li>
   )

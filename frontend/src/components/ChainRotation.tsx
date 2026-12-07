@@ -1,11 +1,11 @@
 // Chains that take turns on a bike (Chain A, Chain B ...): which one is on, which are waxed and ready, which
 // wait for wax; a one-click swap to the next ready chain, "Wax chains" for all dirty ones at once, and the
 // rotation history. The 500 km hot-wax rule of the chain on the bike drives the prompt (services/chains.py).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, newOpId } from '../api'
 import { useApp } from '../context'
-import { km, today, when } from '../format'
+import { km, today, when, datesIn } from '../format'
 import { useApi } from '../hooks'
 import type { ChainRotationData, ChainRow } from '../types'
 import { Card, ErrorBox, Field, FormError, Loading, Sheet, Tag } from './ui'
@@ -34,19 +34,21 @@ export function ChainName({ c }: { c: Pick<ChainRow, 'component_id' | 'label' | 
 // (a date alone means the start of the day, which would move that day's rides to the new chain).
 const afterRides = (date: string) => (date === today() ? new Date().toISOString() : `${date}T23:59`)
 
-async function swapChain(bikeId: number, to: number) {
-  return api.post<{ result: { text: string } }>(`/bikes/${bikeId}/chains/swap`, { to_component_id: to, at: afterRides(today()) }, newOpId())
-}
-
-export default function ChainRotation({ bikeId, refresh, onChanged }: { bikeId: number; refresh: unknown; onChanged: () => void }) {
+export default function ChainRotation({ bikeId, refresh, onChanged, focus = false }: { bikeId: number; refresh: unknown; onChanged: () => void; focus?: boolean }) {
   const { toast } = useApp()
   const { data, error, loading, reload } = useApi<ChainRotationData>(`/bikes/${bikeId}/chains`)
   const [waxing, setWaxing] = useState(false)
+  const [putOn, setPutOn] = useState<ChainRow | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     reload()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refresh])
+  // opened from the bike's chain card: show the rotation, not the top of the parts list
+  useEffect(() => {
+    if (focus && data) ref.current?.scrollIntoView({ block: 'start' })
+  }, [focus, data])
   if (loading && !data) return <Loading />
   if (error) return <ErrorBox error={error} onRetry={reload} />
   if (!data || data.chains.length === 0) return null
@@ -54,14 +56,6 @@ export default function ChainRotation({ bikeId, refresh, onChanged }: { bikeId: 
     toast(text)
     reload()
     onChanged()
-  }
-  async function swap(to: number) {
-    setErr(null)
-    try {
-      done((await swapChain(bikeId, to)).result.text)
-    } catch (e) {
-      setErr((e as Error).message)
-    }
   }
   async function add(key: string) {
     if (!key) return
@@ -98,7 +92,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged }: { bikeId: 
           <ul>
             {data.elsewhere.map((c) => (
               <li key={c.component_id}>
-                <Link to={`/inventory/${c.component_id}`}>{c.label}</Link>: {c.text}
+                <Link to={`/inventory/${c.component_id}`}>{c.label}</Link>: {datesIn(c.text)}
               </li>
             ))}
           </ul>
@@ -106,25 +100,34 @@ export default function ChainRotation({ bikeId, refresh, onChanged }: { bikeId: 
       )}
     </>
   )
+  const onChain = data.chains.find((c) => c.component_id === data.on) ?? null
   if (data.chains.length < 2)
     return (
-      <Card title={tr('Chain rotation')} className="span-2">
-        <p className="small muted">
-          {tr('Only {label} rotates on this bike. With two or more chains, this card shows which one is on, which are waxed and ready, and when to swap.', { label: data.chains[0].label })}
-        </p>
-        {addPicker}
-        <FormError error={err} />
-      </Card>
+      <div ref={ref} className="span-2 anchor">
+        <Card title={tr('Chain rotation')} className="span-2 rotation-card">
+          <p className="small muted">
+            {tr('Only {label} rotates on this bike. With two or more chains, this card shows which one is on, which are waxed and ready, and when to swap.', { label: data.chains[0].label })}
+          </p>
+          {addPicker}
+          <FormError error={err} />
+        </Card>
+      </div>
     )
   const p = data.prompt
+  const ready = data.chains.filter((c) => c.state === 'READY_TO_INSTALL' && c.component_id !== data.on)
+  // the chain on the bike first, then waxed chains ready to go on, then the ones that need work (Dirk 2026-12-07)
+  const rank = (c: (typeof data.chains)[number]) => (c.component_id === data.on ? 0 : c.state === 'READY_TO_INSTALL' ? 1 : 2)
+  const sortedChains = [...data.chains].sort((a, b) => rank(a) - rank(b))
   return (
-    <Card title={tr('Chain rotation')} className="span-2" actions={<button className="btn btn-small" onClick={() => setWaxing(true)}>{tr('Wax chains')}</button>}>
+    <div ref={ref} className="span-2 anchor">
+    <Card title={tr('Chain rotation')} className="span-2 rotation-card" actions={<button className="btn btn-small" onClick={() => setWaxing(true)}>{tr('Wax chains')}</button>}>
+      <p className="small muted">{tr('Chains that take turns on this bike. Each chain keeps its own km, wax cycles and wear; a swap never resets them.')}</p>
       {p && (
         <div className={`rotation-prompt ${p.kind === 'WAX' ? 'warn' : ''}`}>
-          <span>{p.text}</span>
+          <span>{datesIn(p.text)}</span>
           {p.to ? (
-            <button className="btn btn-primary btn-small" onClick={() => swap(p.to!)}>
-              {p.kind === 'INSTALL' ? tr('Put {to_label} on', { to_label: p.to_label }) : tr('Swap to {to_label}', { to_label: p.to_label })}
+            <button className="btn btn-primary btn-small" onClick={() => setPutOn(data.chains.find((c) => c.component_id === p.to) ?? null)}>
+              {p.kind === 'INSTALL' ? tr('Install {label}', { label: p.to_label }) : tr('Swap to {to_label}', { to_label: p.to_label })}
             </button>
           ) : (
             <button className="btn btn-primary btn-small" onClick={() => setWaxing(true)}>
@@ -133,28 +136,33 @@ export default function ChainRotation({ bikeId, refresh, onChanged }: { bikeId: 
           )}
         </div>
       )}
+      {!p && ready.length === 0 && <p className="small muted">{tr('No waxed chain is ready to go on. Wax chains marks the ones you waxed and can put one on in the same step.')}</p>}
       <FormError error={err} />
-      <ul className="list rotation">
-        {data.chains.map((c) => {
+      <ul className="rotation-rows">
+        {sortedChains.map((c) => {
           const [word, tone] = STATE[c.state] ?? [c.state.toLowerCase(), 'neutral']
           const ws = c.wax_status
           return (
-            <li key={c.component_id} data-chain={c.label}>
-              <strong>
-                <ChainName c={c} />
-              </strong>
-              <Tag tone={tone}>{word}</Tag>
-              <span className="small">
-                {c.km_since_hot_wax !== null ? tr('{km_since_hot_wax} since hot wax', { km_since_hot_wax: km(c.km_since_hot_wax, 0) }) : tr('no hot wax yet')}
-                {ws && ws.status !== 'OK' && <span className="muted"> ({codeText(ws.status)})</span>}
-              </span>
-              <span className="muted small">
-                {km(c.lifetime_km, 0)} {tr('lifetime ·')} {trn('{n} wax cycle', '{n} wax cycles', c.wax_cycles)}
-                {c.last_wear ? tr(' · wear {x}{x2} on {date}', { x: c.last_wear.value ?? '?', x2: c.last_wear.unit ?? '', date: when(c.last_wear.date) }) : tr(' · wear not measured')}
-              </span>
+            <li key={c.component_id} data-chain={c.label} className={c.component_id === data.on ? 'rotation-on' : ''}>
+              <div className="rotation-main">
+                <strong>
+                  <ChainName c={c} />
+                </strong>
+                <Tag tone={tone}>{word}</Tag>
+              </div>
+              <div className="rotation-facts small">
+                <span>
+                  {c.km_since_hot_wax !== null ? tr('{km_since_hot_wax} since hot wax', { km_since_hot_wax: km(c.km_since_hot_wax, 0) }) : tr('no hot wax yet')}
+                  {ws && ws.status !== 'OK' && <span className="muted"> ({codeText(ws.status)})</span>}
+                </span>
+                <span className="muted">
+                  {km(c.lifetime_km, 0)} {tr('lifetime ·')} {trn('{n} wax cycle', '{n} wax cycles', c.wax_cycles)}
+                  {c.last_wear ? tr(' · wear {x}{x2} on {date}', { x: c.last_wear.value ?? '?', x2: c.last_wear.unit ?? '', date: when(c.last_wear.date) }) : tr(' · wear not measured')}
+                </span>
+              </div>
               {c.state === 'READY_TO_INSTALL' && c.component_id !== data.on && (
-                <button className="btn btn-small" onClick={() => swap(c.component_id)}>
-                  {tr('Put on')}
+                <button className="btn btn-small" onClick={() => setPutOn(c)}>
+                  {tr('Install')}
                 </button>
               )}
             </li>
@@ -190,7 +198,52 @@ export default function ChainRotation({ bikeId, refresh, onChanged }: { bikeId: 
           <WaxForm data={data} onDone={(t) => (setWaxing(false), done(t))} />
         </Sheet>
       )}
+      {putOn && (
+        <Sheet title={tr('Install {label}', { label: putOn.label })} subtitle={data.bike} onClose={() => setPutOn(null)}>
+          <PutOnForm bikeId={bikeId} chain={putOn} off={onChain} onDone={(t) => (setPutOn(null), done(t))} />
+        </Sheet>
+      )}
     </Card>
+    </div>
+  )
+}
+
+// Put a waxed chain on (the swap): the chain on the bike comes off and is stored with its km; the new one
+// continues from its own km. Backdating works like everywhere: the swap happens after that day's rides.
+function PutOnForm({ bikeId, chain, off, onDone }: { bikeId: number; chain: ChainRow; off: ChainRow | null; onDone: (text: string) => void }) {
+  const [at, setAt] = useState(today())
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [opId] = useState(newOpId)
+  async function save() {
+    if (busy) return
+    setErr(null)
+    setBusy(true)
+    try {
+      const r = await api.post<{ result: { text: string } }>(`/bikes/${bikeId}/chains/swap`, { to_component_id: chain.component_id, at: afterRides(at) }, opId)
+      onDone(r.result.text)
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="form">
+      <Field label={tr('Swapped on')} hint={tr('An earlier date counts that day’s rides on the old chain.')}>
+        <input type="date" value={at} max={today()} onChange={(e) => setAt(e.target.value)} />
+      </Field>
+      <div className="preview-box small">
+        {off && <p>{tr('{label} comes off with {km} and goes to your spares; its km and wax cycles stay with it.', { label: off.label, km: km(off.lifetime_km, 0) })}</p>}
+        <p>{tr('{label} continues from its own {km}.', { label: chain.label, km: km(chain.lifetime_km, 0) })}</p>
+      </div>
+      <FormError error={err} />
+      <div className="form-actions">
+        <button className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? tr('Saving…') : tr('Install {label}', { label: chain.label })}
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -224,18 +277,24 @@ function WaxForm({ data, onDone }: { data: ChainRotationData; onDone: (text: str
     <div className="form">
       <fieldset className="field">
         <legend className="field-label">{tr('Chains you hot waxed')}</legend>
-        {data.chains
-          .filter((c) => !['RETIRED', 'WORN'].includes(c.state))
-          .map((c) => (
-            <label key={c.component_id} className="check">
-              <input type="checkbox" checked={ids.includes(c.component_id)} onChange={() => toggle(c.component_id)} /> {c.label} <span className="muted small">· {STATE[c.state]?.[0] ?? c.state}</span>
-            </label>
-          ))}
+        {/* one tick per chain, the same list style as the parts in Record maintenance */}
+        <div className="pick-list">
+          {data.chains
+            .filter((c) => !['RETIRED', 'WORN'].includes(c.state))
+            .map((c) => (
+              <label key={c.component_id} className={`pick check ${ids.includes(c.component_id) ? 'pick-on' : ''}`}>
+                <input type="checkbox" checked={ids.includes(c.component_id)} onChange={() => toggle(c.component_id)} />
+                <span>
+                  {c.label} <span className="muted small">· {STATE[c.state]?.[0] ?? c.state}</span>
+                </span>
+              </label>
+            ))}
+        </div>
       </fieldset>
       <Field label={tr('Waxed on')}>
-        <input type="date" value={at} onChange={(e) => setAt(e.target.value)} />
+        <input type="date" value={at} max={today()} onChange={(e) => setAt(e.target.value)} />
       </Field>
-      <Field label={tr('Then put on the bike')}>
+      <Field label={tr('Then install on the bike')}>
         <select value={then ?? ''} onChange={(e) => setPicked(e.target.value ? Number(e.target.value) : null)}>
           <option value="">{onChain ? tr('Keep {label} on', { label: onChain.label }) : tr('Nothing for now')}</option>
           {data.chains

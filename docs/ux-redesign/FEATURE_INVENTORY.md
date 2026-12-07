@@ -119,6 +119,13 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 
 ### 4.3 Bike page
 
+Phase 3 locations: BK01/BK04 header (Record maintenance; icon on phone compact header); BK02/BK03 ⋯ → Edit
+bike; BK05 ⋯ → Retire or delete…; BK06 Overview "Parts that need work" + "All reminders of this bike",
+Print in ⋯; BK07 Components (groups); BK08 tire setup / pressure / spokes on the wheel and tire pages,
+Install a tire / tube hints on bare wheel rows; BK09 Overview "Set up the parts" + Change parts → Groupset;
+BK10–BK20 Change parts menu; BK21 Components → Chain rotation (Install dialog); BK22/BK23 Rides and
+incidents; BK24/BK25/BK27 Service history; BK26 Costs.
+
 | ID | Feature | e2e | OK |
 |---|---|---|---|
 | BK01 | Header: name, km/rides/time stats with markers | ✓ | [ ] |
@@ -212,6 +219,11 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 | I15 | Empty state | ✓ | [ ] |
 
 ### 4.8 Part page
+
+Phase 3 locations: PT02/PT04/PT05 ⋯ menu (Install stays a button for spares); PT03 Record card first;
+PT06 header; PT07 Service status (Add a rule in ⋯); PT09/PT21 Details card; PT10 Tire and inner tube card
++ Spokes card (Add spokes, Broken spoke…); all other cards kept, in the order Record, status, type cards,
+service history, details, history.
 
 | ID | Feature | e2e | OK |
 |---|---|---|---|

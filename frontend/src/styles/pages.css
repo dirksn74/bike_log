@@ -717,7 +717,7 @@ dl.props dd { margin: 0; }
 .interval-group .list li{align-items:flex-start}
 .interval-note{display:inline-block;max-width:60ch}
 .wax-apps tr.wax-active td{font-weight:600}
-@media (max-width: 640px){
+@media (max-width: 900px){
   .wax-apps thead{display:none}
   .wax-apps,.wax-apps tbody,.wax-apps tr,.wax-apps td{display:block;width:100%}
   .wax-apps tr{border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;margin:0 0 8px}
