@@ -123,6 +123,12 @@ async function openTaskGroups(page) {
   await page.locator('details.task-group').evaluateAll((ds) => ds.forEach((d) => { d.open = true }))
 }
 
+// an entry's ⋯ menu (service history rows): open it and pick an item
+async function rowMenu(page, row, name) {
+  await row.getByRole('button', { name: /^More for / }).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+}
+
 async function bikeTab(page, name) {
   await page.getByRole('tab', { name }).click()
 }
@@ -411,7 +417,7 @@ async function bikeTab(page, name) {
     await page.locator('.part-head').getByRole('button', { name: /^More for / }).click()
     const more = await page.locator('.menu-pop').innerText()
     await page.keyboard.press('Escape')
-    check('part page: Record, then Service status; ⋯ holds Replace/Starting km/Retire; km table folded', heads[0] === 'Record' && heads[1] === 'Service status' && /Starting km/.test(more) && /Retire/.test(more) && !ledgerOpen, heads.slice(0, 4).join(' › ') + ' | ' + more.replace(/\s+/g, ' '))
+    check('part page: Record, then Service status; ⋯ holds Starting km (or Add km from before) and Retire; km table folded', heads[0] === 'Record' && heads[1] === 'Service status' && /Starting km|Add km from before/.test(more) && /Retire/.test(more) && !ledgerOpen, heads.slice(0, 4).join(' › ') + ' | ' + more.replace(/\s+/g, ' '))
   }
   await page.screenshot({ path: path.join(OUT, '03-component-detail.png'), fullPage: true })
 
@@ -452,8 +458,8 @@ async function bikeTab(page, name) {
   check('unticking the chain on the bike keeps it on', /Keep Chain B on/.test(await waxSheet.getByLabel('Then put on the bike').locator('option:checked').innerText()))
   await sheetButton(page, 'Hot wax 1 chain', waxSheet)
   await page.locator('.toast').filter({ hasText: 'Hot waxed Chain A.' }).waitFor()
-  await rotation.locator('li[data-chain="Chain A"]').filter({ hasText: 'waxed, ready' }).getByRole('button', { name: 'Put on' }).waitFor()
-  check('after waxing, Chain A is waxed and ready with a one-click "Put on"', true)
+  await rotation.locator('li[data-chain="Chain A"]').filter({ hasText: 'waxed, ready' }).getByRole('button', { name: 'Install', exact: true }).waitFor()
+  check('after waxing, Chain A is waxed and ready with a one-click "Install"', true)
   check('a wax on a ride day comes after that ride (Chain B keeps its 40 km)', /40 km lifetime/.test(await rotation.locator('li[data-chain="Chain B"]').innerText()))
   await rotation.getByText('Rotation history').click()
   const hist = await rotation.locator('[data-group=rotation-history]').innerText()
@@ -1412,18 +1418,18 @@ async function bikeTab(page, name) {
     await entry.waitFor()
     const evId = await entry.getAttribute('data-event')
     const row = logCard.locator(`.event-log li[data-event="${evId}"]`)
-    await row.getByRole('button', { name: 'Edit' }).click()
+    await rowMenu(page, row, 'Edit')
     await page.locator('.sheet').getByLabel('Notes').fill('should not stay')
     await closeSheet(page)
     await page.locator('.sheet').waitFor({ state: 'detached' })
     check('log entry: Cancel closes the edit without saving', !(await row.innerText()).includes('should not stay'))
-    await row.getByRole('button', { name: 'Edit' }).click()
+    await rowMenu(page, row, 'Edit')
     await page.locator('.sheet').getByLabel('Notes').fill('fresh wax pot')
     await sheetButton(page, 'Save')
     await page.locator('.toast').filter({ hasText: 'Entry saved.' }).waitFor()
     await row.filter({ hasText: 'fresh wax pot' }).waitFor()
     check('log entry: Edit and Save change the entry', true)
-    await row.getByRole('button', { name: 'Delete' }).click()
+    await rowMenu(page, row, 'Delete')
     await confirmYes(page)
     await page.locator('.toast').filter({ hasText: 'Entry deleted' }).waitFor()
     await row.waitFor({ state: 'detached' })

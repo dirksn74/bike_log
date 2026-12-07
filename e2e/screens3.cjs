@@ -109,7 +109,7 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
       await p.locator('.sheet .replace-preview .notice-preview').waitFor({ timeout: 6000 }).catch(() => {})
     }],
     ['33-put-on-waxed-chain', `#/bikes/${b1}?tab=components&part=chains`, async (p) => {
-      await p.locator('.rotation-rows li:not(.rotation-on)').first().getByRole('button', { name: T('Put on'), exact: true }).click()
+      await p.locator('.rotation-rows li:not(.rotation-on)').first().getByRole('button', { name: T('Install'), exact: true }).click()
     }],
     ['34-snooze-menu', `#/bikes/${b1}`, async (p) => p.locator('.task .menu-wrap > button').first().click()],
   ]

@@ -396,6 +396,9 @@ export function BikeDetailPage() {
               </div>
             </Card>
           )}
+          {/* wide screens: maintenance and incidents left, chain and part groups right (Dirk 2026-12-07) */}
+          <div className="span-2 ov-cols">
+            <div className="ov-main">
           <BikeAttention bike={data} reload={reload} />
           {openIncidents.length > 0 && (
             <Card
@@ -406,9 +409,13 @@ export function BikeDetailPage() {
               <IncidentRows incidents={openIncidents} bikeName={data.name} showRide onChanged={() => (incidents.reload(), reload())} compact />
             </Card>
           )}
+            </div>
+            <div className="ov-side">
           <ChainSummary bikeId={data.id} refresh={data} onRecord={(componentId, actionCode) => setSheet({ kind: 'log', componentId, actionCode })} onRotation={() => go('components', { part: 'chains' })} />
           <GroupTiles bike={data} onOpen={() => go('components')} onAttention={() => go('components', { show: 'attention' })} />
           <RecentWork events={data.events} onAll={() => go('history')} />
+            </div>
+          </div>
         </>
       )}
       {tab === 'components' && (

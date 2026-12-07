@@ -7,6 +7,7 @@ import type { EventRow } from '../types'
 import ShopPicker from './ShopPicker'
 import { Empty, Field, FormError, Sheet, Tag } from './ui'
 import { confirmAction } from './ui/confirm'
+import { MoreMenu } from './ui/MoreMenu'
 import { tr, codeText } from '../i18n'
 
 // Maintenance log with Edit and Delete on every entry. Delete removes the entry from the log, the reminders
@@ -58,13 +59,16 @@ export default function EventLog({ events, onChanged, show = 'part', limit }: { 
               {where(e)}
               <span className="small">{details(e)}</span>
               {e.outcome && <Tag>{codeText(e.outcome)}</Tag>}
+              {/* Edit and Delete in one ⋯ menu per entry, so a long log is not a column of buttons (Dirk 2026-12-07) */}
               <span className="row-actions">
-                <button className="btn btn-small" onClick={() => setEditing(e)}>
-                  {tr('Edit')}
-                </button>
-                <button className="btn btn-small" onClick={() => del(e)}>
-                  {tr('Delete')}
-                </button>
+                <MoreMenu label={tr('More for {action} on {date}', { action: e.action, date: when(e.performed_at) })}>
+                  <button type="button" role="menuitem" onClick={() => setEditing(e)}>
+                    {tr('Edit')}
+                  </button>
+                  <button type="button" role="menuitem" className="menu-danger" onClick={() => del(e)}>
+                    {tr('Delete')}
+                  </button>
+                </MoreMenu>
               </span>
             </li>
           ))}

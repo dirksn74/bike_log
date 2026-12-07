@@ -200,7 +200,6 @@
  "All punctures": "Alle Platten",
  "All rides": "Alle Fahrten",
  "All types": "Alle Typen",
- "Already ridden before (on another bike or before Bike Log)?": "Schon vorher gefahren (an einem anderen Rad oder vor Bike Log)?",
  "Already solved": "Schon erledigt",
  "Also clear the Strava connection (app details and login)": "Auch die Strava-Verbindung löschen (App-Daten und Anmeldung)",
  "Also retire its parts (they leave the Inventory lists; Part life still shows them)": "Auch seine Teile ausmustern (sie verschwinden aus den Inventarlisten; „Lebensdauer der Teile“ zeigt sie weiter)",
@@ -508,7 +507,7 @@
  "Inner tube": "Schlauch",
  "Inspections (": "Prüfungen (",
  "Inspections and crashes while this {kind} was on a bike. They stay with it when it moves to another build.": "Prüfungen und Stürze, während dieses Teil ({kind}) an einem Rad war. Sie bleiben dabei, wenn es an einen anderen Aufbau wandert.",
- "Install": "Einbauen",
+ "Install": "Montieren",
  "Install a part": "Teil montieren",
  "Install a tire": "Reifen montieren",
  "Install a tire · {label}": "Reifen montieren · {label}",
@@ -831,8 +830,6 @@
  "Purchase price · {name}": "Kaufpreis · {name}",
  "Purchase recorded.": "Kauf erfasst.",
  "Put a different groupset on: the old parts come off and keep their km": "Eine andere Gruppe montieren: Die alten Teile kommen ab und behalten ihre km",
- "Put on": "Aufziehen",
- "Put {to_label} on": "{to_label} montieren",
  "Puts back everything from a full export (zip): bikes, parts, rides, work done, supplies, attachments. All your current data is replaced. It is backed up first and kept, so you can go back with": "Stellt alles aus einem Komplett-Export (zip) wieder her: Räder, Teile, Fahrten, erledigte Arbeiten, Verbrauchsmaterial, Anhänge. Alle deine aktuellen Daten werden ersetzt. Sie werden vorher gesichert und aufbewahrt, sodass du zurückkehren kannst mit",
  "Quantity ({unitPlural})": "Menge ({unitPlural})",
  "Range": "Bereich",
@@ -1923,7 +1920,6 @@
  "Open reminders for this job": "Offene Erinnerungen für diese Arbeit",
  "Other work…": "Andere Arbeit…",
  "Parts that need work": "Teile mit Arbeit",
- "Put {label} on": "{label} aufziehen",
  "Recently done": "Zuletzt erledigt",
  "Record": "Erfassen",
  "Remove from bike…": "Vom Rad abbauen…",
@@ -1985,5 +1981,8 @@
  "e.g. alloy, 14 mm": "z. B. Alu, 14 mm",
  "not recorded": "nicht erfasst",
  "{x} mm drive side / {x2} mm non-drive": "{x} mm Antriebsseite / {x2} mm Nicht-Antriebsseite",
- "Add spokes · {label}": "Speichen hinzufügen · {label}"
+ "Add spokes · {label}": "Speichen hinzufügen · {label}",
+ "Km from before Bike Log:": "Km vor Bike Log:",
+ "none recorded": "nicht erfasst",
+ "More for {action} on {date}": "Mehr zu {action} am {date}"
 }

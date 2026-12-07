@@ -118,6 +118,25 @@ export function useCrumb(pathname: string, label: string | null | undefined, par
   }, [pathname, label, extra])
 }
 
+// Where a page lives when it is opened directly, once the page knows it: an installed part lives under its
+// bike (Bikes › bike › Components › part) rather than under Inventory (Dirk 2026-12-07).
+let homes: Record<string, string[]> = {}
+export function setHome(pathname: string, steps: string[], names: Labels) {
+  setLabels(names)
+  if (JSON.stringify(homes[pathname]) === JSON.stringify(steps)) return
+  homes = { ...homes, [pathname]: steps }
+  listeners.forEach((l) => l())
+}
+export function useHomes(): Record<string, string[]> {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => homes,
+  )
+}
+
 export function loadTrail(): string[] {
   try {
     const t = JSON.parse(sessionStorage.getItem(KEY) ?? '[]')

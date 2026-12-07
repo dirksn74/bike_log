@@ -243,6 +243,8 @@ export interface Task {
   used_km?: number | null
   interval_km?: number | null
   remaining_km?: number | null
+  window_min_km?: number | null   // CYCLE_WINDOW rules (liquid wax top-up): due between min and max km
+  window_max_km?: number | null
   km_at_least?: boolean
   days_left?: number | null
   due_date?: string

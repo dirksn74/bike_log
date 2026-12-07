@@ -26,7 +26,7 @@ import { MoreMenu } from '../components/ui/MoreMenu'
 import { confirmAction, askText } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when } from '../format'
-import { INVENTORY_TABS, useCrumb } from '../crumbs'
+import { INVENTORY_TABS, setHome, useCrumb } from '../crumbs'
 import { useApi } from '../hooks'
 import type { Bike, Change, ChainRow, ComponentSummary, EventRow, OpResult, PartNode, Rule, ServiceOrder, ShoppingItem, SpokeInfo, Task } from '../types'
 import { tr, locale, codeText, trn, lc, unitWord } from '../i18n'
@@ -1307,6 +1307,12 @@ export function ComponentDetailPage() {
   const actionName = (code: string | null) => lc(meta.actions.find((a) => a.code === code)?.name ?? code ?? '')
   const { data, error, loading, reload } = useApi<ComponentDetail>(`/components/${id}`)
   useCrumb(`/inventory/${id}`, data?.label)
+  const homeBike = data?.location.state === 'INSTALLED' ? data.location.bike_id : null
+  const homeBikeName = data?.location.bike ?? ''
+  useEffect(() => {
+    // opened directly, an installed part shows the trail of its bike: Bikes › bike › Components › part
+    if (homeBike) setHome(`/inventory/${id}`, ['/bikes', `/bikes/${homeBike}?tab=components`], { [`/bikes/${homeBike}`]: homeBikeName })
+  }, [id, homeBike, homeBikeName])
   const [sheet, setSheet] = useState<null | 'log' | 'details' | 'start' | 'retire' | 'rule' | 'replace' | 'remove' | 'move' | 'disposition' | 'inuse' | 'sendout' | { rule: Rule } | { correct: number } | { back: ServiceOrder } | 'install' | 'tire' | 'tube' | { change: number }>(null)
   const [f, setF] = useState({ km: '', date: today(), estimate: true, reason: '', installed_at: '', removed_at: '', action_code: 'INSPECT', interval_km: '', interval_months: '', interval_hours: '', retire_as: '' })
   const [preview, setPreview] = useState<Change | null>(null)
@@ -1438,14 +1444,6 @@ export function ComponentDetailPage() {
             )}
           </div>
           <p className="small muted">{u.summary}</p>
-          {u.starting_km === null && !retired && (
-            <p className="small muted">
-              {tr('Already ridden before (on another bike or before Bike Log)?')}{' '}
-              <button className="btn btn-small" onClick={openStart}>
-                {tr('Add km from before')}
-              </button>
-            </p>
-          )}
         </div>
         <div className="part-head-actions">
           {!retired ? (
@@ -1515,9 +1513,11 @@ export function ComponentDetailPage() {
               <button type="button" role="menuitem" onClick={() => setSheet('details')}>
                 {tr('Edit details')}
               </button>
-              <button type="button" role="menuitem" onClick={openStart}>
-                {tr('Starting km')}
-              </button>
+              {!retired && (
+                <button type="button" role="menuitem" onClick={openStart}>
+                  {u.starting_km === null ? tr('Add km from before') : tr('Starting km')}
+                </button>
+              )}
               <button type="button" role="menuitem" onClick={() => setSheet('rule')}>
                 {tr('Add a rule for this part')}
               </button>
@@ -1589,6 +1589,16 @@ export function ComponentDetailPage() {
         </Card>
       )}
       <Card title={tr('Details')} className="span-2 part-details">
+        {/* km from before Bike Log: set up once, so it lives here and in the ⋯ menu, not in the header (Dirk 2026-12-07) */}
+        <p className="small part-start-km">
+          <span className="muted">{tr('Km from before Bike Log:')}</span>{' '}
+          {u.starting_km === null ? <span className="muted">{tr('none recorded')}</span> : km(u.starting_km, 0)}{' '}
+          {!retired && (
+            <button className="btn btn-small" onClick={openStart}>
+              {u.starting_km === null ? tr('Add km from before') : tr('Change')}
+            </button>
+          )}
+        </p>
         <p className="small">
           <span className="muted">{tr('Brand and model:')}</span> {data.product ?? <span className="muted">{tr('not set')}</span>}{' '}
           <button className="btn btn-small" onClick={() => setSheet('details')}>

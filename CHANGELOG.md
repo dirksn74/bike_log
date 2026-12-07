@@ -8,6 +8,14 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
 ## Unreleased
 
 ### Changed
+- **Phase 3 finishing** (Dirk's review 2026-12-07). On wide screens (1200 px and more) the bike Overview has
+  two columns: maintenance and incidents on the left, chain and part groups on the right. A part on a bike
+  opened directly (bookmark, new tab) shows "Bikes › bike › Components › part". "Km from before Bike Log"
+  moved from the part header to the Details card and the ⋯ menu. Chain rotation lists the chain on the bike
+  first, then waxed chains ready to go on, then the ones that need work; the button says **Install**
+  (German "Montieren"; "Install" is "Montieren" everywhere now). An overdue reminder's line says
+  "overdue" (or "97 km overdue" for the liquid-wax window) instead of "due now". Service history entries
+  have Edit and Delete in a ⋯ menu. On a phone, Replace keeps "What happens" in view above the buttons.
 - **New look, phase 3: bike page and part pages** (Dirk 2026-12-06). The bike page has five sections:
   **Overview**, **Components**, **Rides and incidents**, **Service history** and **Costs** (old links such
   as `?tab=incidents`, `?tab=maintenance` or `?tab=timeline` open the new section). The big photo header is

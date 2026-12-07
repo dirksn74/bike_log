@@ -115,6 +115,9 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
     )
   const p = data.prompt
   const ready = data.chains.filter((c) => c.state === 'READY_TO_INSTALL' && c.component_id !== data.on)
+  // the chain on the bike first, then waxed chains ready to go on, then the ones that need work (Dirk 2026-12-07)
+  const rank = (c: (typeof data.chains)[number]) => (c.component_id === data.on ? 0 : c.state === 'READY_TO_INSTALL' ? 1 : 2)
+  const sortedChains = [...data.chains].sort((a, b) => rank(a) - rank(b))
   return (
     <div ref={ref} className="span-2 anchor">
     <Card title={tr('Chain rotation')} className="span-2 rotation-card" actions={<button className="btn btn-small" onClick={() => setWaxing(true)}>{tr('Wax chains')}</button>}>
@@ -124,7 +127,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
           <span>{p.text}</span>
           {p.to ? (
             <button className="btn btn-primary btn-small" onClick={() => setPutOn(data.chains.find((c) => c.component_id === p.to) ?? null)}>
-              {p.kind === 'INSTALL' ? tr('Put {to_label} on', { to_label: p.to_label }) : tr('Swap to {to_label}', { to_label: p.to_label })}
+              {p.kind === 'INSTALL' ? tr('Install {label}', { label: p.to_label }) : tr('Swap to {to_label}', { to_label: p.to_label })}
             </button>
           ) : (
             <button className="btn btn-primary btn-small" onClick={() => setWaxing(true)}>
@@ -136,7 +139,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
       {!p && ready.length === 0 && <p className="small muted">{tr('No waxed chain is ready to go on. Wax chains marks the ones you waxed and can put one on in the same step.')}</p>}
       <FormError error={err} />
       <ul className="rotation-rows">
-        {data.chains.map((c) => {
+        {sortedChains.map((c) => {
           const [word, tone] = STATE[c.state] ?? [c.state.toLowerCase(), 'neutral']
           const ws = c.wax_status
           return (
@@ -159,7 +162,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
               </div>
               {c.state === 'READY_TO_INSTALL' && c.component_id !== data.on && (
                 <button className="btn btn-small" onClick={() => setPutOn(c)}>
-                  {tr('Put on')}
+                  {tr('Install')}
                 </button>
               )}
             </li>
@@ -196,7 +199,7 @@ export default function ChainRotation({ bikeId, refresh, onChanged, focus = fals
         </Sheet>
       )}
       {putOn && (
-        <Sheet title={tr('Put {label} on', { label: putOn.label })} subtitle={data.bike} onClose={() => setPutOn(null)}>
+        <Sheet title={tr('Install {label}', { label: putOn.label })} subtitle={data.bike} onClose={() => setPutOn(null)}>
           <PutOnForm bikeId={bikeId} chain={putOn} off={onChain} onDone={(t) => (setPutOn(null), done(t))} />
         </Sheet>
       )}
@@ -237,7 +240,7 @@ function PutOnForm({ bikeId, chain, off, onDone }: { bikeId: number; chain: Chai
       <FormError error={err} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={busy} onClick={save}>
-          {busy ? tr('Saving…') : tr('Put {label} on', { label: chain.label })}
+          {busy ? tr('Saving…') : tr('Install {label}', { label: chain.label })}
         </button>
       </div>
     </div>

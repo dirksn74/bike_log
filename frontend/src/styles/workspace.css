@@ -111,6 +111,27 @@
   .urg-warn {
     color: var(--soon);
   }
+  /* bike Overview: one grid below 1200 px (the wrappers vanish), two columns above */
+  .ov-cols,
+  .ov-main,
+  .ov-side {
+    display: contents;
+  }
+  @media (min-width: 1200px) {
+    .ov-cols {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: var(--space-4);
+      align-items: start;
+    }
+    .ov-main,
+    .ov-side {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      min-width: 0;
+    }
+  }
   .group-tiles {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
@@ -479,6 +500,17 @@
     }
     .part-head:not(:has(.part-head-actions .btn-primary, .part-head-actions .btn:not(.btn-icon))) .part-kind {
       padding-right: 3rem;
+    }
+    /* Replace on a phone: "What happens" stays in view above the buttons while the form scrolls, so the
+       consequences are seen before Replace (Dirk 2026-12-07) */
+    .sheet-body .replace-preview {
+      position: sticky;
+      bottom: calc(-1 * var(--space-5));
+      z-index: 1;
+      max-height: 32vh;
+      overflow: auto;
+      background: #fff7ed;
+      box-shadow: 0 -6px 12px -8px rgba(15, 23, 42, 0.25);
     }
     /* the action button gets more room than Cancel in a phone sheet */
     .sheet-foot .btn-primary {
