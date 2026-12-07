@@ -1806,7 +1806,7 @@ async function bikeTab(page, name) {
     // counted stock shows amounts, individual parts show km
     await page.goto(BASE + '#/inventory?show=all')
     await page.locator('.inv-counted').waitFor()
-    const countedText = (await page.locator('.inv-counted .inv-item').allInnerTexts()).join(' | ')
+    const countedText = (await page.locator('.inv-counted tbody tr, .inv-counted .inv-item').allInnerTexts()).join(' | ')
     const tableText = await page.locator('.inv-table').first().innerText()
     check('counted stock rows show amounts, not km; individual parts show km', /\bsets?\b/.test(countedText) && !/\bkm\b/.test(countedText) && /\bkm\b/.test(tableText), countedText.replace(/\s+/g, ' ').slice(0, 120))
     // one product, several parts: installed, stored, awaiting repair and retired; minimum on the product page

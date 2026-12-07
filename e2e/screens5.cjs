@@ -102,7 +102,7 @@ const menuItem = (page, en) => page.getByRole('menuitem', { name: T(en), exact: 
     ['28-suggestion-menu', '#/inventory?tab=shopping', async (p) => p.locator('.shop-suggest .menu-wrap > button').first().click()],
     ['29-spares-to-keep', `#/inventory/products/${prodId}`, async (p) => p.locator('.product-min .btn-small').click()],
     ['30-add-part-of-product', `#/inventory/products/${prodId}`, async (p) => p.locator('.product-page .page-actions .btn-primary').click()],
-    ['31-consumable-bought', '#/inventory?tab=consumables', async (p) => p.locator('.inv-list .inv-acts .btn').first().click()],
+    ['31-consumable-bought', '#/inventory?tab=consumables', async (p) => p.locator('.inv-list .inv-acts .btn:visible, td.act .btn:visible').first().click()],
   ]
 
   const report = []

@@ -1010,7 +1010,6 @@
  "Strava stays connected; one Sync fills the new database with your rides.": "Strava bleibt verbunden; ein Abgleich füllt die neue Datenbank mit deinen Fahrten.",
  "Strava:": "Strava:",
  "Suggested from the name": "Aus dem Namen vorgeschlagen",
- "Supplies": "Verbrauchsmaterial",
  "Swap a part": "Ein Teil tauschen",
  "Swap a tire": "Einen Reifen tauschen",
  "Swap a wheel": "Ein Laufrad tauschen",
@@ -2203,5 +2202,6 @@
  "Saving adds the part and ticks it off your shopping list.": "Speichern nimmt das Teil auf und hakt es auf deiner Einkaufsliste ab.",
  "Saving the purchase ticks it off your shopping list.": "Speichern des Kaufs hakt es auf deiner Einkaufsliste ab.",
  "ordered": "bestellt",
- "your list": "deine Liste"
+ "your list": "deine Liste",
+ "Materials": "Material"
 }

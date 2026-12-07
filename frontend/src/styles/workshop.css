@@ -285,12 +285,16 @@
     }
     .inv-tools .fbar {
       flex: 0 1 auto;
-      max-width: 46%;
+      max-width: 36%;
+      min-width: 0;
+    }
+    /* one row on phones: resetting the filter is done in the filter sheet (first chip of each group) */
+    .inv-tools .fbar-phone > .btn-ghost {
+      display: none;
     }
     .inv-glance {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      scrollbar-width: none;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-2);
     }
     .inv-glance > button,
     .inv-glance > span {
@@ -374,4 +378,9 @@
     border: 1px dashed currentColor;
   }
   .st-info { color: var(--info); }
+}
+
+/* tablet: the consumables table keeps the essentials; kind, minimum and Bought… are in ⋯ and Edit */
+@media (max-width: 1100px) {
+  .inv-table .hide-tablet { display: none; }
 }

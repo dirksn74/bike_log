@@ -537,10 +537,10 @@ function Consumables({ lines, phone, open }: { lines: StockLine[]; phone: boolea
           <thead>
             <tr>
               <th>{tr('Consumable')}</th>
-              <th>{tr('Kind')}</th>
+              <th className="hide-tablet">{tr('Kind')}</th>
               <th>{tr('At home')}</th>
               <th>{tr('Use and cost')}</th>
-              <th>{tr('Minimum')}</th>
+              <th className="hide-tablet">{tr('Minimum')}</th>
               <th aria-label={tr('Actions')} />
             </tr>
           </thead>
@@ -551,16 +551,16 @@ function Consumables({ lines, phone, open }: { lines: StockLine[]; phone: boolea
                   <strong>{l.name}</strong>
                   {l.storage_location && <span className="sub">{l.storage_location}</span>}
                 </td>
-                <td>{SUPPLY_KINDS[l.kind] ?? l.kind}</td>
+                <td className="hide-tablet">{SUPPLY_KINDS[l.kind] ?? l.kind}</td>
                 <td>
                   {qty(l)}
                   {l.stock && !l.stock.known && <span className="sub">{tr('some uses not measured')}</span>}
                   {l.low && <span className="sub low">{tr('below minimum')}</span>}
                 </td>
                 <td className="small">{use(l)}</td>
-                <td className="small">{l.min_stock !== null ? `${l.min_stock.toLocaleString(locale)} ${l.unit}` : <span className="muted">{tr('none')}</span>}</td>
+                <td className="small hide-tablet">{l.min_stock !== null ? `${l.min_stock.toLocaleString(locale)} ${l.unit}` : <span className="muted">{tr('none')}</span>}</td>
                 <td className="act">
-                  <button className="btn btn-small" onClick={() => open({ txn: l, kind: 'PURCHASE' })}>
+                  <button className="btn btn-small hide-tablet" onClick={() => open({ txn: l, kind: 'PURCHASE' })}>
                     {tr('Bought…')}
                   </button>
                   <button className="btn btn-small" onClick={() => open({ txn: l, kind: 'USE' })}>

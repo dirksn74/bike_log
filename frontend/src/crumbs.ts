@@ -20,7 +20,7 @@ export const MAIN: Record<string, string> = {
 // [key, label, short label for a phone]
 export const INVENTORY_TABS: [string, string, string][] = [
   ['parts', tr('Spare parts'), tr('Spares')],
-  ['consumables', tr('Consumables'), tr('Supplies')],
+  ['consumables', tr('Consumables'), tr('Materials')],
   ['shopping', tr('Shopping list'), tr('Shopping')],
   ['records', tr('Products and records'), tr('Products')],
 ]
