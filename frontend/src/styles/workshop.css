@@ -1,0 +1,357 @@
+/* Phase 5, Inventory as a personal workshop (docs/ux-redesign/PROGRESS.md): section tabs, a compact
+   at-a-glance line, search + filter in one row, compact tables on computers and lists on phones. */
+@layer components {
+  .inv-tabs {
+    margin-bottom: var(--space-3);
+  }
+  .inv-glance {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin: 0 0 var(--space-3);
+  }
+  .inv-glance > button,
+  .inv-glance > span {
+    display: inline-flex;
+    gap: 5px;
+    align-items: baseline;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 999px;
+    padding: 3px 11px;
+    font: inherit;
+    font-size: var(--fs-meta);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .inv-glance > button {
+    cursor: pointer;
+  }
+  .inv-glance > button:hover {
+    background: var(--surface-hover);
+  }
+  .inv-glance b {
+    font-variant-numeric: tabular-nums;
+  }
+  .inv-tools {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-3);
+  }
+  .inv-tools .fbar {
+    margin: 0;
+  }
+  .inv-search {
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    height: var(--control-h);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-secondary);
+  }
+  .inv-search:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .inv-search input {
+    border: 0;
+    outline: 0;
+    padding: 0;
+    min-width: 0;
+    flex: 1;
+    height: 100%;
+    background: transparent;
+    font: inherit;
+    color: var(--text);
+  }
+  .inv-intro {
+    margin: 0 0 var(--space-3);
+  }
+  .inv-group {
+    font-size: var(--fs-small);
+    font-weight: 650;
+    margin: var(--space-4) 0 var(--space-2);
+  }
+  .inv-group .muted {
+    font-weight: 400;
+    margin-left: var(--space-1);
+  }
+  .inv-table {
+    background: var(--surface);
+  }
+  .inv-table td {
+    vertical-align: top;
+  }
+  .inv-table .sub {
+    display: block;
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+  }
+  .inv-table td.act {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+  }
+  .inv-table td.act > * {
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: var(--space-1);
+  }
+  .inv-table td.act .menu-pop {
+    text-align: left;
+  }
+  .st {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: var(--fs-small);
+    white-space: nowrap;
+  }
+  .st::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  .st-good {
+    color: var(--ok);
+  }
+  .st-warn {
+    color: var(--soon);
+  }
+  .st-bad {
+    color: var(--due);
+  }
+  .st-info {
+    color: var(--info);
+  }
+  .st-neutral {
+    color: var(--neutral);
+  }
+  .qty {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .qty-unknown {
+    font-weight: 500;
+    font-style: italic;
+    color: var(--text-secondary);
+  }
+  .low {
+    color: var(--due);
+    font-weight: 600;
+  }
+  .inv-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .inv-list-plain {
+    border: 0;
+    background: none;
+  }
+  .inv-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+  .inv-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    row-gap: 2px;
+    padding: var(--space-3) var(--space-4);
+    color: var(--text);
+    text-decoration: none;
+    align-items: center;
+  }
+  .inv-list-plain .inv-item {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  a.inv-item:hover {
+    background: var(--surface-hover);
+    text-decoration: none;
+  }
+  .inv-item > .icon,
+  .inv-item > .inv-acts {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .inv-item > .icon {
+    color: var(--text-secondary);
+  }
+  .inv-name {
+    font-weight: 600;
+    grid-column: 1;
+  }
+  .inv-meta {
+    grid-column: 1;
+    font-size: var(--fs-meta);
+    color: var(--text-secondary);
+  }
+  .inv-meta .st {
+    font-size: var(--fs-meta);
+  }
+  .inv-acts {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--surface);
+    margin: 0 0 var(--space-4);
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .seg > button {
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: none;
+    font: inherit;
+    font-size: var(--fs-small);
+    padding: 7px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    color: var(--text);
+  }
+  .seg > button:last-child {
+    border-right: 0;
+  }
+  .seg > button.seg-on {
+    background: var(--text);
+    color: var(--surface);
+    font-weight: 600;
+  }
+  .add-menu .menu-pop {
+    min-width: 18rem;
+  }
+  .add-menu .menu-pop > button small {
+    display: block;
+    color: var(--text-secondary);
+    font-size: var(--fs-meta);
+    white-space: normal;
+  }
+  .product-sub {
+    margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  }
+  .kv-list {
+    margin: 0 0 var(--space-3);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px var(--space-4);
+    font-size: var(--fs-small);
+  }
+  .kv-list > div {
+    display: contents;
+  }
+  .kv-list dt {
+    color: var(--text-secondary);
+  }
+  .kv-list dd {
+    margin: 0;
+  }
+  @media (min-width: 761px) {
+    .inv-search {
+      flex: 1 1 320px;
+      order: -1;
+    }
+    .inv-tools .fbar {
+      flex: 1 1 100%;
+    }
+  }
+  @media (max-width: 760px) {
+    /* phone: search and the Filter button in one row, the list right under them */
+    .inv-tools {
+      flex-wrap: nowrap;
+    }
+    .inv-search {
+      flex: 1 1 auto;
+    }
+    .inv-tools .fbar {
+      flex: 0 1 auto;
+      max-width: 46%;
+    }
+    .inv-glance {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .inv-glance > button,
+    .inv-glance > span {
+      flex: none;
+    }
+    .inv-tabs .tab {
+      padding-left: var(--space-2);
+      padding-right: var(--space-2);
+    }
+    .page-title-keep {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip: auto;
+      white-space: normal;
+      font-size: 1.375rem;
+    }
+    .add-menu .menu-pop {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: auto;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      padding: var(--space-2) var(--space-2) var(--space-6);
+      box-shadow: 0 0 0 200vh rgb(15 23 42 / 0.35);
+      z-index: 60;
+    }
+    .add-menu .menu-pop > button {
+      padding: var(--space-3);
+      font-size: var(--fs-body);
+    }
+  }
+}
+@layer components {
+  .inv-tools .fselect select {
+    width: auto;
+  }
+  @media (max-width: 760px) {
+    .inventory > .page-head {
+      display: none;
+    }
+    /* phone: Add floats above the bottom tabs; the page keeps room below its last row */
+    .inventory {
+      padding-bottom: 72px;
+    }
+    .inv-fab {
+      position: fixed;
+      right: var(--space-4);
+      bottom: calc(var(--bottombar-h) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+      z-index: 20;
+    }
+    .inv-fab .add-menu > .btn {
+      border-radius: 999px;
+      box-shadow: var(--shadow-pop);
+      min-height: 48px;
+      padding: 0 var(--space-5);
+    }
+    .inv-glance > .hide-phone {
+      display: none;
+    }
+  }
+}

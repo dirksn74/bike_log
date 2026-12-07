@@ -8,10 +8,8 @@ import GroupsetImport from '../components/GroupsetImport'
 import Journal from '../components/Journal'
 import LogMaintenance from '../components/LogMaintenance'
 import MountPicker, { type MountTarget } from '../components/MountPicker'
-import PartLife from '../components/PartLife'
 import PartTree from '../components/PartTree'
 import { RepairsCard, ReturnForm, SendOutForm, type IncidentPick } from '../components/ServiceOrders'
-import ProductImport from '../components/ProductImport'
 import ProductPicker from '../components/ProductPicker'
 import ShopPicker from '../components/ShopPicker'
 import { PropertiesCard, SpecInputs } from '../components/Properties'
@@ -26,12 +24,12 @@ import { MoreMenu } from '../components/ui/MoreMenu'
 import { confirmAction, askText } from '../components/ui/confirm'
 import { useApp } from '../context'
 import { centsInput, certaintyLabel, euro, km, setupLabel, slotName, toCents, today, usageText, when, datesIn, spareState } from '../format'
-import { INVENTORY_TABS, setHome, useCrumb } from '../crumbs'
+import { setHome, useCrumb } from '../crumbs'
 import { useApi } from '../hooks'
+import { SUPPLY_KINDS } from './inventoryData'
 import type { Bike, Change, ChainRow, ComponentSummary, EventRow, OpResult, PartNode, Rule, ServiceOrder, ShoppingItem, SpokeInfo, Task } from '../types'
 import { tr, locale, codeText, trn, lc, unitWord } from '../i18n'
 
-const SUPPLY_KINDS: Record<string, string> = { WAX: tr('Chain wax'), LUBE: tr('Chain lube'), SEALANT: tr('Tubeless sealant'), BRAKE_FLUID: tr('Brake fluid'), GREASE: tr('Grease'), OTHER: tr('Other') }
 // "g" and "ml" stay as they are; "tube" becomes "tubes"
 const unitPlural = (u: string) => (u.length <= 2 || u.endsWith('s') ? u : `${u}s`)
 
@@ -54,9 +52,9 @@ const GROUPSET = 'GROUPSET'
 
 // Add part. With bikeId (bike page → Install a part → A new part) the part is created and installed on that
 // bike in one step: "Where does it go?" lists only that bike and is required.
-export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeId }: { onSaved: (c: ComponentSummary, typedLabel?: string) => void; presetType?: string; onGroupset?: (msg: string) => void; onCancel?: () => void; bikeId?: number }) {
+export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeId, preset }: { onSaved: (c: ComponentSummary, typedLabel?: string) => void; presetType?: string; onGroupset?: (msg: string) => void; onCancel?: () => void; bikeId?: number; /** a product (and how many) already known: from a product page or the shopping list */ preset?: { maker?: string | null; model?: string; qty?: number } }) {
   const { meta } = useApp()
-  const [f, setF] = useState({ component_type: presetType ?? 'CHAIN', label: '', mark: '', history: 'NEW', start_km: '', start_date: today(), start_estimate: true, install_slot: '', install_at: today(), notes: '', price: '', purchase_date: '', shop: '', qty: '1', price_total: false, maker: '', model: '' })
+  const [f, setF] = useState({ component_type: presetType ?? 'CHAIN', label: preset?.model ? [preset.maker, preset.model].filter(Boolean).join(' ') : '', mark: '', history: 'NEW', start_km: '', start_date: today(), start_estimate: true, install_slot: '', install_at: today(), notes: '', price: '', purchase_date: '', shop: '', qty: String(preset?.qty ?? 1), price_total: false, maker: preset?.maker ?? '', model: preset?.model ?? '' })
   const [props, setProps] = useState<Record<string, string>>({})
   const [propsOpen, setPropsOpen] = useState(presetType === 'COCKPIT' || presetType === 'WHEELSET')
   const [mount, setMount] = useState<MountTarget | null>(null)
@@ -227,7 +225,7 @@ export function ComponentForm({ onSaved, presetType, onGroupset, onCancel, bikeI
   )
 }
 
-interface ItemRow {
+export interface ItemRow {
   id: number
   label: string
   type_name: string
@@ -244,7 +242,7 @@ interface ItemRow {
   compatibility: { bike: string | null; verified: boolean }[]
 }
 
-interface StockLine {
+export interface StockLine {
   id: number
   name: string
   kind: string
@@ -267,7 +265,7 @@ interface StockLine {
   compatibility: { bike: string | null; verified: boolean }[]
 }
 
-interface WorkSessionRow {
+export interface WorkSessionRow {
   id: number
   performed_at: string
   title: string | null
@@ -277,7 +275,7 @@ interface WorkSessionRow {
   transactions: { kind: string; text: string; voided?: boolean }[]
 }
 
-interface InventoryView {
+export interface InventoryView {
   stock: StockLine[]
   supplies: StockLine[]
   available: ItemRow[]
@@ -289,11 +287,7 @@ interface InventoryView {
   sessions: WorkSessionRow[]
 }
 
-const TABS = INVENTORY_TABS
-
-const plural = (n: number, unit: string) => `${n.toLocaleString(locale)} ${unitWord(unit, n)}`
-
-function Compat({ rows }: { rows: { bike: string | null; verified: boolean }[] }) {
+export function Compat({ rows }: { rows: { bike: string | null; verified: boolean }[] }) {
   if (!rows.length) return null
   return (
     <span className="small">
@@ -309,95 +303,25 @@ function Compat({ rows }: { rows: { bike: string | null; verified: boolean }[] }
   )
 }
 
-function ItemList({ rows, empty }: { rows: ItemRow[]; empty: string }) {
-  const [type, setType] = useState('')
-  const [q, setQ] = useState('')
-  const types = Array.from(new Set(rows.map((r) => r.type_name))).sort()
-  const shown = rows.filter((r) => (!type || r.type_name === type) && (!q || `${r.label} ${r.product ?? ''} ${r.storage_location ?? ''}`.toLowerCase().includes(q.toLowerCase())))
-  if (!rows.length) return <Empty title={empty} />
-  return (
-    <>
-      <div className="filters">
-        <select value={type} onChange={(e) => setType(e.target.value)} aria-label={tr('Type')}>
-          <option value="">{tr('All types')}</option>
-          {types.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search name, model, location')} aria-label={tr('Search')} />
-      </div>
-      <ul className="list rows">
-        {groupRows(shown).map((g) => {
-          const r = g[0]
-          return (
-            <li key={r.id}>
-              <span>
-                {g.length > 1 ? (
-                  <strong>{tr('{n} × {label}', { n: g.length, label: r.label })}</strong>
-                ) : (
-                  <Link to={`/inventory/${r.id}`}>
-                    <strong>{r.label}</strong>
-                  </Link>
-                )}
-                {r.product && <span className="muted"> — {r.product}</span>}
-                <br />
-                <span className="small">
-                  {r.state === 'INSTALLED' ? r.location.text : spareState(r.state_text)}
-                  {r.readiness_text && r.state !== 'INSTALLED' && ` · ${r.readiness_text}`}
-                  {g.length > 1 ? tr(' · {usage} lifetime each', { usage: usageText(r.usage) }) : tr(' · {usage} lifetime', { usage: usageText(r.usage) })}
-                  {r.storage_location && ` · ${r.storage_location}`}
-                </span>
-                <Compat rows={r.compatibility} />
-                {g.length > 1 && (
-                  <details className="small">
-                    <summary>{tr('Show each one')}</summary>
-                    {g.map((x, i) => (
-                      <span key={x.id}>
-                        {i > 0 && ' · '}
-                        <Link to={`/inventory/${x.id}`}>{`#${i + 1}`}</Link>
-                      </span>
-                    ))}
-                  </details>
-                )}
-              </span>
-              {r.readiness === 'READY' && <Tag tone="good">{tr('ready')}</Tag>}
-              {(r.readiness === 'NEEDS_PREPARATION' || r.readiness === 'NEEDS_REPAIR') && <Tag tone="warn">{r.readiness === 'NEEDS_REPAIR' ? 'repair' : 'prepare'}</Tag>}
-              {r.readiness === 'WORN' && <Tag tone="bad">{tr('worn')}</Tag>}
-            </li>
-          )
-        })}
-      </ul>
-    </>
-  )
-}
-
-/** Identical parts (same name, product, state, km, place) shown as one line "15 × Conti Race 28"
- * (Dirk 2026-11-15). Each part keeps its own page and history; only the list folds them together. */
-function groupRows(rows: ItemRow[]): ItemRow[][] {
-  const groups = new Map<string, ItemRow[]>()
-  for (const r of rows) {
-    const key = JSON.stringify([r.component_type, r.label, r.product, r.state, r.state_text, r.readiness, r.storage_location,
-      r.location.text, usageText(r.usage), r.compatibility])
-    const g = groups.get(key)
-    if (g) g.push(r)
-    else groups.set(key, [r])
-  }
-  return [...groups.values()]
-}
-
-function StockTxnForm({ line, onDone }: { line: StockLine; onDone: (msg: string) => void }) {
-  const [f, setF] = useState({ kind: 'PURCHASE', qty: '', packages: '', price: '', note: '', on: today(), shop: '' })
+export function StockTxnForm({ line, onDone, kind = 'PURCHASE' }: { line: StockLine; onDone: (msg: string) => void; kind?: string }) {
+  const [f, setF] = useState({ kind, qty: '', packages: '', price: '', note: '', on: today(), shop: '' })
   const [err, setErr] = useState<string | null>(null)
   const [opId, setOpId] = useState(newOpId)
+  const [busy, setBusy] = useState(false)
   async function save() {
+    if (busy) return
     setErr(null)
+    setBusy(true)
     try {
       const qty = f.qty === '' ? null : Number(f.qty.replace(',', '.'))
+      if (qty !== null && Number.isNaN(qty)) throw new Error(tr('Quantity: enter a number such as 2 or 0,5'))
       await api.post(`/consumables/${line.id}/txn`, { kind: f.kind, qty, on: f.on, note: f.note || null, packages: f.packages ? Number(f.packages) : null, cost_cents: f.price ? Math.round(Number(f.price.replace(',', '.')) * 100) : null, shop: ['PURCHASE', 'RETURN'].includes(f.kind) ? f.shop.trim() || null : null }, opId)
       setOpId(newOpId())
       onDone({ PURCHASE: tr('Purchase recorded.'), RETURN: tr('Return recorded.'), ADJUST: tr('Stock corrected.'), USE: tr('Use recorded.') }[f.kind] ?? tr('Saved.'))
     } catch (e) {
       setErr((e as Error).message)
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -444,15 +368,15 @@ function StockTxnForm({ line, onDone }: { line: StockLine; onDone: (msg: string)
       )}
       <FormError error={err} />
       <div className="form-actions">
-        <button className="btn btn-primary" onClick={save}>
-          {tr('Save')}
+        <button className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? tr('Saving…') : ({ PURCHASE: tr('Save purchase'), RETURN: tr('Save return'), ADJUST: tr('Save correction'), USE: tr('Save use') }[f.kind] ?? tr('Save'))}
         </button>
       </div>
     </div>
   )
 }
 
-function InstallFromStock({ line, onDone }: { line: StockLine; onDone: (msg: string) => void }) {
+export function InstallFromStock({ line, onDone }: { line: StockLine; onDone: (msg: string) => void }) {
   const bikes = useApi<Bike[]>('/bikes')
   const { meta } = useApp()
   const ctype = meta.component_types.find((t) => t.code === line.component_type)
@@ -520,7 +444,7 @@ function InstallFromStock({ line, onDone }: { line: StockLine; onDone: (msg: str
   )
 }
 
-function AddStockForm({ mode, onDone }: { mode: 'COUNTED' | 'BULK'; onDone: (msg: string) => void }) {
+export function AddStockForm({ mode, onDone }: { mode: 'COUNTED' | 'BULK'; onDone: (msg: string) => void }) {
   const { meta } = useApp()
   const [f, setF] = useState({ component_type: mode === 'COUNTED' ? 'INNER_TUBE' : '', maker: '', model: '', name: '', kind: 'WAX', unit: mode === 'BULK' ? 'ml' : '', qty: '', location: '', min: '', track: true })
   const [err, setErr] = useState<string | null>(null)
@@ -623,56 +547,7 @@ function AddStockForm({ mode, onDone }: { mode: 'COUNTED' | 'BULK'; onDone: (msg
   )
 }
 
-function StockLines({ lines, onChange, empty }: { lines: StockLine[]; onChange: (msg: string) => void; empty: string }) {
-  const [sheet, setSheet] = useState<null | { txn: StockLine } | { install: StockLine }>(null)
-  if (!lines.length) return <Empty title={empty} />
-  return (
-    <>
-      <ul className="list rows">
-        {lines.map((l) => (
-          <li key={l.id}>
-            <span>
-              <strong>{l.name}</strong>
-              <br />
-              <span className="small">
-                {l.stock ? (l.tracking_mode === 'COUNTED' ? tr('{n} new {units}', { n: l.stock.qty.toLocaleString(locale), units: unitWord(l.unit, l.stock.qty) }) : `${l.stock.qty.toLocaleString(locale)} ${l.unit}${l.stock.known ? '' : tr(' (some uses not measured)')}`) : tr('amount not tracked')}
-                {l.individual_spares.length > 0 && trn(' + {n} individual spare', ' + {n} individual spares', l.individual_spares.length)}
-                {l.storage_location && ` · ${l.storage_location}`}
-                {l.min_stock !== null && tr(' · Minimum: {min_stock}', { min_stock: l.min_stock })}
-                {l.spent_cents ? tr(' · spent {spent_cents}', { spent_cents: euro(l.spent_cents) }) : ''}
-              </span>
-              {l.unit_note && <span className="muted small"> · 1 {l.unit} = {l.unit_note}</span>}
-              <Compat rows={l.compatibility} />
-            </span>
-            {l.low && <Tag tone="warn">{tr('below minimum')}</Tag>}
-            <span className="row-actions">
-              <button className="btn btn-small" onClick={() => setSheet({ txn: l })}>
-                {tr('Stock change')}
-              </button>
-              {l.component_type && (l.stock?.qty ?? 0) >= 1 && (
-                <button className="btn btn-small" onClick={() => setSheet({ install: l })}>
-                  {tr('Install one')}
-                </button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {sheet && 'txn' in sheet && (
-        <Sheet title={sheet.txn.name} onClose={() => setSheet(null)}>
-          <StockTxnForm line={sheet.txn} onDone={(m) => { setSheet(null); onChange(m) }} />
-        </Sheet>
-      )}
-      {sheet && 'install' in sheet && (
-        <Sheet title={tr('Install from stock · {name}', { name: sheet.install.name })} onClose={() => setSheet(null)}>
-          <InstallFromStock line={sheet.install} onDone={(m) => { setSheet(null); onChange(m) }} />
-        </Sheet>
-      )}
-    </>
-  )
-}
-
-function Sessions({ rows, onChange }: { rows: WorkSessionRow[]; onChange: (msg: string) => void }) {
+export function Sessions({ rows, onChange }: { rows: WorkSessionRow[]; onChange: (msg: string) => void }) {
   const [err, setErr] = useState<string | null>(null)
   async function undo(id: number) {
     const reason = await askText({ title: tr('Undo this whole entry?'), message: tr('Stock, installations and the old part come back.'), inputLabel: tr('Reason (optional)'), confirmLabel: tr('Undo') })
@@ -709,212 +584,6 @@ function Sessions({ rows, onChange }: { rows: WorkSessionRow[]; onChange: (msg: 
         ))}
       </ul>
     </>
-  )
-}
-
-export default function InventoryPage() {
-  const { toast } = useApp()
-  const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') ?? 'available'
-  const [sheet, setSheet] = useState<null | 'part' | 'stock' | 'supply' | 'json'>(null)
-  const nav = useNavigate()
-  const view = useApi<InventoryView>(['chains', 'all', 'life'].includes(tab) ? null : '/inventory')
-  const parts = useApi<ComponentSummary[]>(tab === 'all' ? '/components' : null)
-  const chains = useApi<ChainRow[]>(tab === 'chains' ? '/chains' : null)
-  const changed = (msg: string) => {
-    setSheet(null)
-    toast(msg)
-    view.reload()
-  }
-  const v = view.data
-  return (
-    <Card
-      title={tr('Inventory')}
-      actions={
-        <>
-          <button className="btn btn-primary" onClick={() => setSheet('part')}>
-            {tr('Add part')}
-          </button>
-          <button className="btn" onClick={() => setSheet('json')}>
-            {tr('Import JSON')}
-          </button>
-          <button className="btn" onClick={() => setSheet('stock')}>
-            {tr('Add spare stock')}
-          </button>
-          <button className="btn" onClick={() => setSheet('supply')}>
-            {tr('Add supply')}
-          </button>
-        </>
-      }
-    >
-      <div className="tabs" role="tablist">
-        {TABS.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? 'tab-on' : ''}`} onClick={() => setParams({ tab: k })}>
-            {l}
-            {k === 'shopping' && v && v.shopping_list.length > 0 && <span className="count">{v.shopping_list.length}</span>}
-            {k === 'service' && v && v.needs_service.length > 0 && <span className="count">{v.needs_service.length}</span>}
-          </button>
-        ))}
-      </div>
-      {!['chains', 'all', 'life'].includes(tab) && view.loading && !v && <Loading />}
-      {!['chains', 'all', 'life'].includes(tab) && view.error && <ErrorBox error={view.error} onRetry={view.reload} />}
-      {tab === 'available' && v && (
-        <>
-          <h3>{tr('Spare stock')}</h3>
-          <StockLines lines={v.stock} onChange={changed} empty={tr('No spare stock yet. Add tubes, pad sets or quick links as a count.')} />
-          <h3>{tr('Individual spares')}</h3>
-          <ItemList rows={v.available} empty={tr('No individual spares. Parts you take off and store appear here with their history.')} />
-        </>
-      )}
-      {tab === 'service' && v && <ItemList rows={v.needs_service} empty={tr('Nothing waits for preparation or repair.')} />}
-      {tab === 'installed' && v && <ItemList rows={v.installed} empty={tr('Nothing installed yet.')} />}
-      {tab === 'shopping' && v && (
-        <>
-          <p className="small muted">{tr('Suggestions only, from the minimum stock you set and the spares to keep (Settings). Nothing is ordered.')}</p>
-          {v.shopping_list.length === 0 ? (
-            <Empty title={tr('Nothing below minimum')}>{tr('Set a minimum on a stock line to get reminders.')}</Empty>
-          ) : (
-            <ul className="list rows">
-              {v.shopping_list.map((s) => (
-                <li key={s.consumable_id ?? s.component_type}>
-                  <span>
-                    <strong>{s.name}</strong>
-                    <br />
-                    <span className="small">
-                      {tr('Buy {qty} · {available} available, minimum {min}', { qty: plural(s.suggested_qty, s.unit), available: s.available, min: s.min_stock })}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-      {tab === 'history' && v && (
-        <>
-          <h3>{tr('Changes (can be undone)')}</h3>
-          <Sessions rows={v.sessions} onChange={changed} />
-          <h3>{tr('What happened to parts')}</h3>
-          {v.history.length === 0 ? (
-            <Empty title={tr('No removed parts yet')} />
-          ) : (
-            <ul className="list">
-              {v.history.map((h, i) => (
-                <li key={i} className={h.voided ? 'excluded' : ''}>
-                  <span>{when(h.on)}</span>
-                  <Link to={`/inventory/${h.component_id}`}>{h.label}</Link>
-                  <span className="small">
-                    {h.text}
-                    {h.note ? ` · ${h.note}` : ''}
-                    {h.voided ? tr(' · undone') : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {v.out_of_use.length > 0 && (
-            <>
-              <h3>{tr('Out of use (kept for history)')}</h3>
-              <ItemList rows={v.out_of_use} empty="" />
-            </>
-          )}
-        </>
-      )}
-      {tab === 'life' && <PartLife />}
-      {tab === 'supplies' && v && (
-        <>
-          <p className="small muted">{tr('Bulk supplies: wax, sealant, fluid, grease. The amount used per job is optional.')}</p>
-          <StockLines lines={v.supplies} onChange={changed} empty={tr('No supplies yet.')} />
-        </>
-      )}
-      {tab === 'chains' && (
-        <>
-          {chains.loading && !chains.data && <Loading />}
-          {chains.error && <ErrorBox error={chains.error} onRetry={chains.reload} />}
-          {chains.data?.length === 0 && <Empty title={tr('No chains yet')}>{tr('Add Chain A, B and C to rotate waxed chains.')}</Empty>}
-          <div className="cards">
-            {chains.data?.map((c) => (
-              <Link to={`/inventory/${c.component_id}`} key={c.component_id} className="tile">
-                <strong>
-                  {c.label}
-                </strong>
-                <ChainStateTag state={c.state} />
-                <span className="small">{datesIn(c.text)}</span>
-                <span className="muted small">
-                  {tr('Lifetime')} {km(c.lifetime_km, 0)}
-                  {c.last_wear ? tr(' · wear {x}{x2} on {date}', { x: c.last_wear.value ?? '?', x2: c.last_wear.unit ?? '', date: when(c.last_wear.date) }) : tr(' · wear not measured')}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </>
-      )}
-      {tab === 'all' && (
-        <>
-          {parts.loading && !parts.data && <Loading />}
-          {parts.error && <ErrorBox error={parts.error} onRetry={parts.reload} />}
-          {parts.data?.length === 0 && <Empty title={tr('No parts here')}>{tr('Add a part with just a type and a name.')}</Empty>}
-          {parts.data && parts.data.length > 0 && (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{tr('Part')}</th>
-                  <th>{tr('Type')}</th>
-                  <th>{tr('Where')}</th>
-                  <th className="num">{tr('Usage')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {parts.data.map((c) => (
-                  <tr key={c.id} onClick={() => nav(`/inventory/${c.id}`)} className={c.status === 'RETIRED' ? 'excluded' : ''}>
-                    <td>
-                      <Link to={`/inventory/${c.id}`}>{c.label}</Link>
-                    </td>
-                    <td>{c.type_name}</td>
-                    <td>{c.location.text}</td>
-                    <td className="num" title={certaintyLabel(c.usage)}>
-                      {usageText(c.usage)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
-      )}
-      {sheet === 'part' && (
-        <Sheet title={tr('Add part')} onClose={() => setSheet(null)}>
-          <ComponentForm
-            presetType={tab === 'chains' ? 'CHAIN' : undefined}
-            onSaved={(c, typed) => {
-              // back to the Inventory list (Dirk 2026-11-01); the new part is one click away in the lists
-              const n = c.created?.length ?? 1
-              if (n > 1) changed(tr('{n} × {label} added as separate spares.', { n, label: typed || c.label }))
-              else changed(tr('{label} added.', { label: c.label }))   // names may repeat (DECISIONS 144); a chain may get a letter
-              parts.reload()
-              chains.reload()
-            }}
-            onGroupset={changed}
-            onCancel={() => setSheet(null)}
-          />
-        </Sheet>
-      )}
-      {sheet === 'json' && (
-        <Sheet title={tr('Import products from JSON')} onClose={() => setSheet(null)}>
-          <ProductImport onDone={changed} />
-        </Sheet>
-      )}
-      {sheet === 'stock' && (
-        <Sheet title={tr('Add spare stock')} onClose={() => setSheet(null)}>
-          <AddStockForm mode="COUNTED" onDone={changed} />
-        </Sheet>
-      )}
-      {sheet === 'supply' && (
-        <Sheet title={tr('Add supply')} onClose={() => setSheet(null)}>
-          <AddStockForm mode="BULK" onDone={changed} />
-        </Sheet>
-      )}
-    </Card>
   )
 }
 
@@ -1322,14 +991,28 @@ export function ComponentDetailPage() {
     setLogAction(code)
     setSheet('log')
   }
-  // "Replace…" on a reminder (e.g. a tire at its km limit) opens the Replace dialog right away
+  // "Replace…" on a reminder (e.g. a tire at its km limit) opens the Replace dialog right away; the Inventory
+  // list opens its row actions the same way (?do=install, ?do=log&action=WAX_HOT, ?do=retire …), so every
+  // action runs in this page's own dialogs (UX phase 5)
   const [params, setParams] = useSearchParams()
-  const wantReplace = params.get('do') === 'replace' && data?.location.state === 'INSTALLED'
+  const want = data ? params.get('do') : null
+  const wantAction = params.get('action')
   useEffect(() => {
-    if (!wantReplace) return
-    setSheet('replace')
+    if (!want || !data) return
+    const away = data.service_orders.find((o) => o.status === 'OUT' && o.component_id === data.id)
+    const inst = data.location.state === 'INSTALLED'
+    if (want === 'replace' && inst) setSheet('replace')
+    else if (want === 'install' && !inst) setSheet('install')
+    else if (want === 'log') {
+      setLogAction(wantAction)
+      setSheet('log')
+    } else if (want === 'back' && away) setSheet({ back: away })
+    else if (want === 'sendout' && !away) setSheet('sendout')
+    else if (want === 'disposition' && !inst) setSheet('disposition')
+    else if (want === 'details') setSheet('details')
+    else if (want === 'retire' && data.status !== 'RETIRED') setSheet('retire')
     setParams({}, { replace: true })
-  }, [wantReplace, setParams])
+  }, [want, wantAction, data, setParams])
   if (loading && !data) return <Loading />
   if (error && !data) return <ErrorBox error={error} onRetry={reload} />
   if (!data) return null

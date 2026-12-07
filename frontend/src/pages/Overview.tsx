@@ -258,7 +258,7 @@ export default function OverviewPage() {
         )}
       </Card>
       <ShoppingCard items={data.shopping_list} spares={data.spares} />
-      <Card title={tr('Chains')} actions={<Link to="/inventory?tab=chains">{tr('All chains')}</Link>}>
+      <Card title={tr('Chains')} actions={<Link to="/inventory?show=all&type=CHAIN">{tr('All chains')}</Link>}>
         {data.chains.length === 0 ? (
           <Empty title={tr('No chains yet')} />
         ) : (
