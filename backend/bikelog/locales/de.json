@@ -1209,5 +1209,11 @@
  "unit:tube": "Schlauch",
  "unit:piece": "Stück",
  "plural:piece": "Stück",
- "Buy {need} {unit} of {name}: {have} available, minimum {minimum}": "Kaufe {need} {unit} von {name}: {have} verfügbar, Minimum {minimum}"
+ "Buy {need} {unit} of {name}: {have} available, minimum {minimum}": "Kaufe {need} {unit} von {name}: {have} verfügbar, Minimum {minimum}",
+ "{where}: kept as written ({v})": "{where}: unverändert übernommen ({v})",
+ "Purchase": "Einkauf",
+ "Return to shop": "Zurück an den Händler",
+ "Stock correction": "Bestand korrigiert",
+ "Used supplies": "Material verbraucht",
+ "Stock": "Bestand"
 }
