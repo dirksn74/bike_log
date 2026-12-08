@@ -23,6 +23,15 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   once (DECISIONS 163). Database upgrade 0027 adds the setting; nothing changes until you set one.
 
 ### Changed
+- **Crash check wording** (Dirk 2026-12-08). The reminder after a crash now says not to ride the bike again
+  until frame and fork are inspected (it used to say "before riding hard"); short line "Inspect before the
+  next ride". Only the text changed (DECISIONS 172).
+- **Backup and export texts** say the same thing everywhere: a database backup holds every record but not
+  the photo files; a full export holds the records, the attachment files and a CSV copy, but not the Strava
+  login. Start over makes a database backup, not a "full backup" (DECISIONS 173).
+- **Product JSON import**: re-reading Bike Log's own export relaxes only template rules; everything else is
+  checked as for any file, and the "exported by Bike Log" marker is not trusted. Spec values that are NaN or
+  over 1,000 characters are refused in every file (DECISIONS 171).
 - **New look, phase 6: Settings in categories** (Dirk 2026-12-08). Settings is split into General, Rides and
   Strava, Maintenance rules, Workshop and inventory, Backup and restore, Import and export, Diagnostics and
   About Bike Log, with **Start over** set apart. On a computer the categories are on the left; on a phone

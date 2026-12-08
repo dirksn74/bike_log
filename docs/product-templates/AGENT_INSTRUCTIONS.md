@@ -20,7 +20,7 @@ product. A file with any error is rejected as a whole and every error is listed.
   `{"format": "bikelog.products.v1", "products": [ ... ]}` (a plain JSON list also works).
 - File name (recommended): `<component_type in lower case>--<maker>-<model>.json`, using only
   `a-z 0-9 - .`, for example `cassette--shimano-cs-r8100-12-11-34.json`.
-- At most 2000 products per file and 5 MB per file.
+- At most 2000 products per file and 5 MB per file; a spec text value at most 1000 characters.
 
 ## Fields of one product
 

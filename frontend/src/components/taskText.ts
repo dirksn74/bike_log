@@ -39,9 +39,9 @@ export function prioritise(tasks: Task[]): Task[] {
   return [...tasks.filter(isSafety), ...tasks.filter((t) => !isSafety(t))]
 }
 
-/** The short line for a safety item ("Inspect before riding hard"). */
+/** The short line for a safety item ("Inspect before the next ride"). */
 export function safetyText(t: Task): string {
-  if (t.rule_code === 'ATTENTION_CRASH') return tr('Inspect before riding hard')
+  if (t.rule_code === 'ATTENTION_CRASH') return tr('Inspect before the next ride')
   if (t.rule_code.startsWith('ATTENTION_AFTER_')) return tr('Check after the incident')
   return tr('Last check found a problem')
 }

@@ -646,15 +646,15 @@ function BackupCategory() {
       </Card>
       <Card title={tr('What a database backup holds')}>
         <ul className="set-facts">
-          <li>{tr('Every record: bikes, parts, rides, work done, stock, shopping list, rules and settings.')}</li>
+          <li>{tr('Every record: bikes, parts, rides, work done, stock, shopping list, rules and settings, receipt references included (they are text, not files).')}</li>
           <li>
-            <strong>{tr('Not the photo files.')}</strong> {tr('Restored on this computer, photos show again because their files are still here. On another computer, or after the data folder is lost, a database backup cannot bring them back.')}
+            <strong>{tr('Not the attachment files (bike photos).')}</strong> {tr('Restored on this computer, photos show again because their files are still here. On another computer, or after the data folder is lost, a database backup cannot bring them back.')}
           </li>
           <li>{tr('Not the Strava login: connect Strava again after a recovery on another computer.')}</li>
         </ul>
       </Card>
       <Card title={tr('For a lost or new computer: full export')}>
-        <p className="card-intro">{tr('A full export holds everything: the database, the photo files and a readable copy of every table. Keep it somewhere else than this computer, e.g. a USB stick or cloud storage.')}</p>
+        <p className="card-intro">{tr('A full export holds every record (the database), the attachment files such as bike photos, and a readable copy of every table. It does not hold the Strava login. Keep it somewhere else than this computer, e.g. a USB stick or cloud storage.')}</p>
         <div className="form-actions form-actions-start">
           <button className="btn" onClick={() => downloadExport(toast, backups.reload)}>
             {tr('Full export (zip)')}
@@ -697,7 +697,7 @@ function TransferCategory() {
   return (
     <>
       <Card title={tr('Full export')}>
-        <p className="card-intro">{tr('Everything in one zip: the database, the photo files and a readable CSV copy of every table. Use it to move to another computer or to keep a copy elsewhere. Keep it private: it holds prices, serial numbers and receipt references. The Strava login is not in it.')}</p>
+        <p className="card-intro">{tr('One zip with every record (the database), the attachment files such as bike photos, and a readable CSV copy of every table. Use it to move to another computer or to keep a copy elsewhere. Keep it private: it holds prices, serial numbers and receipt references. The Strava login is not in it.')}</p>
         <div className="form-actions form-actions-start">
           <button className="btn btn-primary" onClick={() => downloadExport(toast, backups.reload)}>
             {tr('Full export (zip)')}

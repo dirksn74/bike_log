@@ -1152,3 +1152,30 @@ you disagree. Dates are 2026-10-24 unless noted.
    on the first page the section title covers it (the hidden first copy is still in the PDF's text layer).
    Running header (Bike Log · To-do list · scope, printed date) and "Page n of N" come from CSS page margin
    boxes written by the page in the app's language. Checked with real PDFs by e2e/print.cjs (EN/DE).
+
+171. **Product JSON round trip: the "Bike Log" marker is not a trust boundary** (Dirk 2026-12-08, Phase 6
+   review: keep the fix of 166, with limits). `exported_by.app == "Bike Log"` can be written by anyone, so it
+   only switches on relaxed *template conformity* for spec fields (`product_import._round_trip_value`): text
+   in a number / whole-number / true/false / list-of-values field, decimals in a whole-number field and a
+   case-only difference to a listed value are kept exactly as written, with a warning; number text is not
+   converted. Everything else is checked as for any file: structure and format, unknown fields, part type,
+   maker/model, money, currency, `specs` an object of text/number/true/false, no true/false where a number
+   or text belongs, no number in a true/false field, dates, `verified`, item labels and duplicates, product
+   identity, 2,000 products, 5 MB. New for every file: NaN/Infinity refused, spec text at most 1,000
+   characters (`MAX_SPEC_TEXT`, also in AGENT_INSTRUCTIONS.md). A refused file imports nothing. Rules
+   documented in docs/BACKUP_AND_EXPORT.md; tests in tests/test_product_roundtrip.py.
+
+172. **Crash inspection wording** (Dirk 2026-12-08). The crash reminder no longer says "before riding hard":
+   the explanation says not to ride the bike again until frame and fork are inspected and the bars, levers,
+   hanger and wheels checked; the short line on Home, bike pages and print says "Inspect before the next
+   ride" ("Vor der nächsten Fahrt prüfen"). Text only: the rule, its status, its place among safety items and
+   when it clears are unchanged. The once-after-fitting check ("… once before riding hard", e.g. bedding in
+   new pads) is a different rule and keeps its wording.
+
+173. **Backup and export wording** (Dirk 2026-12-08). One vocabulary everywhere (Backup and restore, Import
+   and export, Start over, docs/BACKUP_AND_EXPORT.md, RELEASE_READINESS): a *database backup* holds every
+   record, receipt references included, but not the attachment files; a *full export* holds every record,
+   the attachment files (bike photos, and any file put into attachments/ by hand) and a CSV copy of every
+   table, but not the Strava login, logs, older backups or other exports: it is never called "everything".
+   Start over makes a database backup (not a "full backup"); an import keeps the database and the
+   attachment files aside first. Receipts are text references: Bike Log has no receipt files of its own.

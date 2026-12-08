@@ -8,16 +8,19 @@ This page describes how Bike Log behaves today, as checked by `backend/tests/tes
 ```
 <data folder>/            Windows: %LOCALAPPDATA%\BikeLog (shown under Settings)
   data/bikelog.db         the database: every record
-  attachments/bikes/      bike photos (the only attached FILES the app has today)
+  attachments/            attachment files: bikes/ holds the bike photos, the only files the app itself
+                          saves today; any other file put here by hand is carried along too
   backups/                database backups (.db) and the attachment copies made before an import
   exports/                full exports (.zip)
   logs/                   diagnostic log (secrets removed)
   strava.env              Strava app details and login (only on this computer)
 ```
 
-**Receipts are not files.** A "receipt" in Bike Log is a text reference you type, for example an invoice
-number on a repair. It is stored in the database, so every format below that has the database also has it.
-If a file is put into `attachments/` by hand, the full export carries it too.
+**Receipts are not files.** A "receipt" in Bike Log is a text reference you type ("Receipt or reference",
+for example an invoice number on a repair). Bike Log has no upload for receipt files. The reference is stored
+in the database, so every format below that has the database also has it. If a receipt scan is put into
+`attachments/` by hand (e.g. `attachments/receipts/`), the full export carries it and an import puts it back
+byte for byte; a database backup does not (checked by `test_data_integrity.py`, SHA-256 per file).
 
 ## The formats
 
@@ -29,7 +32,9 @@ If a file is put into `attachments/` by hand, the full export carries it too.
 | Product compatibility records | yes | yes | no | no |
 | Stock, purchases, consumables, shopping list items and their status | yes | yes | no | no |
 | Rules (defaults, per bike, per part), settings, spares to keep (type, product, stock line) | yes | yes | no | no |
+| Receipt references (text) | yes | yes | no | no |
 | Bike photos (files) | **no**, only the reference to the file | yes | no | no |
+| Other files put into `attachments/` by hand (e.g. receipt scans) | no | yes | no | no |
 | A readable CSV copy of every table | no | yes (`tables/`) | no | no |
 | Strava app details and login (`strava.env`) | no | no | no | no |
 | Log files, older backups, other exports | no | no | no | no |
@@ -59,7 +64,9 @@ therefore never described as a full backup.
 
 ## Full export for disaster recovery
 
-- A full export holds the whole database, every attached file and a CSV copy of every table.
+- A full export holds the whole database (every record), every file in `attachments/` and a CSV copy of every
+  table. It is not "everything": the Strava app details and login (`strava.env`), log files, older backups
+  and other exports are left out on purpose.
 - Keep it **somewhere else than the data folder**, for example a USB stick or cloud storage. A copy inside
   the data folder is lost with it.
 - It is private: it contains prices, serial numbers, receipt references and Strava ride ids.
@@ -94,8 +101,22 @@ All of these leave the data exactly as it was (checked against the fingerprint):
 - Export: Inventory → Products and records → Products → Export JSON (`bikelog.products.v1`). It holds
   product definitions only: no physical parts, no prices paid, no compatibility records, no spares to keep.
 - A file exported by Bike Log reads back completely, also when its specs do not fit the template (for
-  example "Shimano mineral oil" from a groupset template): those values are kept as written, with a
-  warning (DECISIONS 166). Files from other tools (scrapers) are still checked strictly.
+  example "Shimano mineral oil" from a groupset template or "2×12" typed by hand). This "round-trip mode"
+  is switched on by `exported_by.app == "Bike Log"` in the file. **That marker is not a trust boundary**:
+  anyone can write it, so it only relaxes checks that protect template conformity, never the checks that
+  protect the data (DECISIONS 166, narrowed in DECISIONS 171).
+  - Relaxed (kept exactly as written, with a warning): text in a number, whole-number, true/false or
+    list-of-values spec field; a number with decimals in a whole-number spec field; a text value that only
+    differs from a listed value in upper/lower case; number text such as "257,5" is not converted.
+  - Still mandatory for every file: the JSON structure and the `bikelog.products.v1` / `bikelog.product.v1`
+    format; no unknown top-level, `source` or item fields; `component_type` is a Bike Log part type; maker
+    and model are text; currency EUR and prices as amounts; `specs` is an object whose values are text,
+    numbers or true/false (no lists, objects, NaN or Infinity, no true/false where a number or text belongs,
+    no number in a true/false field, text at most 1,000 characters); dates are dates; `verified` is
+    true/false; item labels present and unique; each product once per file; at most 2,000 products and
+    5 MB per file. If any check fails, nothing is imported and existing data stays as it was.
+  - Imported text is stored as plain text and shown as text, never run as code.
+  - Files from other tools (scrapers) are checked strictly, as before. Tests: `tests/test_product_roundtrip.py`.
 - A product without a source is marked "JSON import" when it is read back.
 
 ## Going back to the previous version (rollback)
