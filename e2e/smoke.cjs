@@ -486,7 +486,7 @@ async function bikeTab(page, name) {
   await page.screenshot({ path: path.join(OUT, '03b-chain-rotation.png'), fullPage: true })
 
   // CSV import twice
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings/transfer')
   const csv = 'source_id,date,distance_km,bike\nx-1,2026-10-05,30,TIME NXR\nx-2,2026-10-06,20,TIME NXR\n'
   const csvPath = path.join(OUT, 'rides.csv')
   fs.writeFileSync(csvPath, csv)
@@ -496,18 +496,61 @@ async function bikeTab(page, name) {
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.locator('.notice').filter({ hasText: '2 unchanged' }).waitFor()
   check('CSV import is repeatable without duplicates', true)
+  await page.goto(BASE + '#/settings/rides')
+  await page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Strava', exact: true }) }).getByText(/onnected/).first().waitFor()
   const stravaText = await page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Strava', exact: true }) }).innerText()
   check('Strava shown as not connected', /Not connected/.test(stravaText))
   await page.screenshot({ path: path.join(OUT, '04-settings.png'), fullPage: true })
   {
+    // Phase 6: ride settings are saved with the category's save bar; Discard puts back the saved value
+    const form = page.locator('[data-form=rides]').locator('..')
     const sw = page.getByLabel('Import only rides with known bikes')
+    const bar = form.locator('.savebar')
+    check('Settings: no save bar while nothing is changed', (await bar.count()) === 0)
     await sw.click()
-    await page.getByText('Only rides with bikes known here will be imported.').waitFor()
+    await bar.getByText('Not saved').waitFor()
+    await bar.getByRole('button', { name: 'Discard' }).click()
+    check('Settings: Discard puts back the saved value and hides the bar', !(await sw.isChecked()) && (await bar.count()) === 0)
+    await sw.click()
+    await bar.getByRole('button', { name: 'Save' }).click()
+    await page.locator('.toast').filter({ hasText: 'Settings saved.' }).waitFor()
     const on = await page.evaluate(async () => (await (await fetch('api/settings')).json()).strava_known_bikes_only)
     await sw.click()
-    await page.getByText('All cycling rides will be imported again.').waitFor()
+    await bar.getByRole('button', { name: 'Save' }).click()
+    await page.locator('.savebar').waitFor({ state: 'detached' })
     const off = await page.evaluate(async () => (await (await fetch('api/settings')).json()).strava_known_bikes_only)
-    check('Settings → Strava: switch "Import only rides with known bikes" saves on and off', on === '1' && off === '0', `${on} ${off}`)
+    check('Settings → Rides: "Import only rides with known bikes" saves on and off with the save bar', on === '1' && off === '0', `${on} ${off}`)
+  }
+
+  {
+    // Phase 6 save bar (decision 2): guard on links, top menu and browser back; language keeps other drafts;
+    // a failed save keeps the typed value; Discard goes back to the saved value
+    await page.goto(BASE + '#/settings/general')
+    const tz = page.getByLabel('Time zone')
+    await tz.fill('Europe/London')
+    await page.locator('.set-nav').getByRole('link', { name: 'Rides and Strava' }).click()
+    await page.locator('.sheet.confirm').waitFor()
+    await page.locator('.sheet.confirm').getByRole('button', { name: 'Stay here' }).click()
+    check('Settings: leaving a category with unsaved changes asks first; "Stay here" keeps the value', /settings\/general$/.test(page.url()) && (await tz.inputValue()) === 'Europe/London', page.url())
+    await page.goBack()
+    await page.locator('.sheet.confirm').waitFor()
+    await page.locator('.sheet.confirm').getByRole('button', { name: 'Stay here' }).click()
+    check('Settings: the browser back button asks too', /settings\/general$/.test(page.url()) && (await page.getByLabel('Time zone').inputValue()) === 'Europe/London', page.url())
+    await page.getByLabel('Language / Sprache').selectOption('de')
+    await page.getByLabel('Zeitzone').waitFor()
+    const kept = await page.getByLabel('Zeitzone').inputValue()
+    await page.getByLabel('Language / Sprache').selectOption('en')
+    await page.getByLabel('Time zone').waitFor()
+    check('Settings: switching the language keeps an unsaved time zone', kept === 'Europe/London' && (await page.getByLabel('Time zone').inputValue()) === 'Europe/London', kept)
+    await page.getByLabel('Time zone').fill('Mars/Olympus')
+    await page.locator('.savebar').getByRole('button', { name: 'Save' }).click()
+    await page.locator('.savebar').getByText(/Unknown timezone/).waitFor()
+    check('Settings: a failed save keeps what was typed', (await page.getByLabel('Time zone').inputValue()) === 'Mars/Olympus')
+    await page.locator('.savebar').getByRole('button', { name: 'Discard' }).click()
+    const tzSaved = await page.evaluate(async () => (await (await fetch('api/settings')).json()).timezone)
+    check('Settings: Discard goes back to the saved time zone', (await page.getByLabel('Time zone').inputValue()) === tzSaved && (await page.locator('.savebar').count()) === 0, tzSaved)
+    await page.getByRole('link', { name: 'Bikes', exact: true }).first().click()
+    check('Settings: nothing unsaved, so leaving asks nothing', (await page.locator('.sheet.confirm').count()) === 0)
   }
 
   // rides area: unassign / assign a bike per ride and in bulk; the choice survives a re-import
@@ -524,7 +567,7 @@ async function bikeTab(page, name) {
   await page.waitForFunction(() => document.querySelectorAll('table.rides tbody tr').length <= 1, null, { timeout: 5000 }).catch(() => {})
   const noBikeRows = await page.locator('table.rides tbody tr').allInnerTexts()
   check('ride bike removed from the list; shown under "No bike" with the CSV value', noBikeRows.length === 1, noBikeRows.join(' | '))
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings/transfer')
   await page.getByLabel('CSV file').setInputFiles(csvPath)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.locator('.notice').filter({ hasText: '2 unchanged' }).waitFor()
@@ -546,7 +589,7 @@ async function bikeTab(page, name) {
   await sheetButton(page, 'Remove ride')
   await page.locator('.toast').filter({ hasText: '−20.0 km' }).waitFor()
   await page.keyboard.press('Escape')
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings/transfer')
   await page.getByLabel('CSV file').setInputFiles(csvPath)
   await page.getByRole('button', { name: 'Import', exact: true }).click()
   await page.locator('.notice').filter({ hasText: 'unchanged' }).waitFor()
@@ -905,7 +948,7 @@ async function bikeTab(page, name) {
   await page.getByRole('heading', { name: 'TIME NXR' }).waitFor()
 
   // Strava from Settings (no command line). Strava itself is intercepted: no network, fake app details.
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings/rides')
   const stravaCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Strava' }) })
   await stravaCard.getByLabel('Client ID').fill('12345')
   await stravaCard.getByLabel('Client Secret').fill('0123456789abcdef0123456789abcdef01234567')
@@ -1313,6 +1356,8 @@ async function bikeTab(page, name) {
   await sheetButton(page, 'Save for all parts of this type')
   await intervals.locator('li[data-rule="DI2_BATTERY_CHARGE"]').filter({ hasText: 'every 900 km' }).waitFor()
   check('Settings → Service intervals: change the Di2 charge interval for all batteries', true)
+  check('an old ?section=intervals link opens Settings › Maintenance rules', /#\/settings\/maintenance$/.test(page.url()), page.url())
+  await page.goto(BASE + '#/settings/workshop')
   const shops = page.locator('details.pick-list[data-list=SHOP]')
   await shops.locator('li[data-item="Bike24"]').waitFor()
   check('Settings → Lists: a second spelling becomes the same shop (used 2×)', /used 2×/.test(await shops.locator('li[data-item="Bike24"]').innerText()) && (await shops.locator('li[data-item="bike24"]').count()) === 0)
@@ -1464,7 +1509,7 @@ async function bikeTab(page, name) {
   }
 
   // diagnostics: the log is readable in Settings and never shows the Strava secret
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings/diagnostics')
   await page.locator('pre.log-view').waitFor()
   const logShown = await page.locator('pre.log-view').innerText()
   check('Settings → Diagnostics shows the log without secrets', /Strava app credentials saved/.test(logShown) && !logShown.includes('0123456789abcdef0123456789abcdef01234567'), logShown.split('\n').slice(-2).join(' | '))
@@ -1500,7 +1545,7 @@ async function bikeTab(page, name) {
     await fresh.screenshot({ path: path.join(OUT, '13b-mobile-breadcrumbs.png') })
     await fresh.close()
   }
-  for (const route of ['#/bikes', '#/rides', '#/inventory', '#/inventory?tab=history', '#/inventory?tab=shopping', '#/inventory?tab=life', '#/settings']) {
+  for (const route of ['#/bikes', '#/rides', '#/inventory', '#/inventory?tab=history', '#/inventory?tab=shopping', '#/inventory?tab=life', '#/settings', '#/settings/general', '#/settings/rides', '#/settings/maintenance', '#/settings/workshop', '#/settings/backup', '#/settings/transfer', '#/settings/about']) {
     await phone.goto(BASE + route)
     await phone.waitForTimeout(400)
     const of = await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
@@ -1554,7 +1599,7 @@ async function bikeTab(page, name) {
   const fc = await page.locator('.task-forecast').allInnerTexts()
   check('reminders show a pace forecast or say why there is none', fc.length > 0 && fc.every((t) => /^(Due around \d{4}-\d{2}-\d{2} at your pace|No forecast yet)/.test(t)), fc.slice(0, 2).join(' | '))
   // fresh start: typed confirmation, kept backup, empty database, undo by restoring that backup
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings?section=fresh-start')
   const fresh = page.locator('.card').filter({ hasText: 'Fresh start' })
   check('reset button stays off until RESET is typed', await fresh.getByRole('button', { name: 'Reset database' }).isDisabled())
   await fresh.getByLabel('Type RESET to confirm').fill('RESET')
@@ -1564,8 +1609,9 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/bikes')
   await page.getByText(/No bikes|Add your first bike|Add bike/).first().waitFor()
   check('after the fresh start there are no bikes', (await page.getByRole('link', { name: /TIME NXR/ }).count()) === 0)
-  await page.goto(BASE + '#/settings')
-  await page.getByRole('button', { name: /^Restore bikelog-.*kept-before-reset\.db$/ }).first().click()
+  await page.goto(BASE + '#/settings/backup')
+  await page.locator('tr[data-backup*="kept-before-reset"]').first().locator('.menu-wrap > button').click()
+  await page.getByRole('menuitem', { name: /^Restore bikelog-.*kept-before-reset\.db$/ }).first().click()
   await confirmYes(page)
   await page.locator('.toast').filter({ hasText: 'Restored' }).waitFor()
   await page.goto(BASE + '#/bikes')

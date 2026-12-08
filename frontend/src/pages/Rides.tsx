@@ -807,7 +807,7 @@ function StravaSyncButton({ onResult }: { onResult: (r: { text: string; error: b
     try {
       const st = await api.get<StravaStatus>("/strava/status");
       if (!st.credentials.tokens_saved) {
-        onResult({ text: tr('Strava is not connected. Connect it under Settings → Strava; Bike Log works without it too.'), error: true });
+        onResult({ text: tr('Strava is not connected. Connect it under Settings → Rides and Strava; Bike Log works without it too.'), error: true });
         return;
       }
       if (!st.job.running) await api.post("/strava/sync", { rescan: false });
@@ -1065,7 +1065,7 @@ export default function RidesPage() {
       {syncResult && (
         <p className={syncResult.error ? "form-error" : "notice"} role="status">
           {syncResult.text}{" "}
-          {syncResult.error && <Link to="/settings">{tr('Open Settings')}</Link>}
+          {syncResult.error && <Link to="/settings/rides">{tr('Open Settings')}</Link>}
         </p>
       )}
       <div className="tabs" role="tablist">

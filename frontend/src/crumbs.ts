@@ -84,6 +84,8 @@ const MAX = 7 // main item + 6 pages; older steps drop out of the middle
 export function nextTrail(trail: string[], pathname: string, search: string): string[] {
   const here = pathname + search
   if (isMain(pathname)) return [here]
+  // Settings categories are side by side, not below each other (Phase 6): always Settings › category
+  if (pathname.startsWith('/settings/')) return ['/settings', here]
   const at = trail.findIndex((t) => t.split('?')[0] === pathname)
   if (at >= 0) return [...trail.slice(0, at), here] // back to a page in the trail (its tab may have changed)
   // a bike opened from any main page (Home's garage, a ride, Maintenance) lives under Bikes (Dirk 2026-12-06)

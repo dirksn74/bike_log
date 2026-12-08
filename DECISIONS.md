@@ -1102,3 +1102,30 @@ you disagree. Dates are 2026-10-24 unless noted.
    the template), so products made from groupset templates ("Shimano mineral oil", "2×12") read back.
    Before, the importer refused the whole file. Files without the mark (scrapers) stay strict.
    Documentation: docs/BACKUP_AND_EXPORT.md.
+
+167. **Changes history in the reader's language** (Dirk 2026-12-08, decision 4). Work sessions keep their
+   stored text as it was written. When the Changes history is read, the slot names, outcomes, action names,
+   unit words and the generated session titles are translated (`worksessions._title`, `_TITLE_TEMPLATES`);
+   the database is never rewritten, and names and notes the person typed stay as typed. Old sessions
+   (English titles in the database) and new ones read the same in both languages
+   (tests/test_changes_german.py).
+
+168. **Settings as categories with a save bar** (Dirk 2026-12-08, decisions 1 and 2). Routes
+   `/settings/<category>`: general, rides, maintenance, workshop, backup, transfer, diagnostics, about, and
+   a separate `start-over`. Desktop: category navigation on the left. Phone: `/settings` is a list of
+   categories with one status line each; a category is its own screen (breadcrumb Settings › category).
+   Old links keep working (`?section=intervals|spares|lists|backups|strava|fresh-start`, the Strava
+   callback `?strava=`). **Save bar**: each settings form saves with one bar that appears only while
+   something is unsaved, saving or failed; it sends only the changed keys (PATCH), so forms never
+   overwrite each other; a failed save keeps what was typed; Discard goes back to the last saved values.
+   Language applies at once (it reloads the page) and does not lose unsaved values in other forms: drafts
+   are kept in sessionStorage. Leaving with unsaved changes asks ("Leave without saving?" / "Stay here")
+   for links in the app, the top menu and the browser back button (the form's mark stays 300 ms after the
+   page is redrawn, because the router redraws before the guard hears of the back button); reload or
+   closing the tab gets the browser's own question. Rule sheets, list editors and operational actions
+   (backup now, restore, Strava connect/sync, CSV import) keep their own buttons and apply at once.
+   Strava: "Import only rides with known bikes" moved into the "Which rides come in" form; Disconnect is in
+   the card's ⋯ menu. Time zone: a searchable list from the browser (`Intl.supportedValuesOf`), no new
+   dependency, and the backend still refuses an unknown name. Backup and restore: dates and reasons in
+   words, Download/Restore in a ⋯ menu per backup, "What a database backup holds" (records only, not the
+   photo files, not the Strava login) and the full export offered right there.

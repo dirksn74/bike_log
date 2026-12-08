@@ -474,7 +474,7 @@ export default function LogMaintenance({ bikeId, componentId, actionCode, tasks,
                 label={tr('Done by a bike shop (optional)')}
                 hint={
                   <>
-                    {tr('Pick a shop or "New shop…". Rename, merge or hide shops under')} <Link to="/settings">{tr('Settings → Lists')}</Link>.
+                    {tr('Pick a shop or "New shop…". Rename, merge or hide shops under')} <Link to="/settings/workshop">{tr('Settings → Workshop and inventory')}</Link>.
                   </>
                 }
               />

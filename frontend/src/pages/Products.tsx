@@ -85,7 +85,7 @@ function MinSparesForm({ p, min, onDone }: { p: Product; min: number | null; onD
       <Field label={tr('Spares to keep of this product')} hint={tr('Empty or 0: no minimum. Counted: spares off the bike that you can use, also ones that still need preparation such as waxing. Not counted: installed, awaiting repair, worn or retired parts.')}>
         <input inputMode="numeric" value={v} onChange={(e) => setV(e.target.value)} placeholder="0" />
       </Field>
-      <p className="small muted">{tr('A minimum for the part type (Settings → Spares to keep) still applies. The shopping list asks only once for what both need.')}</p>
+      <p className="small muted">{tr('A minimum for the part type (Settings → Workshop and inventory) still applies. The shopping list asks only once for what both need.')}</p>
       <FormError error={err} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={busy} onClick={save}>

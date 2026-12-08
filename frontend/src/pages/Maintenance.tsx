@@ -101,7 +101,7 @@ export default function MaintenancePage() {
               <TaskList tasks={tasks.filter(PICK[show])} onChange={refresh} groupByBike={multiBike} emptyText={tr('No reminders here.')} />
             ))}
           <p className="footnote">
-            {meta.safety_note} <Link to="/settings?section=intervals">{tr('Settings → Service intervals')}</Link>
+            {meta.safety_note} <Link to="/settings/maintenance">{tr('Settings → Maintenance rules')}</Link>
           </p>
         </section>
       )}
