@@ -34,6 +34,7 @@ export interface Bike {
   shifting: string | null
   shifting_effective: string | null
   photo_url?: string | null
+  photo_missing?: boolean
 }
 
 export interface BikeCosts {

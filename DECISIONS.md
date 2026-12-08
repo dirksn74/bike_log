@@ -1082,3 +1082,23 @@ you disagree. Dates are 2026-10-24 unless noted.
    `unit_word` (new key "Buy {need} {unit} of {name}: …"). Frontend quantity labels use `unitWord`.
    (h) `scripts/seed_large_inventory.py` builds ≈100 parts / 50 products / 20 stock lines / 15 consumables /
    20 own items with overlapping minimums (used by tests/test_large_inventory.py and the screenshots).
+
+166. **Phase 6 data integrity** (Dirk 2026-12-08, Phase 6 plan approved; harness first). (a) Fingerprint
+   harness: `backend/tests/fingerprint.py` (every stored row, attachment file hashes and references, and what
+   the app calculates at a FIXED date 2026-12-01 12:00 / Europe/Berlin) and `tests/test_data_integrity.py`
+   (repeated start, 0026–0028 down/up on a throwaway copy, backup → restore, database-only restore on a new
+   computer without the files, full export into a separate empty data folder, credentials in no backup /
+   export / log, refused files, restore during a Strava sync, interrupted import, product JSON round trip).
+   New upgrade fixture `pre-redesign-0025.sql` (main 1de77e2). `scripts/check_rollback.py` runs the
+   documented rollback with the previous version's own code. (b) **Import is never half done**: an import of
+   a full export used to swap the database and then delete + copy the attachment folder; a failure in that
+   copy left new records with missing files. Now the new files are staged next to the live folder first,
+   the database is swapped, and the folders are switched by renaming; a failed switch puts the database from
+   just before back (`backup.stage_attachments` / `switch_attachments`, also used by the command line
+   restore). (c) A bike whose photo FILE is missing (database-only backup restored elsewhere) has
+   `photo_url: null, photo_missing: true`; the screens show "Photo file missing" instead of a broken image.
+   (d) **Product JSON round trip**: the app's own export now carries `exported_by: {app: "Bike Log",
+   version}`; such a file keeps every spec value exactly as written (with a warning where it does not fit
+   the template), so products made from groupset templates ("Shimano mineral oil", "2×12") read back.
+   Before, the importer refused the whole file. Files without the mark (scrapers) stay strict.
+   Documentation: docs/BACKUP_AND_EXPORT.md.

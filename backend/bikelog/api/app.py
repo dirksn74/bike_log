@@ -701,6 +701,9 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
         return server.public_url if server is not None else f"http://localhost:{request.url.port or 80}"
     from bikelog.connectors.strava.client import urllib_transport
     from bikelog.connectors.strava.web import StravaWeb
+    def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
+        return _bike_summary_for(s, b, attribution, paths)
+
     strava_web = StravaWeb(paths, factory, transport=strava_transport or urllib_transport)
     app.state.strava = strava_web
 
@@ -1406,9 +1409,9 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
     def consumable_txn(consumable_id: int, body: TxnIn, shopping_item: int | None = None, s: Session = Depends(db),
                        op_id: str | None = OpId):
         def fn():
-            ws = ws_svc.begin(s, at=body.on, title={"PURCHASE": "Purchase", "RETURN": "Return to shop",
-                                                   "ADJUST": "Stock correction", "USE": "Used supplies"}
-                              .get(body.kind, "Stock"))
+            ws = ws_svc.begin(s, at=body.on, title={"PURCHASE": tr("Purchase"), "RETURN": tr("Return to shop"),
+                                                   "ADJUST": tr("Stock correction"), "USE": tr("Used supplies")}
+                              .get(body.kind, tr("Stock")))
             t = stock.consumable_txn(s, consumable_id, work_session_id=ws.id, **body.model_dump())
             if shopping_item is not None:      # receiving an item of your shopping list (DECISIONS 164)
                 if body.kind != "PURCHASE":
@@ -1917,15 +1920,19 @@ def _find_static() -> Path | None:
 
 # ---------------------------------------------------------------- serializers
 
-def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
+def _bike_summary_for(s: Session, b: Bike, attribution: dict | None = None, paths: DataPaths | None = None) -> dict:
     usage = bike_usage(s, b)
+    # A photo whose file is not there (e.g. a database-only backup restored on another computer): say so
+    # instead of handing the screens a link that breaks (Phase 6, 6.3).
+    missing = bool(b.photo) and paths is not None and bike_photos.photo_file(paths, b) is None
     cost = costs_svc.bike_costs(s, b, attribution=attribution, with_items=False)
     cost["per_km_cents"] = costs_svc.per_km(cost, usage["total_km"])
     return {"id": b.id, "uuid": b.uuid, "name": b.name, "maker": b.maker, "model": b.model, "year": b.year,
             "status": b.status, "strava_gear_id": b.strava_gear_id, "notes": b.notes, "usage": usage,
             "purchase_price_cents": b.purchase_price_cents, "purchase_date": b.purchase_date, "shop": b.shop, "costs": cost,
             "shifting": b.shifting, "shifting_effective": inv.shifting_of(s, b),
-            "photo_url": f"/api/bikes/{b.id}/photo?v={urllib.parse.quote(b.photo.rsplit('/', 1)[-1])}" if b.photo else None,
+            "photo_url": f"/api/bikes/{b.id}/photo?v={urllib.parse.quote(b.photo.rsplit('/', 1)[-1])}" if b.photo and not missing else None,
+            "photo_missing": missing,
             "open_tasks": sum(1 for t in m.queue(s, bike_id=b.id) if t["status"] in ("DUE", "OVERDUE", "ATTENTION"))}
 
 

@@ -208,6 +208,12 @@ def validate(doc) -> dict:
     if len(raw) > MAX_PRODUCTS:
         return {"products": [], "errors": [f"Too many products in one file (max {MAX_PRODUCTS})"], "warnings": []}
     multi = not (isinstance(doc, dict) and "products" not in doc)
+    # A file Bike Log wrote itself (Inventory → Products → Export JSON) holds the specs as the app stored them,
+    # including free text from the groupset templates or typed by hand ("Shimano mineral oil", "2×12").
+    # Such a file must always read back (Phase 6, 6.3): a value that does not fit the template is kept as
+    # written, with a warning, instead of refusing the whole file. Files from scrapers stay strict.
+    own_export = isinstance(doc, dict) and isinstance(doc.get("exported_by"), dict) \
+        and doc["exported_by"].get("app") == "Bike Log"
     out = []
     seen: dict[tuple, str] = {}
     labels: dict[tuple, str] = {}
@@ -242,7 +248,13 @@ def validate(doc) -> dict:
         extra = []
         for k, v in specs_in.items():
             if k in known:
-                val = _coerce(known[k], v, f"{at}.specs.{k}", errors, warnings)
+                errs: list[str] = []
+                val = _coerce(known[k], v, f"{at}.specs.{k}", errs, warnings)
+                if own_export and isinstance(v, (str, int, float, bool)):
+                    if errs:
+                        warnings.append(tr("{where}: kept as written ({v})", where=f"{at}.specs.{k}", v=repr(v)))
+                    val, errs = v, []          # exactly as Bike Log stored it
+                errors.extend(errs)
                 if val is not None:
                     specs[k] = val
             elif isinstance(v, (str, int, float, bool)) or v is None:

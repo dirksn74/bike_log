@@ -106,9 +106,11 @@ function compatText(p: Product): string {
 
 /** Product definitions as a JSON file in the import format (bikelog.products.v1): no physical parts, no
  * prices paid, nothing private; it can be read back with Import products. */
-function exportProducts(list: Product[]) {
+function exportProducts(list: Product[], version: string) {
   const doc = {
     format: 'bikelog.products.v1',
+    // marks the file as Bike Log's own: the import then keeps every spec value as written (DECISIONS 166)
+    exported_by: { app: 'Bike Log', version },
     products: list.map((p) => ({
       component_type: p.component_type,
       maker: p.maker ?? undefined,
@@ -148,7 +150,7 @@ export function ProductList({ parts }: { parts: ComponentSummary[] | null }) {
   if (!list.length) return <Empty title={tr('No products yet')}>{tr('A product is what you can buy (maker and model). It is created when you add a part with a model, or with Add → Import products.')}</Empty>
   return (
     <>
-      <div className="inv-tools">
+      <div className="inv-tools inv-tools-products">
         <label className="inv-search">
           <Icon name="search" size={18} />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Search maker or model …')} aria-label={tr('Search maker or model …')} />
@@ -163,7 +165,7 @@ export function ProductList({ parts }: { parts: ComponentSummary[] | null }) {
             ))}
           </select>
         </label>
-        <button className="btn hide-phone" onClick={() => exportProducts(list)}>
+        <button className="btn hide-phone" onClick={() => exportProducts(list, meta.full_version)}>
           {tr('Export JSON')}
         </button>
       </div>
