@@ -129,7 +129,7 @@ export default function ServiceIntervals() {
         ))}
       </Card>
       {edit && (
-        <Sheet title={tr('{name}: default for every {x}', { name: edit.name, x: edit.component_type === 'BIKE' ? tr('bike') : lc(typeOf(edit.component_type)?.name) })} onClose={() => setEdit(null)}>
+        <Sheet title={tr('{name}: default rule ({x})', { name: edit.name, x: edit.component_type === 'BIKE' ? tr('whole bike') : (typeOf(edit.component_type)?.name ?? '') })} onClose={() => setEdit(null)}>
           <IntervalForm
             rule={edit}
             onDone={() => {
