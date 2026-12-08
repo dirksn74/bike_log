@@ -73,7 +73,7 @@ export default function ServiceIntervals() {
     <div id="intervals" className="span-2">
       <Card title={tr('Service intervals')} className="span-2">
         <p className="small card-intro">
-          {tr('How long things last before a reminder comes up. A value here is the default for all parts of that type; a part or bike with its own value (set on its page under Rules) keeps it.')}
+          {tr('A value here is the default for all parts of that type; a part or bike with its own value (set on its page under Rules) keeps it.')}
         </p>
         <div className="inv-tools">
           <label className="inv-search">

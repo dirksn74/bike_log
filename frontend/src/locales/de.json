@@ -2290,7 +2290,6 @@
  "Bike Log default: {x}": "Bike-Log-Standard: {x}",
  "Changed by you": "Von dir geändert",
  "Find a rule, e.g. wax": "Regel suchen, z. B. Wachs",
- "How long things last before a reminder comes up. A value here is the default for all parts of that type; a part or bike with its own value (set on its page under Rules) keeps it.": "Wie lange etwas hält, bevor eine Erinnerung kommt. Ein Wert hier ist der Standard für alle Teile dieses Typs; ein Teil oder Rad mit eigenem Wert (auf seiner Seite unter Regeln) behält ihn.",
  "No rule matches.": "Keine Regel passt.",
  "Restore Bike Log default": "Bike-Log-Standard einsetzen",
  "Save default rule": "Standardregel speichern",
@@ -2324,5 +2323,6 @@
  "{n} to buy": "{n} zu kaufen",
  "{n} to do": "{n} zu erledigen",
  "No reminder is due and no incident is open.": "Keine Erinnerung ist fällig und kein Vorfall ist offen.",
- "{bike}: change bike for {x} {ride_date}": "{bike}: Rad ändern für {x} {ride_date}"
+ "{bike}: change bike for {x} {ride_date}": "{bike}: Rad ändern für {x} {ride_date}",
+ "A value here is the default for all parts of that type; a part or bike with its own value (set on its page under Rules) keeps it.": "Ein Wert hier ist der Standard für alle Teile dieses Typs; ein Teil oder Rad mit eigenem Wert (auf seiner Seite unter Regeln) behält ihn."
 }
