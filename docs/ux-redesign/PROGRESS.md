@@ -318,3 +318,19 @@ Plan and wireframes approved by Dirk on 2026-12-08 16:31 with all seven decision
 7. Docs, regression and docs/ux-redesign/RELEASE_READINESS.md.
 
 Screens and PDFs: /mnt/project-files/bike-log/ux-redesign/phase-6/.
+
+### Phase 6 finishing (2026-12-08 evening, Dirk's conditional approval)
+
+Settings, rules, print, the harness, the recovery fixes and the accessibility work were approved; finishing
+items only, in PR 79, no new features:
+
+1. **Product JSON round trip kept, narrowed** (DECISIONS 171): the "exported by Bike Log" marker is not
+   trusted; it relaxes template conformity only. NaN/Infinity and spec text over 1,000 characters are refused
+   in every file. tests/test_product_roundtrip.py (29 tests: legacy values, external strict, forged marker,
+   invalid types, structure/identity/limits, failed import changes nothing).
+2. **Crash wording** (DECISIONS 172): "do not ride the bike again until …" / "Inspect before the next ride",
+   EN + DE, backend and frontend; logic unchanged.
+3. **Backup and export wording** (DECISIONS 173) the same in the app and the docs; receipts are text
+   references.
+4. **Keyboard and zoom checks** (`e2e/keyboard.cjs`, 81 checks); ⋯ menus fixed for keyboard use.
+5. Regression and docs; Windows build and acceptance steps on a data copy: RC_ACCEPTANCE.md.

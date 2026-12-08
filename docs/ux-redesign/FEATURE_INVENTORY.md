@@ -271,6 +271,12 @@ service history, details, history.
 | S10 | Diagnostics: version / schema / commit, Download log, Refresh | ✓ smoke (log, no secret) | [x] |
 | S11 | Account (server mode only): in About Bike Log | – | [x] |
 | S12 | Leave guard: links, top menu, browser back ask "Leave without saving?"; reload/close get the browser's question | ✓ | [x] |
+| S13 | Backup, export and Start over texts say the same thing (database backup = records incl. receipt references, no attachment files; full export = records + attachment files + CSV, not the Strava login) | ✓ review EN/DE | [x] |
+| S14 | Settings save bar by keyboard: change, Tab to Discard / Save, Discard restores, Save stores | ✓ keyboard | [x] |
+| A01 | Keyboard: Tab order top to bottom, visible focus, dialogs trap and return focus, ⋯ menus (Enter, arrows, Escape, Tab out closes) | ✓ keyboard | [x] |
+| A02 | 200 % zoom and 200 % text size: no sideways scrolling or clipped text, dialog buttons reachable | ✓ keyboard | [x] |
+| P01 | Product JSON: own export reads back with legacy spec values (warnings); external files strict; forged marker relaxes template rules only; refused file changes nothing | ✓ pytest | [x] |
+| R29 | Crash check: "Inspect before the next ride" / explanation "do not ride the bike again until …" (EN + DE) | ✓ sample + pytest | [x] |
 
 ### 4.10 Print
 

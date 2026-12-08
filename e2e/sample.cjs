@@ -29,6 +29,11 @@ function check(name, ok, info = '') {
     await page.getByRole('link', { name: /Winter Allroad/ }).click()
     await page.getByText('Frame and fork inspection after a crash').first().waitFor()
     check('sample crash asks for a frame inspection', true)
+    {
+      // DECISIONS 172: the crash check says to inspect before the next ride, never "before riding hard"
+      const body = await page.locator('main').innerText()
+      check('crash check says inspect before the next ride', /Inspect before the next ride/.test(body) && !/riding hard/i.test(body))
+    }
     // printable to-do list (Dirk 2026-12-06): Overview → Print to-do list, grouped per bike, filter by bike
     await page.goto(BASE)
     await page.getByRole('link', { name: 'Print to-do list' }).click()
