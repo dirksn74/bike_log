@@ -1129,3 +1129,14 @@ you disagree. Dates are 2026-10-24 unless noted.
    dependency, and the backend still refuses an unknown name. Backup and restore: dates and reasons in
    words, Download/Restore in a ⋯ menu per backup, "What a database backup holds" (records only, not the
    photo files, not the Strava login) and the full export offered right there.
+
+169. **Where a maintenance rule's value comes from** (Dirk 2026-12-08, decision 3). `GET /api/rules` (read
+   only, no calculation changed, no new scopes) now also returns per type rule: `original` (the values Bike
+   Log ships in `catalog.DEFAULT_RULES`; null for a rule that is not in the catalogue), `overrides` (each part
+   or bike with its own value: scope PART/BIKE, name, values, out of use) and `uses_default` (parts or bikes
+   in use that follow the default). Settings → Maintenance rules shows "Your default" with "Bike Log
+   default: …" when they differ, "Applies to N parts in use", and the parts and bikes with their own value
+   (links); search and the filter All rules / Changed by you / With own values / Switched off. In the edit
+   sheet "Restore Bike Log default" only fills the form; the normal button "Save default rule" saves it, and
+   overrides keep their values. A part's Rules list says "own value for this part", "Bike Log default" or
+   "your default for this type" (it used to print the raw origin code). Tests: tests/test_rule_scopes.py.

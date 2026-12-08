@@ -1074,7 +1074,7 @@ export function ComponentDetailPage() {
                 <span className="muted small">
                   {r.trigger === 'LIFETIME' ? tr('replace at {interval_km} km in total', { interval_km: r.interval_km }) : r.trigger === 'CYCLE_WINDOW' ? tr('once at {window_min_km}–{window_max_km} km after {actionName}', { window_min_km: r.window_min_km, window_max_km: r.window_max_km, actionName: actionName(r.cycle_action_code) }) : [r.interval_km && tr('every {interval_km} km', { interval_km: r.interval_km }), r.interval_months && tr('every {interval_months} months', { interval_months: r.interval_months })].filter(Boolean).join(tr(' or ')) + (r.after_top_up_km ? tr(', or {after_top_up_km} km after a liquid wax top-up', { after_top_up_km: r.after_top_up_km }) : '')}
                   {' · '}
-                  {r.component_id ? tr('this part') : tr('type default')} · {r.origin.toLowerCase()}
+                  {r.component_id ? tr('own value for this part') : r.origin === 'DEFAULT' ? tr('Bike Log default') : tr('your default for this type')}
                   {r.requires_setup && tr(' · only {toLowerCase}', { toLowerCase: lc(setupLabel(meta.tire_setups, r.requires_setup)) })}
                 </span>
                 <button className="btn btn-small" onClick={() => setSheet({ rule: r })}>

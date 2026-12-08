@@ -179,3 +179,27 @@
     }
   }
 }
+
+/* Settings → Maintenance rules (DECISIONS 169) */
+@layer components {
+  .rule-row .rule-main {
+    flex: 1;
+    min-width: 0;
+  }
+  .rule-row .tag {
+    margin-left: var(--space-2);
+  }
+  .rule-own {
+    margin-top: var(--space-1);
+  }
+  .rule-own ul {
+    margin: var(--space-1) 0 0;
+    padding-left: 1.2em;
+  }
+  .rule-original-line .btn {
+    margin-left: var(--space-1);
+  }
+  #intervals .inv-tools {
+    margin-bottom: var(--space-3);
+  }
+}

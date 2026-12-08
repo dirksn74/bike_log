@@ -509,6 +509,23 @@ export interface Rule {
   requires_setup: string | null   // a tire setup (TUBELESS) or a shifting type (MECHANICAL)
 }
 
+/** a type rule as Settings → Maintenance rules shows it (GET /rules, DECISIONS 169) */
+export type RuleValues = Pick<Rule, 'trigger' | 'interval_km' | 'interval_months' | 'interval_hours' | 'interval_count' | 'window_min_km' | 'window_max_km' | 'warn_km' | 'warn_days' | 'warn_hours' | 'active'> & { after_top_up_km?: number | null }
+export interface RuleOverride extends Rule {
+  scope: 'PART' | 'BIKE'
+  bike_id: number | null
+  target_name: string | null
+  retired: boolean
+}
+export interface TypeRule extends Rule {
+  own_values?: number
+  /** what Bike Log itself starts with; null for a rule that is not in its catalogue */
+  original?: RuleValues | null
+  overrides?: RuleOverride[]
+  /** parts (bikes) in use that follow this default */
+  uses_default?: number
+}
+
 export interface ChangeRow {
   id: number
   changed_at: string
