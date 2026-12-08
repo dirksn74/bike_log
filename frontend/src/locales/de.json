@@ -1764,7 +1764,6 @@
  "Saving photo…": "Foto wird gespeichert…",
  "All": "Alle",
  "Change bike": "Rad ändern",
- "Change bike for {x} {ride_date}": "Rad ändern für {x} {ride_date}",
  "Coming up": "Demnächst",
  "Nothing coming up soon.": "Demnächst ist nichts fällig.",
  "Done": "Fertig",
@@ -2324,5 +2323,6 @@
  "{n} checks have no history yet, so they have no due date and are not listed. Record a first entry on the part’s page.": "{n} Prüfungen haben noch keine Historie, daher kein Fälligkeitsdatum, und stehen nicht auf der Liste. Erfasse einen ersten Eintrag auf der Seite des Teils.",
  "{n} to buy": "{n} zu kaufen",
  "{n} to do": "{n} zu erledigen",
- "No reminder is due and no incident is open.": "Keine Erinnerung ist fällig und kein Vorfall ist offen."
+ "No reminder is due and no incident is open.": "Keine Erinnerung ist fällig und kein Vorfall ist offen.",
+ "{bike}: change bike for {x} {ride_date}": "{bike}: Rad ändern für {x} {ride_date}"
 }
