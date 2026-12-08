@@ -20,7 +20,7 @@ not to work or not tested, what blocks a release, and what only Dirk can check o
 | Full export → import | `node e2e/export_import.cjs <fresh --no-sample app>` | all passed |
 | Print (real A4 PDFs, EN + DE, safety first, filters, page numbers, "continued") | `node e2e/print.cjs <fresh --no-sample app>` | 16/16 passed (EN + DE PDFs) |
 | Accessibility, automated (axe-core 4, WCAG 2.0/2.1 A+AA and 2.2 AA rules) on 24 screens, computer and phone | `node e2e/a11y.cjs <sample app>` | no serious or critical findings (before the fixes: 31 nodes in 4 rules: name/label mismatch on the ride bike buttons, two small `<summary>` targets, an unfocusable scroll area) |
-| Touch targets on a phone (≥ 44 px to the finger) | same script | 0 targets under 44 px (before: about 60 buttons 28–36 px high) |
+| Touch targets on a phone (≥ 44 px to the finger) | same script | 0 targets under 44 px (before: at least 50 buttons and selects 28–36 px high) |
 
 What the data-integrity harness covers (DECISIONS 166): every stored row, attachment file hashes and
 references, receipt references, effective rules, km per part, chain histories, stock and shopping states,
