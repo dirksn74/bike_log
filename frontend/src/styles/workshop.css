@@ -506,9 +506,24 @@
       margin-top: var(--space-2);
     }
     .inv-meta .st { white-space: normal; }
-    /* products: search takes the row, the type picker stays short */
-    .inv-tools .fselect { flex: 0 1 auto; min-width: 0; max-width: 42%; }
-    .inv-tools .fselect select { width: 100%; max-width: 100%; }
+    /* products: search takes the row, the type picker gets its own full row so its label is never cut */
+    .inv-tools-products { flex-wrap: wrap; }
+    .inv-tools-products .inv-search { flex: 1 1 100%; }
+    .inv-tools-products .fselect { flex: 1 1 100%; min-width: 0; max-width: none; }
+    .inv-tools-products .fselect select { width: 100%; max-width: 100%; }
+  }
+  /* counted stock, consumables and other rows with buttons: on narrow phones the text keeps the full
+     width and the buttons go under it (Phase 6 follow-up of the 320 px review) */
+  @media (max-width: 400px) {
+    .inv-item:has(> .inv-acts) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .inv-item > .inv-acts {
+      grid-column: 1;
+      grid-row: auto;
+      justify-self: start;
+      margin-top: var(--space-2);
+    }
   }
 }
 @layer components {

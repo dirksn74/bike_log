@@ -1435,7 +1435,6 @@
  "km from before: enter a number such as 1200": "km von vorher: gib eine Zahl wie 1200 ein",
  "km unknown": "km unbekannt",
  "known": "bekannt",
- "last": "zuletzt",
  "left": "übrig",
  "lifetime": "gesamt",
  "lifetime ·": "Lebensdauer ·",
@@ -2212,5 +2211,10 @@
  "{name} received.": "{name} erhalten.",
  "{name} ticked off; nothing added to the inventory.": "{name} abgehakt; nichts ins Inventar aufgenommen.",
  "unit:piece": "Stück",
- "plural:piece": "Stück"
+ "plural:piece": "Stück",
+ "Photo file missing": "Fotodatei fehlt",
+ "The photo file is not in the data folder. Add the photo again, or import a full export that has it.": "Die Fotodatei ist nicht im Datenordner. Füge das Foto erneut hinzu oder importiere einen Komplett-Export, der es enthält.",
+ "{name} merged.": "{name} zusammengeführt.",
+ "{name} added.": "{name} hinzugefügt.",
+ "last {n}": "letzte {n}"
 }

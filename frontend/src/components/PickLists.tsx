@@ -92,7 +92,7 @@ function ListEditor({ list, onChanged }: { list: PickList; onChanged: () => void
                     ))}
                 </select>
                 <span className="row-actions">
-                  <button className="btn btn-small btn-primary" disabled={!merge.into} onClick={() => run(() => api.post(`/lists/items/${i.id}/merge`, { into_id: Number(merge.into) }), `${i.name} merged.`)}>
+                  <button className="btn btn-small btn-primary" disabled={!merge.into} onClick={() => run(() => api.post(`/lists/items/${i.id}/merge`, { into_id: Number(merge.into) }), tr('{name} merged.', { name: i.name }))}>
                     {tr('Merge')}
                   </button>
                   <button className="btn btn-small" onClick={() => setMerge(null)}>
@@ -128,7 +128,7 @@ function ListEditor({ list, onChanged }: { list: PickList; onChanged: () => void
       {merged.length > 0 && <p className="small muted">{tr('Merged:')} {merged.map((i) => `${i.name} → ${i.merged_into}`).join(' · ')}</p>}
       <div className="inline-add">
         <input aria-label={tr('Add to {name}', { name: list.name })} placeholder={tr('Add to {toLowerCase}…', { toLowerCase: lc(list.name) })} value={add} onChange={(e) => setAdd(e.target.value)} />
-        <button className="btn btn-small" disabled={!add.trim()} onClick={() => run(() => api.post(`/lists/${list.code}`, { name: add }).then(() => setAdd('')), `${add.trim()} added.`)}>
+        <button className="btn btn-small" disabled={!add.trim()} onClick={() => run(() => api.post(`/lists/${list.code}`, { name: add }).then(() => setAdd('')), tr('{name} added.', { name: add.trim() }))}>
           {tr('Add')}
         </button>
       </div>
