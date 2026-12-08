@@ -557,7 +557,7 @@ async function bikeTab(page, name) {
   await page.goto(BASE + '#/rides')
   // the bike cell is a button; a click turns it into the picker (no form fields in every row)
   check('ride rows show no bike pickers until you click one', (await page.locator('table.rides tbody select').count()) === 0)
-  await page.getByRole('button', { name: /^Change bike for .*2026-10-05/ }).click()
+  await page.getByRole('button', { name: /change bike for .*2026-10-05/ }).click()
   await page.getByLabel(/^Bike for .*2026-10-05/).selectOption({ label: '— no bike —' })
   await page.locator('.toast').filter({ hasText: 'now without a bike' }).waitFor()
   await page.getByRole('button', { name: 'No bike', exact: true }).click()

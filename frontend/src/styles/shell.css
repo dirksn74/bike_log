@@ -249,3 +249,39 @@
     .bottomlink { font-size: 0.625rem; }
   }
 }
+
+/* Phase 6 (decision 5): on a phone every button is at least 44 px high to the finger. Small buttons keep
+   their look; an invisible extension above and below makes up the difference, so lists do not grow. */
+@layer shell {
+  @media (max-width: 760px) {
+    .btn,
+    .fchip,
+    .seg button,
+    .inv-glance button,
+    button.linklike {
+      position: relative;
+    }
+    .btn::after,
+    .fchip::after,
+    .seg button::after,
+    .inv-glance button::after,
+    button.linklike::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: min(0px, calc((100% - 44px) / 2));
+      bottom: min(0px, calc((100% - 44px) / 2));
+    }
+  }
+  details > summary {
+    min-height: 24px;
+  }
+}
+@layer shell {
+  @media (max-width: 760px) {
+    .fselect select {
+      min-height: 44px;
+    }
+  }
+}

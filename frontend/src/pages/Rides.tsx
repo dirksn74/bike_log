@@ -1241,7 +1241,7 @@ export default function RidesPage() {
                         <button
                           type="button"
                           className="bike-cell"
-                          aria-label={tr('Change bike for {x} {ride_date}', { x: r.name || "ride", ride_date: r.ride_date })}
+                          aria-label={tr('{bike}: change bike for {x} {ride_date}', { bike: r.bike ?? tr('— no bike —'), x: r.name || tr('ride'), ride_date: r.ride_date })}
                           title={tr('Change bike')}
                           onClick={() => setEditBike(r.id)}
                         >
