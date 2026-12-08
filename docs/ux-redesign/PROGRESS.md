@@ -295,3 +295,26 @@ suggested amounts empties the list and adds stock exactly once; a second receipt
 Remaining limitations: lists stay client-side (no server paging, as decided; 100 parts render without
 delay); seed names in the large screenshots are English test data (user values are never translated);
 Products and records' "Changes" texts are long sentences from the backend; the PHP version is unchanged.
+
+## Phase 6 (2026-12-08): Settings, print, data integrity, final review
+
+Plan and wireframes approved by Dirk on 2026-12-08 16:31 with all seven decisions and their conditions
+(phase-6-plan/PHASE6_PLAN.md). Built in the approved order:
+
+1. **Data-integrity harness first** (DECISIONS 166): fingerprint of stored rows, attachment hashes and
+   calculated values at a fixed date/time zone; restart, migration down/up on a copy, backup → restore,
+   database-only restore elsewhere, full export into an empty folder, interrupted and refused imports,
+   credentials never in backup/export/log, rollback with the previous version (`scripts/check_rollback.py`).
+   Three real problems found and fixed: half-done import of attachments, broken photo after a database-only
+   restore elsewhere, product JSON own export not importable.
+2. **Phase 5 follow-ups and localisation**: Changes history translated when read (DECISIONS 167), German
+   toasts, product tools on narrow phones.
+3. **Settings categories and save bar** (DECISIONS 168), old links mapped, leave guard incl. browser back.
+4. **Maintenance rules** with Bike Log default / your default / overrides / effective use (DECISIONS 169).
+5. **Print** on A4 (DECISIONS 170), real PDFs in EN and DE.
+6. **Accessibility**: axe-core (test-only) on 24 screens × 2 sizes: no serious findings left; 44 px touch
+   targets on phones (invisible hit area, layout unchanged); accessible names on the ride bike buttons;
+   change log table focusable.
+7. Docs, regression and docs/ux-redesign/RELEASE_READINESS.md.
+
+Screens and PDFs: /mnt/project-files/bike-log/ux-redesign/phase-6/.

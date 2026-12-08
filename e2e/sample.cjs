@@ -35,7 +35,7 @@ function check(name, ok, info = '') {
     await page.getByRole('heading', { name: 'To-do list' }).waitFor()
     const sheet = page.locator('.todo-sheet')
     check('to-do list shows both sample bikes', (await sheet.getByRole('heading', { name: 'Aurora SL' }).count()) === 1 && (await sheet.getByRole('heading', { name: 'Winter Allroad' }).count()) === 1)
-    check('to-do list has the crash inspection with a tick box', (await sheet.locator('.todo-item').filter({ hasText: 'Frame and fork inspection after a crash' }).locator('.todo-box').count()) === 1)
+    check('to-do list has the crash inspection with a tick box', (await sheet.locator('.todo-row').filter({ hasText: 'Frame and fork inspection after a crash' }).locator('.todo-box').count()) === 1)
     await page.emulateMedia({ media: 'print' })
     check('printing hides the app menu and the options', !(await page.locator('.topbar').isVisible()) && !(await page.locator('.todo-controls').isVisible()))
     await page.emulateMedia({ media: 'screen' })
