@@ -1140,3 +1140,15 @@ you disagree. Dates are 2026-10-24 unless noted.
    sheet "Restore Bike Log default" only fills the form; the normal button "Save default rule" saves it, and
    overrides keep their values. A part's Rules list says "own value for this part", "Bike Log default" or
    "your default for this type" (it used to print the raw origin code). Tests: tests/test_rule_scopes.py.
+
+170. **Printed to-do list on A4** (Dirk 2026-12-08, decision 6, P01–P03). Same data as before (one
+   `/overview` call, no print-only logic). Black and white, urgency as a word ("4,589 KM OVERDUE", "IN 411
+   KM", "CHECK"), a tick box and a field per row ("Done on", "Result" for checks with outcomes, "Measured
+   (mm/%)" where the action has a unit, "Bought"/"Received" on the shopping list), a notes box at the end.
+   **Safety-critical inspections** (the crash and incident checks, `taskText.isSafety`) come first for every
+   bike in the scope; the Soon / Incidents filters cannot hide them and they are not repeated under the bike.
+   Checks without enough history are not listed, but their number is printed on every sheet, also when
+   nothing else is open. Each section is a table whose header row repeats on a new page as "… (continued)";
+   on the first page the section title covers it (the hidden first copy is still in the PDF's text layer).
+   Running header (Bike Log · To-do list · scope, printed date) and "Page n of N" come from CSS page margin
+   boxes written by the page in the app's language. Checked with real PDFs by e2e/print.cjs (EN/DE).

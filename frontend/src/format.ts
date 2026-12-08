@@ -26,7 +26,7 @@ export function when(value: string | null | undefined): string {
  */
 export function datesIn(text: string | null | undefined): string {
   if (!text) return ''
-  return text.replace(/\b(\d{4}-\d{2}-\d{2})(?![T\d:])/g, (d) => when(d))
+  return text.replace(/\b(\d{4}-\d{2}-\d{2})(?![T\d]|:\d)/g, (d) => when(d))
 }
 
 export function duration(s: number | null | undefined): string {
