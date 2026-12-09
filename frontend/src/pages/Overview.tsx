@@ -186,7 +186,7 @@ function ShoppingCard({ items, own, spares }: { items: ShoppingItem[]; own: Shop
               </li>
             ))}
           </ul>
-          <p className="small muted">{tr('Change how many to keep under Settings → Spares to keep.')}</p>
+          <p className="small muted">{tr('Change how many to keep under Settings → Workshop and inventory.')}</p>
         </details>
       )}
     </Card>

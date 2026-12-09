@@ -187,7 +187,7 @@
  "Crankset": "Kurbelgarnitur",
  "Crash": "Sturz",
  "Crash on {entry_on}: check the hanger alignment before the next ride (a bent hanger shifts badly and can put the derailleur into the spokes).": "Sturz am {entry_on}: Prüfe vor der nächsten Fahrt die Ausrichtung des Schaltauges (ein verbogenes Schaltauge schaltet schlecht und kann das Schaltwerk in die Speichen bringen).",
- "Crash on {entry_on}: inspect frame and fork before riding hard (cracks, splinters, milky patches on carbon: do not ride). Check the bars, levers, hanger and wheels too. Stays until a frame and fork inspection is logged.": "Sturz am {entry_on}: Prüfe Rahmen und Gabel, bevor du hart fährst (Risse, Splitter, milchige Stellen am Carbon: nicht fahren). Prüfe auch Lenker, Hebel, Schaltauge und Laufräder. Bleibt bestehen, bis eine Rahmen- und Gabelprüfung erfasst ist.",
+ "Crash on {entry_on}: do not ride the bike again until frame and fork are inspected, and the bars, levers, hanger and wheels checked (cracks, splinters, milky patches on carbon: do not ride). Stays until a frame and fork inspection is logged.": "Sturz am {entry_on}: Fahre das Rad erst wieder, wenn Rahmen und Gabel geprüft und Lenker, Hebel, Schaltauge und Laufräder kontrolliert sind (Risse, Splitter, milchige Stellen am Carbon: nicht fahren). Bleibt bestehen, bis eine Rahmen- und Gabelprüfung erfasst ist.",
  "Creak or noise": "Knarzen oder Geräusch",
  "Cycling shoes": "Radschuhe",
  "Default tire setup must be one of {items}": "Das Standard-Reifensetup muss eins davon sein: {items}",
@@ -1209,5 +1209,13 @@
  "unit:tube": "Schlauch",
  "unit:piece": "Stück",
  "plural:piece": "Stück",
- "Buy {need} {unit} of {name}: {have} available, minimum {minimum}": "Kaufe {need} {unit} von {name}: {have} verfügbar, Minimum {minimum}"
+ "Buy {need} {unit} of {name}: {have} available, minimum {minimum}": "Kaufe {need} {unit} von {name}: {have} verfügbar, Minimum {minimum}",
+ "{where}: kept as written ({v})": "{where}: unverändert übernommen ({v})",
+ "Purchase": "Einkauf",
+ "Return to shop": "Zurück an den Händler",
+ "Stock correction": "Bestand korrigiert",
+ "Used supplies": "Material verbraucht",
+ "Stock": "Bestand",
+ "{where}: expected a finite number": "{where}: endliche Zahl erwartet",
+ "{where}: text longer than {n} characters": "{where}: Text länger als {n} Zeichen"
 }

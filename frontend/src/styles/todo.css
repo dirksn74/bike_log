@@ -1,0 +1,170 @@
+/* The printable to-do list (Phase 6, P01–P03, DECISIONS 170): A4, black and white, urgency in words,
+   a field to write in per row. On screen it is a preview of the sheet. */
+@layer pages {
+  .todo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.2rem;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .todo-controls p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .todo-sheet {
+    background: #fff;
+    color: #000;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+    max-width: 52rem;
+    font-size: 10.5pt;
+    line-height: 1.35;
+  }
+  .todo-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    border-bottom: 2px solid #000;
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.8rem;
+  }
+  .todo-head h1 {
+    margin: 0;
+    font-size: 1.6em;
+  }
+  .todo-head-count {
+    white-space: nowrap;
+  }
+  .todo-empty,
+  .todo-unknown {
+    margin: 0.6rem 0;
+  }
+  .todo-unknown {
+    font-size: 0.92em;
+    border-left: 3px solid #000;
+    padding-left: 0.5rem;
+  }
+  .todo-block {
+    margin: 1rem 0 0.4rem;
+  }
+  /* the title sits over the table's repeated header on the first page; on later pages the header says
+     "… (continued)" */
+  .todo-block-title {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 0 0 -1.9em;
+    height: 1.9em;
+    padding-top: 0.2em;
+    background: #fff;
+    border-bottom: 1px solid #000;
+    font-size: 1.2em;
+    break-after: avoid;
+  }
+  .todo-block-right {
+    font-size: 0.8em;
+    font-weight: 400;
+  }
+  .todo-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .todo-table thead th {
+    text-align: left;
+    height: 1.9em;
+    font-size: 1.05em;
+    border-bottom: 1px solid #000;
+    vertical-align: bottom;
+    padding: 0 0 0.15em;
+  }
+  .todo-group th {
+    text-align: left;
+    font-size: 0.85em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.7em 0 0.1em;
+    break-after: avoid;
+  }
+  .todo-row {
+    break-inside: avoid;
+  }
+  .todo-row td {
+    border-bottom: 1px solid #bbb;
+    padding: 0.45em 0;
+    vertical-align: top;
+  }
+  .todo-tick {
+    width: 1.6em;
+  }
+  .todo-box {
+    display: inline-block;
+    width: 0.95em;
+    height: 0.95em;
+    border: 1.5px solid #000;
+    margin-top: 0.2em;
+  }
+  .todo-word {
+    font-size: 0.8em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .todo-why {
+    font-size: 0.92em;
+    color: #333;
+  }
+  .todo-field {
+    width: 9.5em;
+    padding-left: 0.6em !important;
+    border-left: 1px solid #888;
+  }
+  .todo-field-label {
+    display: block;
+    font-size: 0.8em;
+    color: #333;
+  }
+  .todo-field-line {
+    display: block;
+    height: 1.25em;
+    border-bottom: 1px dotted #000;
+  }
+  .todo-safety {
+    border: 2px solid #000;
+    padding: 0 0.6em 0.3em;
+  }
+  .todo-safety .todo-block-title,
+  .todo-safety .todo-table thead th {
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-size: 0.95em;
+  }
+  .todo-notes {
+    margin-top: 1rem;
+    border: 1px solid #000;
+    min-height: 7em;
+    padding: 0.3em 0.5em;
+    break-inside: avoid;
+  }
+  .todo-footnote {
+    font-size: 0.85em;
+    color: #333;
+    margin-top: 0.6rem;
+  }
+  @media (max-width: 600px) {
+    .todo-sheet {
+      padding: 1rem;
+    }
+    .todo-field {
+      width: 6.5em;
+    }
+  }
+}

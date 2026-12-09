@@ -41,7 +41,7 @@ export default function Diagnostics() {
           <select aria-label={tr('Log lines')} value={lines} onChange={(e) => setLines(Number(e.target.value))}>
             {[100, 200, 1000, 5000].map((n) => (
               <option key={n} value={n}>
-                {tr('last')} {n}
+                {tr('last {n}', { n })}
               </option>
             ))}
           </select>

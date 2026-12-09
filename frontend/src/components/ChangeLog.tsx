@@ -36,7 +36,7 @@ export default function ChangeLog({ bikeId, componentId, refresh, className = ''
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && data.length === 0 && <Empty title={tr('No changes recorded yet')}>{tr('Changes are recorded from this version on.')}</Empty>}
       {rows.length > 0 && (
-        <table className="table changelog">
+        <table className="table changelog" tabIndex={0} aria-label={tr('Change log')}>
           <thead>
             <tr>
               <th>{tr('When')}</th>

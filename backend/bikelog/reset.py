@@ -15,6 +15,7 @@ asked to clear them.
 from __future__ import annotations
 
 import logging
+import shutil
 import sqlite3
 import tempfile
 import threading
@@ -30,6 +31,8 @@ from bikelog.backup import (
     extract_export,
     inspect_archive,
     replace_attachments,
+    stage_attachments,
+    switch_attachments,
 )
 from bikelog.db import session_scope
 from bikelog.migrate import (
@@ -229,8 +232,22 @@ def restore_export(factory: sessionmaker[Session], paths: DataPaths, name: str, 
         upgraded = _upgraded_copy(db, Path(tmp))
         safety = backup_database(paths, f"{KEPT_MARK}import")
         kept_att = copy_attachments_aside(paths, "import")
-        _swap_in(factory, upgraded, paths)
-        replace_attachments(paths, att)
+        # Nothing half replaced (Phase 6, 6.3): the new files are staged next to the live folder first; only
+        # then the database is swapped and the folders are switched by renaming. If the switch fails after the
+        # database swap, the database from just before is put back.
+        staged = stage_attachments(paths, att)
+        try:
+            _swap_in(factory, upgraded, paths)
+        except BaseException:
+            shutil.rmtree(staged, ignore_errors=True)
+            raise
+        try:
+            switch_attachments(paths, staged)
+        except BaseException:
+            shutil.rmtree(staged, ignore_errors=True)
+            if safety is not None:
+                _swap_in(factory, safety, paths)
+            raise
     log.warning("Imported full export %s (schema %s → %s; backup of the data before: %s)", name,
                 info["schema_revision"], head_revision(), safety.name if safety else None)
     return {"imported": name, "from_schema": info["schema_revision"], "to_schema": head_revision(),

@@ -41,10 +41,10 @@ Status legend for **OK**: `[ ]` not yet checked in the redesign · `[x]` checked
 | R22 | `#/inventory?tab=all` | All parts table | | Parts › All | 5 | [x] Phase 5: → `?show=all` |
 | R23 | `#/inventory/:id` | Part page | `ComponentDetailPage` (in Inventory.tsx) | Part page (own file) | 4 | [ ] |
 | R24 | `#/inventory/:id?do=replace` | Part page with Replace open | | same | 4 | [ ] |
-| R25 | `#/settings` | Settings (one long page) | `pages/Settings.tsx` | Settings index + sections | 6 | [ ] |
-| R26 | `#/settings?section=intervals` | scrolls to Service intervals | `ServiceIntervals.tsx` | Settings › Maintenance rules | 6 | [ ] |
-| R27 | `#/settings?section=fresh-start` | scrolls to Fresh start | `FreshStart.tsx` | Settings › Fresh start | 6 | [ ] |
-| R28 | `#/todo`, `#/todo?bike=:id` | Printable to-do list | `pages/TodoPrint.tsx` | same | 6 | [ ] |
+| R25 | `#/settings` | Settings (one long page) | `pages/Settings.tsx` | `#/settings/<category>` (phone: category list) | 6 | [x] |
+| R26 | `#/settings?section=intervals` | scrolls to Service intervals | `ServiceIntervals.tsx` | → `#/settings/maintenance` (also `spares`, `lists` → workshop, `backups` → backup, `strava` / `?strava=` → rides) | 6 | [x] |
+| R27 | `#/settings?section=fresh-start` | scrolls to Fresh start | `FreshStart.tsx` | → `#/settings/start-over` | 6 | [x] |
+| R28 | `#/todo`, `#/todo?bike=:id` | Printable to-do list | `pages/TodoPrint.tsx` | same (A4 layout, DECISIONS 170) | 6 | [x] |
 | R29 | other query flags: `?add`, `?soon`, `?incidents`, `?shopping`, `?strava`, `?message`, `?private`, `?bike` | prefill / messages (e.g. Strava callback, print options) | various | same meaning | all | [ ] |
 | R30 | unknown route | "Page not found." | `App.tsx` | styled empty state | 1 | [x] |
 | R31 | Browser back/forward, reload on every route; breadcrumb trail (`crumbs.ts`) | | `Breadcrumbs.tsx` | breadcrumbs desktop, back link phone | 1 | [x] |
@@ -259,24 +259,31 @@ service history, details, history.
 
 | ID | Feature | e2e | OK |
 |---|---|---|---|
-| S01 | Language English / Deutsch (reload) | ✓ | [ ] |
-| S02 | Timezone, import start date, default tire setup, broken spokes before re-lacing, indoor setup; Save settings | ✓ | [ ] |
-| S03 | Service intervals: grouped default rules, Edit dialog | ✓ | [ ] |
-| S04 | Spares to keep: minimum per type, Add a part type, Save | ✓ | [ ] |
-| S05 | Lists (Shops): Rename, Merge, Hide, Add | ✓ | [ ] |
-| S06 | Import rides (CSV): template download, file, Import (idempotent) | ✓ | [ ] |
-| S07 | Strava: status, app details (secret write-only), Connect, Sync, Re-read, Disconnect, "only known bikes" switch | ✓ | [ ] |
-| S08 | Backups and export: location, Back up now, Full export (zip), backup list Download / Restore, Upload backup, Import a full export (Check file), Bring data from another computer | ✓ export_import | [ ] |
-| S09 | Fresh start: backup first, also clear Strava, type RESET, Reset; Undo/Restore | ✓ sample | [ ] |
-| S10 | Diagnostics: version / schema / commit, Download log, Refresh | – | [ ] |
-| S11 | Account (server mode only) | – | [ ] |
+| S01 | Language English / Deutsch (applies at once; unsaved values of other forms kept) | ✓ | [x] |
+| S02 | Timezone (searchable list, validated), import start date, default tire setup, broken spokes before re-lacing, indoor setup; one save bar per form (only changed keys) | ✓ | [x] |
+| S03 | Maintenance rules: grouped default rules, search + filter, Bike Log default vs your default, overrides, "Applies to N", Edit dialog, Restore Bike Log default, Save default rule | ✓ | [x] |
+| S04 | Spares to keep: minimum per type, Add a part type, "Now" column, save bar | ✓ | [x] |
+| S05 | Lists (Shops): Rename, Merge, Hide, Add (Workshop and inventory) | ✓ | [x] |
+| S06 | Import rides (CSV): template download, file, Import (idempotent), columns folded (Import and export) | ✓ | [x] |
+| S07 | Strava: status, app details (secret write-only), Connect, Sync, Re-read, Disconnect (⋯), "only known bikes" in "Which rides come in" | ✓ | [x] |
+| S08 | Backup and restore: Back up now, list with dates/reasons, ⋯ Download / Restore…, Upload backup, what a database backup holds, Full export (zip); Import a full export in Import and export | ✓ export_import | [x] |
+| S09 | Start over (Fresh start): backup first, also clear Strava, type RESET, Reset; Undo/Restore | ✓ smoke + sample | [x] |
+| S10 | Diagnostics: version / schema / commit, Download log, Refresh | ✓ smoke (log, no secret) | [x] |
+| S11 | Account (server mode only): in About Bike Log | – | [x] |
+| S12 | Leave guard: links, top menu, browser back ask "Leave without saving?"; reload/close get the browser's question | ✓ | [x] |
+| S13 | Backup, export and Start over texts say the same thing (database backup = records incl. receipt references, no attachment files; full export = records + attachment files + CSV, not the Strava login) | ✓ review EN/DE | [x] |
+| S14 | Settings save bar by keyboard: change, Tab to Discard / Save, Discard restores, Save stores | ✓ keyboard | [x] |
+| A01 | Keyboard: Tab order top to bottom, visible focus, dialogs trap and return focus, ⋯ menus (Enter, arrows, Escape, Tab out closes) | ✓ keyboard | [x] |
+| A02 | 200 % zoom and 200 % text size: no sideways scrolling or clipped text, dialog buttons reachable | ✓ keyboard | [x] |
+| P01 | Product JSON: own export reads back with legacy spec values (warnings); external files strict; forged marker relaxes template rules only; refused file changes nothing | ✓ pytest | [x] |
+| R29 | Crash check: "Inspect before the next ride" / explanation "do not ride the bike again until …" (EN + DE) | ✓ sample + pytest | [x] |
 
 ### 4.10 Print
 
 | ID | Feature | e2e | OK |
 |---|---|---|---|
-| TD01 | Bike filter, Coming up soon / Open incidents / Shopping list toggles, Print, Back to overview | ✓ sample | [ ] |
-| TD02 | Sheet: date, count, per-bike sections with tick boxes, explanations, shopping, notes lines, disclaimer; A4 black and white | ✓ sample | [ ] |
+| TD01 | Bike filter, Coming up soon / Open incidents / Shopping list toggles, Print, Back to overview | ✓ print | [x] |
+| TD02 | A4 sheet: safety-critical inspections first (never filtered, never repeated), per-bike tables (Due now / Coming up soon / Open incidents), urgency in words, field per row, shopping list, notes box, unknown-history count, page numbers, running header, "(continued)" | ✓ print (real PDFs EN/DE) | [x] |
 
 ## 5. Confirmations (native `window.confirm` today, to become `ConfirmDialog`)
 

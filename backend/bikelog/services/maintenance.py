@@ -1237,7 +1237,7 @@ def bike_attention_items(session: Session, bike: Bike) -> list[dict]:
         if not insp or insp.performed_on < crash.entry_on:
             out.append({**base, "rule_code": "ATTENTION_CRASH", "name": tr("Frame and fork inspection after a crash"),
                         "action_code": "FRAME_INSPECT", "journal_id": crash.id,
-                        "explanation": tr("Crash on {entry_on}: inspect frame and fork before riding hard (cracks, splinters, milky patches on carbon: do not ride). Check the bars, levers, hanger and wheels too. Stays until a frame and fork inspection is logged.", entry_on=crash.entry_on)})
+                        "explanation": tr("Crash on {entry_on}: do not ride the bike again until frame and fork are inspected, and the bars, levers, hanger and wheels checked (cracks, splinters, milky patches on carbon: do not ride). Stays until a frame and fork inspection is logged.", entry_on=crash.entry_on)})
     return out
 
 

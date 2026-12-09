@@ -18,7 +18,7 @@ from bikelog.services import allocation, settings
 from bikelog.services.errors import DomainError, NotFound
 from bikelog.services.inventory import check_conflicts, refresh_disposition
 from bikelog.timeutil import parse_when, utc_now
-from bikelog.i18n import tr
+from bikelog.i18n import code_text, lc, tr, unit_word
 
 
 def begin(session: Session, *, at: str, bike_id: int | None = None, title: str | None = None,
@@ -42,6 +42,24 @@ def _label(session: Session, cid: int | None) -> str | None:
     return c.label if c else None
 
 
+# Titles the app writes with a name in them. A title stored in English (before the language was switched,
+# or by an older version) is shown in the current language when read; the stored record is never rewritten
+# (Phase 6, DECISIONS 167). Exact titles ("Install", "Purchase") are translated by the API layer.
+_TITLE_TEMPLATES = ("Replace {label}", "Move {label}", "Fix: {label}", "Sent away for repair: {label}")
+
+
+def _title(title: str | None) -> str | None:
+    if not title:
+        return title
+    import re
+    for t in _TITLE_TEMPLATES:
+        rx = "^" + re.escape(t).replace(re.escape("{label}"), "(?P<label>.+)") + "$"
+        m = re.match(rx, title)
+        if m:
+            return tr(t, label=m.group("label"))
+    return title
+
+
 def summary(session: Session, ws_id: int) -> dict:
     ws = get(session, ws_id)
     rows: list[dict] = []
@@ -59,25 +77,26 @@ def summary(session: Session, ws_id: int) -> dict:
                 "USE": tr("Used from stock")}[t.kind]
         if t.kind == "ADJUST" and (t.note or "").lower() == "starting stock":
             text = tr("Starting stock")
-        qty = "" if t.qty is None else f"{t.qty:g} {line.unit} "
+        qty = "" if t.qty is None else f"{t.qty:g} {unit_word(line.unit, t.qty) if line.unit else ''} ".replace("  ", " ")
         extra = f" → {_label(session, t.component_id)}" if t.component_id else ""
         rows.append({"kind": f"STOCK_{t.kind}", "text": f"{text}: {qty}{line.name}{extra}", "txn_id": t.id,
                      "cost_cents": t.cost_cents, "voided": bool(t.voided_at)})
         if not t.voided_at and t.cost_cents:
             cost += t.cost_cents * (1 if t.kind == "PURCHASE" else -1)
     for i in session.scalars(select(Installation).where(Installation.removal_session_id == ws.id)):
-        out = "moved" if i.removal_outcome == "MOVED" else DISPOSITIONS.get(i.removal_outcome or "", "")
-        rows.append({"kind": "REMOVE", "text": tr("Removed {label} ({x}): {out}", label=_label(session, i.component_id), x=i.slot.replace('_', ' ').lower(), out=out.lower()),
+        # Phase 6: slot, outcome and action words are translated when read; names and notes never are
+        out = tr("moved") if i.removal_outcome == "MOVED" else tr(DISPOSITIONS.get(i.removal_outcome or "", ""))
+        rows.append({"kind": "REMOVE", "text": tr("Removed {label} ({x}): {out}", label=_label(session, i.component_id), x=code_text(i.slot), out=lc(out)),
                      "installation_id": i.id, "reason": i.removal_reason})
     for i in session.scalars(select(Installation).where(Installation.install_session_id == ws.id)):
-        rows.append({"kind": "INSTALL", "text": tr("Installed {label} ({x})", label=_label(session, i.component_id), x=i.slot.replace('_', ' ').lower()),
+        rows.append({"kind": "INSTALL", "text": tr("Installed {label} ({x})", label=_label(session, i.component_id), x=code_text(i.slot)),
                      "installation_id": i.id, "voided": bool(i.voided_at)})
     for d in session.scalars(select(ComponentDisposition).where(ComponentDisposition.work_session_id == ws.id)):
         rows.append({"kind": "DISPOSITION", "text": f"{_label(session, d.component_id)}: "
-                     f"{DISPOSITIONS.get(d.disposition, d.disposition)}", "voided": bool(d.voided_at)})
+                     f"{tr(DISPOSITIONS.get(d.disposition, d.disposition))}", "voided": bool(d.voided_at)})
     for e in session.scalars(select(MaintenanceEvent).where(MaintenanceEvent.work_session_id == ws.id)):
         a = ACTIONS.get(e.action_code)
-        rows.append({"kind": "EVENT", "text": f"{a.name if a else e.action_code}: {_label(session, e.component_id)}",
+        rows.append({"kind": "EVENT", "text": f"{tr(a.name) if a else code_text(e.action_code)}: {_label(session, e.component_id)}",
                      "event_id": e.id, "cost_cents": e.cost_cents, "voided": bool(e.voided_at)})
         if not e.voided_at:
             cost += e.cost_cents or 0
@@ -85,7 +104,7 @@ def summary(session: Session, ws_id: int) -> dict:
     for j in session.scalars(select(JournalEntry).where(JournalEntry.repair_session_id == ws.id)):
         rows.append({"kind": "INCIDENT_FIX", "text": tr("Incident fixed: {x}: {repair_text}", x=_label(session, j.component_id) or j.affected, repair_text=j.repair_text)})
     return {"id": ws.id, "uuid": ws.uuid, "performed_at": ws.performed_at, "bike_id": ws.bike_id,
-            "title": ws.title, "notes": ws.notes, "undone_at": ws.undone_at, "undo_reason": ws.undo_reason,
+            "title": _title(ws.title), "notes": ws.notes, "undone_at": ws.undone_at, "undo_reason": ws.undo_reason,
             "transactions": rows, "cost_cents": cost}
 
 

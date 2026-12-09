@@ -5,6 +5,7 @@ import { when } from '../format'
 import { useApi } from '../hooks'
 import { Card, ErrorBox, Field, FormError, Loading, Tag } from './ui'
 import { confirmAction } from './ui/confirm'
+import { MoreMenu } from './ui/MoreMenu'
 import { tr } from '../i18n'
 import { countsText, type StravaStatus } from '../strava'
 
@@ -12,8 +13,6 @@ import { countsText, type StravaStatus } from '../strava'
 // The secret is sent once and never shown again; it is stored only in strava.env in the data folder.
 export default function StravaSettings() {
   const st = useApi<StravaStatus>('/strava/status')
-  const cfg = useApi<Record<string, string>>('/settings')
-  const knownOnly = cfg.data?.strava_known_bikes_only === '1'
   const [params, setParams] = useSearchParams()
   const [f, setF] = useState({ client_id: '', client_secret: '' })
   const [err, setErr] = useState<string | null>(null)
@@ -136,16 +135,20 @@ export default function StravaSettings() {
             job.finished_at && (job.error ? <p className="small form-error">{tr('Sync failed:')} {job.error}</p> : <p className="small">{tr('Last sync:')} {countsText(job.counts)}.</p>)
           )}
           <div className="form-actions">
-            <button
-              className="btn btn-small"
-              disabled={busy || running}
-              onClick={async () => {
-                if (await confirmAction({ title: tr('Disconnect Strava?'), message: tr('Bike Log stops syncing and Strava access is revoked. All rides stay in Bike Log.'), confirmLabel: tr('Disconnect'), danger: true }))
-                  act(() => api.post<{ kept_rides: number }>('/strava/disconnect').then((r) => setNotice(tr('Disconnected. All {kept_rides} rides imported from Strava are kept.', { kept_rides: r.kept_rides }))))
-              }}
-            >
-              {tr('Disconnect')}
-            </button>
+            <MoreMenu label={tr('More for Strava')}>
+              <button
+                type="button"
+                role="menuitem"
+                className="danger"
+                disabled={busy || running}
+                onClick={async () => {
+                  if (await confirmAction({ title: tr('Disconnect Strava?'), message: tr('Bike Log stops syncing and Strava access is revoked. All rides stay in Bike Log.'), confirmLabel: tr('Disconnect'), danger: true }))
+                    act(() => api.post<{ kept_rides: number }>('/strava/disconnect').then((r) => setNotice(tr('Disconnected. All {kept_rides} rides imported from Strava are kept.', { kept_rides: r.kept_rides }))))
+                }}
+              >
+                {tr('Disconnect')}
+              </button>
+            </MoreMenu>
             <button className="btn" disabled={busy || running} onClick={() => act(() => api.post('/strava/sync', { rescan: true }))}>
               {tr('Re-read all since start date')}
             </button>
@@ -155,24 +158,6 @@ export default function StravaSettings() {
           </div>
         </>
       )}
-      <label className="switch-row">
-        <input
-          type="checkbox"
-          aria-label={tr('Import only rides with known bikes')}
-          checked={knownOnly}
-          disabled={busy || running || !cfg.data}
-          onChange={(e) => act(() => api.patch('/settings', { strava_known_bikes_only: e.target.checked ? '1' : '0' }).then(cfg.reload), e.target.checked ? tr('Only rides with bikes known here will be imported.') : tr('All cycling rides will be imported again.'))}
-        />{' '}
-        <span>
-          <strong>{tr('Import only rides with known bikes')}</strong>
-          <span className="small muted">
-            {' '}
-            {knownOnly
-              ? tr('On: a ride whose Strava bike is not in Bike Log (or that has no bike) is skipped and no bike is created. Rides already here stay. Add the bike later with the same name as on Strava (or its Strava gear id) and press "Re-read all since start date" to bring its rides in.')
-              : tr('Off: a ride with an unknown Strava bike links to the bike with the same name here, or creates that bike.')}
-          </span>
-        </span>
-      </label>
       {d.last_error && !running && !job.finished_at && <p className="small form-error">{tr('Last attempt failed:')} {d.last_error}</p>}
       <p className="small muted">
         {tr('Not yet tested against the real Strava; tell me if anything fails.')} {d.alternative} {tr('The app works fully without Strava.')}

@@ -23,6 +23,38 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   once (DECISIONS 163). Database upgrade 0027 adds the setting; nothing changes until you set one.
 
 ### Changed
+- **Crash check wording** (Dirk 2026-12-08). The reminder after a crash now says not to ride the bike again
+  until frame and fork are inspected (it used to say "before riding hard"); short line "Inspect before the
+  next ride". Only the text changed (DECISIONS 172).
+- **Backup and export texts** say the same thing everywhere: a database backup holds every record but not
+  the photo files; a full export holds the records, the attachment files and a CSV copy, but not the Strava
+  login. Start over makes a database backup, not a "full backup" (DECISIONS 173).
+- **Product JSON import**: re-reading Bike Log's own export relaxes only template rules; everything else is
+  checked as for any file, and the "exported by Bike Log" marker is not trusted. Spec values that are NaN or
+  over 1,000 characters are refused in every file (DECISIONS 171).
+- **New look, phase 6: Settings in categories** (Dirk 2026-12-08). Settings is split into General, Rides and
+  Strava, Maintenance rules, Workshop and inventory, Backup and restore, Import and export, Diagnostics and
+  About Bike Log, with **Start over** set apart. On a computer the categories are on the left; on a phone
+  Settings is a list with one status line per category. Each form saves with its own save bar, which only
+  appears when something is not saved. Leaving with unsaved changes asks first (also the browser's back
+  button). Changing the language keeps what you typed elsewhere. Only what you changed is saved. Old links
+  keep working. Nothing in your data changes (DECISIONS 168).
+- **Maintenance rules say where a value comes from** (Dirk 2026-12-08). Each rule shows your default and,
+  when you changed it, Bike Log's own default; how many parts follow it; and which parts or bikes have their
+  own value. Search and filters (Changed by you, With own values, Switched off). In the edit dialog
+  **Restore Bike Log default** fills in the original values; **Save default rule** saves them. Calculations
+  are unchanged (DECISIONS 169).
+- **Printed to-do list on A4** (Dirk 2026-12-08). **Safety-critical inspections** come first and are always
+  printed. Every row has a tick box and a field (Done on, Result, Measured). Urgency is written out. Each page
+  has a header and "Page n of N"; a bike that goes on to the next page says "(continued)". The sheet says how
+  many checks have no history yet. Same data as before (DECISIONS 170).
+- **Backup and restore explains what a backup holds**: a database backup has every record but not the photo
+  files and not the Strava login; for a lost or new computer use the full export, kept somewhere else.
+  docs/BACKUP_AND_EXPORT.md.
+- **Changes history in your language**: part positions, actions and results in old and new work sessions are
+  shown in German too; names and notes you typed stay as typed (DECISIONS 167).
+- On phones every button is at least 44 px high to the finger; screen readers hear the bike name on the ride
+  list's bike buttons.
 - **New look, phase 5 finishing** (Dirk 2026-12-07). On phones Inventory's **Add** is in the header and no
   longer floats over the list. The shopping list has one Add (Add → Item to buy…), and its words are
   clearer: ordered items are "Ordered, on its way" and are taken in with **Received…**, things bought in a
@@ -278,6 +310,13 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   change. PHP web version: no Strava, not affected.
 
 ### Fixed
+- **An import of a full export is never half done** (found by the new data-integrity tests, 2026-12-08). If
+  copying the photo files failed during an import, the new records stayed with only part of the files. Now
+  the files are prepared next to the old ones first and switched in one step; a failure puts everything back.
+- **A database backup restored on another computer** showed broken bike photos; it now says "Photo file
+  missing".
+- **Product JSON exported by Bike Log can be imported again**: products made from groupset templates (e.g.
+  brake fluid "Shimano mineral oil", "2×12") were refused; an own export now keeps its values as written.
 - **A new bike with 0 km is no longer shown as "estimated"** (Dirk 2026-11-16: "why estimated starting value?
   it is 0"). The Add bike form had "The odometer value is an estimate" ticked by default, so 0 km was saved as
   an estimate. The box now starts unticked, and 0 km is always stored as known (bikes and parts). The update
@@ -320,6 +359,12 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   touches the data you have.
 
 ### Tests
+- **Data-integrity harness** (Phase 6): a fingerprint of every stored row, attachment hash and calculated
+  value at a fixed date and time zone, compared before and after restart, upgrade/downgrade on a copy,
+  backup → restore, database-only restore elsewhere, full export into an empty folder, interrupted and
+  refused imports; credentials in no backup, export or log; `scripts/check_rollback.py` runs the documented
+  rollback with the previous version. New e2e: `e2e/print.cjs` (real PDFs EN/DE), `e2e/a11y.cjs` (axe-core,
+  test-only devDependency, and 44 px touch targets).
 - **Existing data is production data**: tests now upgrade databases written by four older versions
   (0003, 0.2.0, 26 Oct, 0.3.0) and an old web-version database and file, and check that no row and no
   stable id is lost and the km per part stay the same. Rule for every future change:

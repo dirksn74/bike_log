@@ -16,7 +16,7 @@ function check(name, ok, info = '') {
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
-  await page.goto(BASE + '#/settings')
+  await page.goto(BASE + '#/settings/transfer')
   await page.getByRole('button', { name: 'Full export (zip)' }).waitFor()
   const before = await page.evaluate(async () => (await (await fetch('./api/bikes')).json()).length)
 
@@ -31,7 +31,6 @@ function check(name, ok, info = '') {
     await fetch('./api/bikes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BikeLog-Token': t }, body: JSON.stringify({ name: 'Added after export' }) })
   }, token)
   await page.reload()
-  await page.getByText('Import a full export').click()
   await page.getByLabel('Export file').setInputFiles(zip)
   await page.getByRole('button', { name: 'Check file' }).click()
   await page.getByText('The file is fine.').waitFor()

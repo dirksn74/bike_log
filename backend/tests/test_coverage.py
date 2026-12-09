@@ -84,6 +84,16 @@ def test_crash_needs_frame_inspection_and_hanger_check(session):
     journal.add(session, text="Slipped on wet leaves", ride_id=r.id, incident_type="CRASH")
     crash = bike_row(session, b, "ATTENTION_CRASH")
     assert crash["status"] == "ATTENTION" and "2026-10-05" in crash["explanation"]
+    # DECISIONS 172: no ride until inspected, never "before riding hard" (EN and DE)
+    assert "do not ride the bike again until frame and fork are inspected" in crash["explanation"]
+    assert "riding hard" not in crash["explanation"]
+    from bikelog import i18n
+    try:
+        i18n.set_lang("de")
+        de = bike_row(session, b, "ATTENTION_CRASH")["explanation"]
+    finally:
+        i18n.set_lang("en")
+    assert "Fahre das Rad erst wieder, wenn Rahmen und Gabel geprüft" in de and "hart" not in de
     assert status(session, hanger, "ATTENTION_AFTER_HANGER_ALIGN")["status"] == "ATTENTION"
     m.log_event(session, action_code="FRAME_INSPECT", at="2026-10-05", bike_id=b.id, outcome="OK")
     m.log_event(session, action_code="HANGER_ALIGN", at="2026-10-06", component_id=hanger.id, outcome="STRAIGHTENED")

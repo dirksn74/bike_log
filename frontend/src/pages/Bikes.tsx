@@ -936,7 +936,7 @@ function PurgeBike({ bike }: { bike: BikeDetail }) {
     setBusy(true)
     try {
       const r = await api.post<{ name: string; backup: string | null }>(`/bikes/${bike.id}/purge`, { confirm_name: name, retire_parts: retireParts })
-      toast(tr('{name} deleted for good.{x}', { name: r.name, x: r.backup ? tr(' A backup was kept first (Settings → Backups).') : '' }))
+      toast(tr('{name} deleted for good.{x}', { name: r.name, x: r.backup ? tr(' A backup was kept first (Settings → Backup and restore).') : '' }))
       nav('/bikes')
     } catch (e) {
       setErr((e as Error).message)
@@ -967,7 +967,7 @@ function PurgeBike({ bike }: { bike: BikeDetail }) {
               <input type="checkbox" checked={retireParts} onChange={(e) => setRetireParts(e.target.checked)} /> {tr('Also retire its parts (they leave the Inventory lists; Part life still shows them)')}
             </label>
           )}
-          <Field label={tr('Type "{name}" to confirm', { name: d.name })} hint={tr('A backup is made first. Settings → Backups → Restore brings everything back.')}>
+          <Field label={tr('Type "{name}" to confirm', { name: d.name })} hint={tr('A backup is made first. Settings → Backup and restore → Restore brings everything back.')}>
             <input aria-label={tr('Bike name to confirm')} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <FormError error={err} />

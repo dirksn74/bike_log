@@ -54,8 +54,8 @@ def status(session: Session) -> dict:
             "last_error": conn.last_error if conn else None,
             "retention_mode": conn.retention_mode if conn else "PROVISIONAL",
             "live_connection_verified": live, "blockers": [] if live else BLOCKERS,
-            "how_to_sync": "Settings → Strava → Sync now (or, with Bike Log closed: BikeLog.exe --strava-sync)",
-            "alternative": "Import your Strava 'Download your data' activities.csv under Settings → Import (CSV)."}
+            "how_to_sync": "Settings → Rides and Strava → Sync now (or, with Bike Log closed: BikeLog.exe --strava-sync)",
+            "alternative": "Import your Strava 'Download your data' activities.csv under Settings → Import and export."}
 
 
 def _start_epoch(session: Session) -> int:

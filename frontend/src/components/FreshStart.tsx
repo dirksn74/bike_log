@@ -64,7 +64,7 @@ export default function FreshStart({ onChanged }: { onChanged: () => void }) {
       {done ? (
         <div className="notice">
           <p>
-            <strong>{tr('The database is empty now.')}</strong> {tr('Everything from before is in the backup')} <code>{done.backup_path}</code>{tr('; it is kept and never deleted automatically.')}
+            <strong>{tr('The database is empty now.')}</strong> {tr('Every record from before is in the database backup')} <code>{done.backup_path}</code>{tr('; it is kept and never deleted automatically.')}
           </p>
           <p className="small">{tr('Strava:')} {done.strava}{done.strava === 'kept (connected)' ? tr('. Press Sync in the Strava section to import your rides again.') : '.'}</p>
           <div className="form-actions">
@@ -76,7 +76,7 @@ export default function FreshStart({ onChanged }: { onChanged: () => void }) {
       ) : (
         <div className="form">
           <p className="small">
-            {tr('Start over with an empty database: no bikes, parts, rides or maintenance. Settings and the default service rules start fresh as well. A full backup is made first and kept, so you can go back with')} <em>{tr('Restore')}</em>.
+            {tr('Start over with an empty database: no bikes, parts, rides or maintenance. Settings and the default service rules start fresh as well. A database backup is made first and kept (photo files stay in the data folder), so you can go back with')} <em>{tr('Restore')}</em>.
           </p>
           <label className="check">
             <input type="checkbox" checked={clearStrava} onChange={(e) => setClearStrava(e.target.checked)} /> {tr('Also clear the Strava connection (app details and login)')}

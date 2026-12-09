@@ -661,7 +661,7 @@ function sourceText(s: ShoppingItem): string {
   if (s.source === 'PRODUCT') return tr('from the minimum of this product')
   if (s.also === 'PRODUCT') return tr('from the minimums of this stock line and its product (the larger one)')
   if (s.consumable_id) return tr('from the minimum of this stock line')
-  return tr('from Settings → Spares to keep')
+  return tr('from Settings → Workshop and inventory')
 }
 
 type ShopSheet = { add: Parameters<typeof ShoppingItemForm>[0]['preset'] | null } | { edit: ShoppingListItem }
@@ -765,13 +765,13 @@ function ShoppingList({ view, open, addPart, sheet, onChange }: { view: Inventor
             <Help>{tr('Worked out from the minimums you set (product, stock line, part type); where they overlap you are asked once. The app orders nothing. Bought… or Received… records the purchase once: a stock line counts up, a part opens Add part.')}</Help> {view.shopping_list.length > 0 && <span className="count count-bad">{view.shopping_list.length}</span>}
           </h2>
           <div className="card-actions">
-            <Link to="/settings?section=spares" className="small">
+            <Link to="/settings/workshop" className="small">
               {phone ? tr('Minimums') : tr('Change minimums')}
             </Link>
           </div>
         </header>
         {view.shopping_list.length === 0 ? (
-          <Empty title={tr('Nothing below minimum')}>{tr('Set a minimum on a stock line (⋯ → Edit), on a product page, or under Settings → Spares to keep.')}</Empty>
+          <Empty title={tr('Nothing below minimum')}>{tr('Set a minimum on a stock line (⋯ → Edit), on a product page, or under Settings → Workshop and inventory.')}</Empty>
         ) : (
           <ul className="inv-list inv-list-plain">
             {view.shopping_list.map((s) => {

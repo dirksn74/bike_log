@@ -1082,3 +1082,100 @@ you disagree. Dates are 2026-10-24 unless noted.
    `unit_word` (new key "Buy {need} {unit} of {name}: …"). Frontend quantity labels use `unitWord`.
    (h) `scripts/seed_large_inventory.py` builds ≈100 parts / 50 products / 20 stock lines / 15 consumables /
    20 own items with overlapping minimums (used by tests/test_large_inventory.py and the screenshots).
+
+166. **Phase 6 data integrity** (Dirk 2026-12-08, Phase 6 plan approved; harness first). (a) Fingerprint
+   harness: `backend/tests/fingerprint.py` (every stored row, attachment file hashes and references, and what
+   the app calculates at a FIXED date 2026-12-01 12:00 / Europe/Berlin) and `tests/test_data_integrity.py`
+   (repeated start, 0026–0028 down/up on a throwaway copy, backup → restore, database-only restore on a new
+   computer without the files, full export into a separate empty data folder, credentials in no backup /
+   export / log, refused files, restore during a Strava sync, interrupted import, product JSON round trip).
+   New upgrade fixture `pre-redesign-0025.sql` (main 1de77e2). `scripts/check_rollback.py` runs the
+   documented rollback with the previous version's own code. (b) **Import is never half done**: an import of
+   a full export used to swap the database and then delete + copy the attachment folder; a failure in that
+   copy left new records with missing files. Now the new files are staged next to the live folder first,
+   the database is swapped, and the folders are switched by renaming; a failed switch puts the database from
+   just before back (`backup.stage_attachments` / `switch_attachments`, also used by the command line
+   restore). (c) A bike whose photo FILE is missing (database-only backup restored elsewhere) has
+   `photo_url: null, photo_missing: true`; the screens show "Photo file missing" instead of a broken image.
+   (d) **Product JSON round trip**: the app's own export now carries `exported_by: {app: "Bike Log",
+   version}`; such a file keeps every spec value exactly as written (with a warning where it does not fit
+   the template), so products made from groupset templates ("Shimano mineral oil", "2×12") read back.
+   Before, the importer refused the whole file. Files without the mark (scrapers) stay strict.
+   Documentation: docs/BACKUP_AND_EXPORT.md.
+
+167. **Changes history in the reader's language** (Dirk 2026-12-08, decision 4). Work sessions keep their
+   stored text as it was written. When the Changes history is read, the slot names, outcomes, action names,
+   unit words and the generated session titles are translated (`worksessions._title`, `_TITLE_TEMPLATES`);
+   the database is never rewritten, and names and notes the person typed stay as typed. Old sessions
+   (English titles in the database) and new ones read the same in both languages
+   (tests/test_changes_german.py).
+
+168. **Settings as categories with a save bar** (Dirk 2026-12-08, decisions 1 and 2). Routes
+   `/settings/<category>`: general, rides, maintenance, workshop, backup, transfer, diagnostics, about, and
+   a separate `start-over`. Desktop: category navigation on the left. Phone: `/settings` is a list of
+   categories with one status line each; a category is its own screen (breadcrumb Settings › category).
+   Old links keep working (`?section=intervals|spares|lists|backups|strava|fresh-start`, the Strava
+   callback `?strava=`). **Save bar**: each settings form saves with one bar that appears only while
+   something is unsaved, saving or failed; it sends only the changed keys (PATCH), so forms never
+   overwrite each other; a failed save keeps what was typed; Discard goes back to the last saved values.
+   Language applies at once (it reloads the page) and does not lose unsaved values in other forms: drafts
+   are kept in sessionStorage. Leaving with unsaved changes asks ("Leave without saving?" / "Stay here")
+   for links in the app, the top menu and the browser back button (the form's mark stays 300 ms after the
+   page is redrawn, because the router redraws before the guard hears of the back button); reload or
+   closing the tab gets the browser's own question. Rule sheets, list editors and operational actions
+   (backup now, restore, Strava connect/sync, CSV import) keep their own buttons and apply at once.
+   Strava: "Import only rides with known bikes" moved into the "Which rides come in" form; Disconnect is in
+   the card's ⋯ menu. Time zone: a searchable list from the browser (`Intl.supportedValuesOf`), no new
+   dependency, and the backend still refuses an unknown name. Backup and restore: dates and reasons in
+   words, Download/Restore in a ⋯ menu per backup, "What a database backup holds" (records only, not the
+   photo files, not the Strava login) and the full export offered right there.
+
+169. **Where a maintenance rule's value comes from** (Dirk 2026-12-08, decision 3). `GET /api/rules` (read
+   only, no calculation changed, no new scopes) now also returns per type rule: `original` (the values Bike
+   Log ships in `catalog.DEFAULT_RULES`; null for a rule that is not in the catalogue), `overrides` (each part
+   or bike with its own value: scope PART/BIKE, name, values, out of use) and `uses_default` (parts or bikes
+   in use that follow the default). Settings → Maintenance rules shows "Your default" with "Bike Log
+   default: …" when they differ, "Applies to N parts in use", and the parts and bikes with their own value
+   (links); search and the filter All rules / Changed by you / With own values / Switched off. In the edit
+   sheet "Restore Bike Log default" only fills the form; the normal button "Save default rule" saves it, and
+   overrides keep their values. A part's Rules list says "own value for this part", "Bike Log default" or
+   "your default for this type" (it used to print the raw origin code). Tests: tests/test_rule_scopes.py.
+
+170. **Printed to-do list on A4** (Dirk 2026-12-08, decision 6, P01–P03). Same data as before (one
+   `/overview` call, no print-only logic). Black and white, urgency as a word ("4,589 KM OVERDUE", "IN 411
+   KM", "CHECK"), a tick box and a field per row ("Done on", "Result" for checks with outcomes, "Measured
+   (mm/%)" where the action has a unit, "Bought"/"Received" on the shopping list), a notes box at the end.
+   **Safety-critical inspections** (the crash and incident checks, `taskText.isSafety`) come first for every
+   bike in the scope; the Soon / Incidents filters cannot hide them and they are not repeated under the bike.
+   Checks without enough history are not listed, but their number is printed on every sheet, also when
+   nothing else is open. Each section is a table whose header row repeats on a new page as "… (continued)";
+   on the first page the section title covers it (the hidden first copy is still in the PDF's text layer).
+   Running header (Bike Log · To-do list · scope, printed date) and "Page n of N" come from CSS page margin
+   boxes written by the page in the app's language. Checked with real PDFs by e2e/print.cjs (EN/DE).
+
+171. **Product JSON round trip: the "Bike Log" marker is not a trust boundary** (Dirk 2026-12-08, Phase 6
+   review: keep the fix of 166, with limits). `exported_by.app == "Bike Log"` can be written by anyone, so it
+   only switches on relaxed *template conformity* for spec fields (`product_import._round_trip_value`): text
+   in a number / whole-number / true/false / list-of-values field, decimals in a whole-number field and a
+   case-only difference to a listed value are kept exactly as written, with a warning; number text is not
+   converted. Everything else is checked as for any file: structure and format, unknown fields, part type,
+   maker/model, money, currency, `specs` an object of text/number/true/false, no true/false where a number
+   or text belongs, no number in a true/false field, dates, `verified`, item labels and duplicates, product
+   identity, 2,000 products, 5 MB. New for every file: NaN/Infinity refused, spec text at most 1,000
+   characters (`MAX_SPEC_TEXT`, also in AGENT_INSTRUCTIONS.md). A refused file imports nothing. Rules
+   documented in docs/BACKUP_AND_EXPORT.md; tests in tests/test_product_roundtrip.py.
+
+172. **Crash inspection wording** (Dirk 2026-12-08). The crash reminder no longer says "before riding hard":
+   the explanation says not to ride the bike again until frame and fork are inspected and the bars, levers,
+   hanger and wheels checked; the short line on Home, bike pages and print says "Inspect before the next
+   ride" ("Vor der nächsten Fahrt prüfen"). Text only: the rule, its status, its place among safety items and
+   when it clears are unchanged. The once-after-fitting check ("… once before riding hard", e.g. bedding in
+   new pads) is a different rule and keeps its wording.
+
+173. **Backup and export wording** (Dirk 2026-12-08). One vocabulary everywhere (Backup and restore, Import
+   and export, Start over, docs/BACKUP_AND_EXPORT.md, RELEASE_READINESS): a *database backup* holds every
+   record, receipt references included, but not the attachment files; a *full export* holds every record,
+   the attachment files (bike photos, and any file put into attachments/ by hand) and a CSV copy of every
+   table, but not the Strava login, logs, older backups or other exports: it is never called "everything".
+   Start over makes a database backup (not a "full backup"); an import keeps the database and the
+   attachment files aside first. Receipts are text references: Bike Log has no receipt files of its own.

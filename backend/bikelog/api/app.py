@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, object_session, sessionmaker
 
@@ -701,6 +701,9 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
         return server.public_url if server is not None else f"http://localhost:{request.url.port or 80}"
     from bikelog.connectors.strava.client import urllib_transport
     from bikelog.connectors.strava.web import StravaWeb
+    def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
+        return _bike_summary_for(s, b, attribution, paths)
+
     strava_web = StravaWeb(paths, factory, transport=strava_transport or urllib_transport)
     app.state.strava = strava_web
 
@@ -1352,13 +1355,45 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
 
     @app.get("/api/rules")
     def rules(s: Session = Depends(db)):
-        # type defaults (Settings → Service intervals) with how many parts / bikes have their own value
-        own: dict[str, int] = {}
-        for code in s.scalars(select(ServiceRule.rule_code).where(ServiceRule.component_type.is_(None))):
-            own[code] = own.get(code, 0) + 1
-        return [{**m.rule_row(r), "own_values": own.get(r.rule_code, 0)}
-                for r in s.scalars(select(ServiceRule).where(ServiceRule.component_type.is_not(None))
-                                   .order_by(ServiceRule.component_type, ServiceRule.rule_code))]
+        # type defaults (Settings → Maintenance rules). Read only, nothing is calculated differently (Phase 6,
+        # decision 3, DECISIONS 169): each row also says what Bike Log itself started with ("original", None for
+        # a rule that is not in the catalog) and lists the parts and bikes that have their own value.
+        from bikelog.catalog import DEFAULT_RULES
+        originals = {(d.component_type, d.rule_code): d for d in DEFAULT_RULES}
+        overrides: dict[str, list[dict]] = {}
+        for r in s.scalars(select(ServiceRule).where(ServiceRule.component_type.is_(None)).order_by(ServiceRule.id)):
+            row = m.rule_row(r)
+            if r.component_id is not None:
+                c = s.get(Component, r.component_id)
+                row |= {"scope": "PART", "target_name": c.label if c else None,
+                        "target_type": c.component_type if c else None,
+                        "retired": bool(c and c.status == "RETIRED")}
+            else:
+                b = s.get(Bike, r.bike_id)
+                row |= {"scope": "BIKE", "target_name": b.name if b else None, "target_type": "BIKE",
+                        "retired": bool(b and b.status != "ACTIVE")}
+            overrides.setdefault(r.rule_code, []).append(row)
+        counts = dict(s.execute(select(Component.component_type, func.count()).where(Component.status == "ACTIVE")
+                                .group_by(Component.component_type)).all())
+        out = []
+        for r in s.scalars(select(ServiceRule).where(ServiceRule.component_type.is_not(None))
+                           .order_by(ServiceRule.component_type, ServiceRule.rule_code)):
+            scope = "BIKE" if r.component_type == "BIKE" else "PART"
+            own = [o for o in overrides.get(r.rule_code, [])
+                   if o["scope"] == scope and (scope == "BIKE" or o["target_type"] == r.component_type)]
+            d = originals.get((r.component_type, r.rule_code))
+            original = None if d is None else {
+                k: getattr(d, k) for k in ("trigger", "interval_km", "interval_months", "interval_hours",
+                                           "interval_count", "window_min_km", "window_max_km", "after_top_up_km",
+                                           "warn_km", "warn_days", "warn_hours", "active")}
+            if r.component_type == "BIKE":
+                n_targets = s.scalar(select(func.count()).select_from(Bike).where(Bike.status == "ACTIVE")) or 0
+            else:
+                n_targets = counts.get(r.component_type, 0)
+            own_active = sum(1 for o in own if not o["retired"])
+            out.append({**m.rule_row(r), "own_values": len(overrides.get(r.rule_code, [])), "original": original,
+                        "overrides": own, "uses_default": max(n_targets - own_active, 0)})
+        return out
 
     @app.get("/api/bikes/{bike_id}/rules")
     def bike_rules(bike_id: int, s: Session = Depends(db)):
@@ -1406,9 +1441,9 @@ def create_app(factory: sessionmaker[Session], paths: DataPaths, *, token: str |
     def consumable_txn(consumable_id: int, body: TxnIn, shopping_item: int | None = None, s: Session = Depends(db),
                        op_id: str | None = OpId):
         def fn():
-            ws = ws_svc.begin(s, at=body.on, title={"PURCHASE": "Purchase", "RETURN": "Return to shop",
-                                                   "ADJUST": "Stock correction", "USE": "Used supplies"}
-                              .get(body.kind, "Stock"))
+            ws = ws_svc.begin(s, at=body.on, title={"PURCHASE": tr("Purchase"), "RETURN": tr("Return to shop"),
+                                                   "ADJUST": tr("Stock correction"), "USE": tr("Used supplies")}
+                              .get(body.kind, tr("Stock")))
             t = stock.consumable_txn(s, consumable_id, work_session_id=ws.id, **body.model_dump())
             if shopping_item is not None:      # receiving an item of your shopping list (DECISIONS 164)
                 if body.kind != "PURCHASE":
@@ -1917,15 +1952,19 @@ def _find_static() -> Path | None:
 
 # ---------------------------------------------------------------- serializers
 
-def _bike_summary(s: Session, b: Bike, attribution: dict | None = None) -> dict:
+def _bike_summary_for(s: Session, b: Bike, attribution: dict | None = None, paths: DataPaths | None = None) -> dict:
     usage = bike_usage(s, b)
+    # A photo whose file is not there (e.g. a database-only backup restored on another computer): say so
+    # instead of handing the screens a link that breaks (Phase 6, 6.3).
+    missing = bool(b.photo) and paths is not None and bike_photos.photo_file(paths, b) is None
     cost = costs_svc.bike_costs(s, b, attribution=attribution, with_items=False)
     cost["per_km_cents"] = costs_svc.per_km(cost, usage["total_km"])
     return {"id": b.id, "uuid": b.uuid, "name": b.name, "maker": b.maker, "model": b.model, "year": b.year,
             "status": b.status, "strava_gear_id": b.strava_gear_id, "notes": b.notes, "usage": usage,
             "purchase_price_cents": b.purchase_price_cents, "purchase_date": b.purchase_date, "shop": b.shop, "costs": cost,
             "shifting": b.shifting, "shifting_effective": inv.shifting_of(s, b),
-            "photo_url": f"/api/bikes/{b.id}/photo?v={urllib.parse.quote(b.photo.rsplit('/', 1)[-1])}" if b.photo else None,
+            "photo_url": f"/api/bikes/{b.id}/photo?v={urllib.parse.quote(b.photo.rsplit('/', 1)[-1])}" if b.photo and not missing else None,
+            "photo_missing": missing,
             "open_tasks": sum(1 for t in m.queue(s, bike_id=b.id) if t["status"] in ("DUE", "OVERDUE", "ATTENTION"))}
 
 

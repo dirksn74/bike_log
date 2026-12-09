@@ -157,7 +157,7 @@ export default function App() {
                 <Icon name="info" size={18} />
                 <span>
                   <strong>{tr('Sample data.')}</strong> {tr('Two made-up bikes to look around.')}{' '}
-                  <Link to="/settings?section=fresh-start">{tr('Start with your own bikes')}</Link>
+                  <Link to="/settings/start-over">{tr('Start with your own bikes')}</Link>
                 </span>
               </div>
             )}
@@ -174,6 +174,7 @@ export default function App() {
               <Route path="/inventory/products/:id" element={<ProductPage />} />
               <Route path="/inventory/:id" element={<ComponentDetailPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/:section" element={<SettingsPage />} />
               <Route path="/todo" element={<TodoPrintPage />} />
               <Route
                 path="*"

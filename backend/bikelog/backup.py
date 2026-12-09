@@ -121,7 +121,7 @@ README = """Bike Log full export
 What is in this zip
   manifest.json   when, by which app version, which database schema (schema_revision), row counts, checksum
   bikelog.db      the whole database (SQLite). This is what Settings -> Import full export restores.
-  attachments/    receipts and other files you attached
+  attachments/    bike photos and any other attached files (receipt references are text in the database)
   tables/*.csv    a readable copy of every table (open with Excel or any text editor). Only for reading;
                   the import uses bikelog.db.
 
@@ -316,13 +316,40 @@ def copy_attachments_aside(paths: DataPaths, reason: str) -> Path | None:
     return dest
 
 
-def replace_attachments(paths: DataPaths, src: Path | None) -> None:
+def stage_attachments(paths: DataPaths, src: Path | None) -> Path:
+    """Copy the new attachments NEXT TO the live folder (same disk) before anything is replaced. If this fails
+    (disk full, unreadable file), the live data has not been touched yet. Returns the staged folder."""
+    staged = _free(paths.attachments.parent / f"attachments.incoming-{_stamp()}")
+    try:
+        if src is not None and src.exists():
+            shutil.copytree(src, staged)
+        else:
+            staged.mkdir(parents=True)
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    return staged
+
+
+def switch_attachments(paths: DataPaths, staged: Path) -> None:
+    """Put a staged attachments folder in place with two renames, so there is never a half-copied folder.
+    If the second rename fails, the old folder is put back."""
+    old = None
     if paths.attachments.exists():
-        shutil.rmtree(paths.attachments)
-    if src is not None and src.exists():
-        shutil.copytree(src, paths.attachments)
-    else:
-        paths.attachments.mkdir(parents=True, exist_ok=True)
+        old = _free(paths.attachments.parent / f"attachments.replaced-{_stamp()}")
+        paths.attachments.rename(old)
+    try:
+        staged.rename(paths.attachments)
+    except BaseException:
+        if old is not None and not paths.attachments.exists():
+            old.rename(paths.attachments)
+        raise
+    if old is not None:
+        shutil.rmtree(old, ignore_errors=True)
+
+
+def replace_attachments(paths: DataPaths, src: Path | None) -> None:
+    switch_attachments(paths, stage_attachments(paths, src))
 
 
 def restore_archive(paths: DataPaths, archive: Path) -> dict:
@@ -335,10 +362,15 @@ def restore_archive(paths: DataPaths, archive: Path) -> dict:
     copy_attachments_aside(paths, "restore")
     with tempfile.TemporaryDirectory() as tmp:
         db, att = extract_export(archive, Path(tmp))
-        for suffix in ("-wal", "-shm"):
-            Path(str(paths.database) + suffix).unlink(missing_ok=True)
-        paths.database.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(db, paths.database)
-        replace_attachments(paths, att)
+        staged = stage_attachments(paths, att)
+        try:
+            for suffix in ("-wal", "-shm"):
+                Path(str(paths.database) + suffix).unlink(missing_ok=True)
+            paths.database.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(db, paths.database)
+        except BaseException:
+            shutil.rmtree(staged, ignore_errors=True)
+            raise
+        switch_attachments(paths, staged)
     log.info("Restored export from %s (safety backup: %s)", archive.name, safety.name if safety else "none")
     return manifest

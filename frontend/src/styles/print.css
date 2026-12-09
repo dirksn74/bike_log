@@ -2,7 +2,8 @@
 @layer print {
   @media print {
     @page {
-      margin: 14mm;
+      size: A4;
+      margin: 15mm;
     }
     body,
     :root {
@@ -24,16 +25,14 @@
     }
     .todo-sheet {
       border: none;
+      border-radius: 0;
       padding: 0;
       max-width: none;
     }
-    .todo-why {
-      color: #444;
-    }
-    .todo-lines {
-      background: repeating-linear-gradient(to bottom, transparent 0, transparent 1.95rem, #999 1.95rem, #999 2rem);
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+    .todo-page,
+    .page {
+      padding: 0;
+      margin: 0;
     }
     a {
       color: inherit;

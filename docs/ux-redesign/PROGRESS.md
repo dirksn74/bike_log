@@ -295,3 +295,42 @@ suggested amounts empties the list and adds stock exactly once; a second receipt
 Remaining limitations: lists stay client-side (no server paging, as decided; 100 parts render without
 delay); seed names in the large screenshots are English test data (user values are never translated);
 Products and records' "Changes" texts are long sentences from the backend; the PHP version is unchanged.
+
+## Phase 6 (2026-12-08): Settings, print, data integrity, final review
+
+Plan and wireframes approved by Dirk on 2026-12-08 16:31 with all seven decisions and their conditions
+(phase-6-plan/PHASE6_PLAN.md). Built in the approved order:
+
+1. **Data-integrity harness first** (DECISIONS 166): fingerprint of stored rows, attachment hashes and
+   calculated values at a fixed date/time zone; restart, migration down/up on a copy, backup → restore,
+   database-only restore elsewhere, full export into an empty folder, interrupted and refused imports,
+   credentials never in backup/export/log, rollback with the previous version (`scripts/check_rollback.py`).
+   Three real problems found and fixed: half-done import of attachments, broken photo after a database-only
+   restore elsewhere, product JSON own export not importable.
+2. **Phase 5 follow-ups and localisation**: Changes history translated when read (DECISIONS 167), German
+   toasts, product tools on narrow phones.
+3. **Settings categories and save bar** (DECISIONS 168), old links mapped, leave guard incl. browser back.
+4. **Maintenance rules** with Bike Log default / your default / overrides / effective use (DECISIONS 169).
+5. **Print** on A4 (DECISIONS 170), real PDFs in EN and DE.
+6. **Accessibility**: axe-core (test-only) on 24 screens × 2 sizes: no serious findings left; 44 px touch
+   targets on phones (invisible hit area, layout unchanged); accessible names on the ride bike buttons;
+   change log table focusable.
+7. Docs, regression and docs/ux-redesign/RELEASE_READINESS.md.
+
+Screens and PDFs: /mnt/project-files/bike-log/ux-redesign/phase-6/.
+
+### Phase 6 finishing (2026-12-08 evening, Dirk's conditional approval)
+
+Settings, rules, print, the harness, the recovery fixes and the accessibility work were approved; finishing
+items only, in PR 79, no new features:
+
+1. **Product JSON round trip kept, narrowed** (DECISIONS 171): the "exported by Bike Log" marker is not
+   trusted; it relaxes template conformity only. NaN/Infinity and spec text over 1,000 characters are refused
+   in every file. tests/test_product_roundtrip.py (29 tests: legacy values, external strict, forged marker,
+   invalid types, structure/identity/limits, failed import changes nothing).
+2. **Crash wording** (DECISIONS 172): "do not ride the bike again until …" / "Inspect before the next ride",
+   EN + DE, backend and frontend; logic unchanged.
+3. **Backup and export wording** (DECISIONS 173) the same in the app and the docs; receipts are text
+   references.
+4. **Keyboard and zoom checks** (`e2e/keyboard.cjs`, 81 checks); ⋯ menus fixed for keyboard use.
+5. Regression and docs; Windows build and acceptance steps on a data copy: RC_ACCEPTANCE.md.

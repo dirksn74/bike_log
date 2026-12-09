@@ -33,7 +33,7 @@ function describeExport(e: ExportInfo): string {
   return `${parts}${e.attachments ? tr(', {attachments} attached files', { attachments: e.attachments }) : ''}`
 }
 
-export default function ImportExport({ onChanged }: { onChanged: () => void }) {
+export default function ImportExport({ onChanged, plain = false }: { onChanged: () => void; /** in a card that already says what it is: no fold */ plain?: boolean }) {
   const { reloadMeta, toast } = useApp()
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -58,7 +58,7 @@ export default function ImportExport({ onChanged }: { onChanged: () => void }) {
 
   async function restore() {
     if (!info) return
-    if (!(await confirmAction({ title: tr('Replace ALL your current data with this export?'), message: tr('Your current data is backed up first (kept), so this can be undone with Restore.'), confirmLabel: tr('Import and replace'), danger: true }))) return
+    if (!(await confirmAction({ title: tr('Replace ALL your current data with this export?'), message: tr('Your current database and attachment files are kept aside first, so this can be undone with Restore.'), confirmLabel: tr('Import and replace'), danger: true }))) return
     setBusy(true)
     setErr(null)
     try {
@@ -75,11 +75,12 @@ export default function ImportExport({ onChanged }: { onChanged: () => void }) {
     }
   }
 
+  const Wrap = plain ? 'div' : 'details'
   return (
-    <details>
-      <summary>{tr('Import a full export')}</summary>
+    <Wrap>
+      {!plain && <summary>{tr('Import a full export')}</summary>}
       <p className="small">
-        {tr('Puts back everything from a full export (zip): bikes, parts, rides, work done, supplies, attachments. All your current data is replaced. It is backed up first and kept, so you can go back with')} <em>{tr('Restore')}</em>{tr('. An export from an older Bike Log version is upgraded to this version. Importing the same file twice gives the same result.')}
+        {tr('Puts back what a full export (zip) holds: every record (bikes, parts, rides, work done, supplies) and the attachment files such as bike photos. All your current data is replaced. Your current database and attachment files are kept aside first, so you can go back with')} <em>{tr('Restore')}</em>{tr('. An export from an older Bike Log version is upgraded to this version. Importing the same file twice gives the same result.')}
       </p>
       <div className="form-actions">
         <input ref={fileRef} type="file" accept=".zip" aria-label={tr('Export file')} onChange={() => setInfo(null)} />
@@ -105,6 +106,6 @@ export default function ImportExport({ onChanged }: { onChanged: () => void }) {
           </div>
         </div>
       )}
-    </details>
+    </Wrap>
   )
 }

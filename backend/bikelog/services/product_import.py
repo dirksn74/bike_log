@@ -13,6 +13,7 @@ products, or {"format": "bikelog.products.v1", "products": [...]}. Import rules:
 from __future__ import annotations
 
 import json
+import math
 import re
 from datetime import date
 
@@ -161,6 +162,9 @@ def _coerce(f: SpecField, v, where: str, errors: list, warnings: list):
         if not isinstance(v, (int, float)):
             errors.append(tr("{where}: expected a number, got {name__}", where=where, name__=type(v).__name__))
             return None
+        if not math.isfinite(v):
+            errors.append(tr("{where}: expected a finite number", where=where))
+            return None
         if f.kind == "integer":
             if float(v) != int(v):
                 errors.append(tr("{where}: expected a whole number, got {v}", where=where, v=v))
@@ -178,6 +182,8 @@ def _coerce(f: SpecField, v, where: str, errors: list, warnings: list):
     if not isinstance(v, (str, int, float)) or isinstance(v, bool):
         errors.append(tr("{where}: expected text, got {name__}", where=where, name__=type(v).__name__))
         return None
+    if _unsafe_scalar(v, where, errors):
+        return None
     v = str(v).strip()
     if f.kind == "enum" and v not in f.values:
         match = next((x for x in f.values if x.lower() == v.lower()), None)
@@ -187,6 +193,37 @@ def _coerce(f: SpecField, v, where: str, errors: list, warnings: list):
         v = match
     return v
 
+
+MAX_SPEC_TEXT = 1000   # characters per spec value; longer text is refused in every mode
+
+
+def _unsafe_scalar(v, where: str, errors: list) -> bool:
+    """Values no mode accepts: NaN/Infinity (JSON allows them in Python) and very long text."""
+    if isinstance(v, float) and not math.isfinite(v):
+        errors.append(tr("{where}: expected a finite number", where=where))
+        return True
+    if isinstance(v, str) and len(v) > MAX_SPEC_TEXT:
+        errors.append(tr("{where}: text longer than {n} characters", where=where, n=MAX_SPEC_TEXT))
+        return True
+    return False
+
+
+def _round_trip_value(f: SpecField, v, where: str):
+    """Round-trip mode (a file that says Bike Log wrote it). That claim is NOT trusted: anyone can write it.
+    It relaxes only template conformity, which Bike Log itself does not enforce when it stores specs
+    (groupset templates and hand-typed values hold free text such as "Shimano mineral oil" or "2×12"):
+    - text in a number, whole-number, true/false or list-of-values field is kept as written;
+    - a number with decimals in a whole-number field is kept as written.
+    Returns (True, value) when the value may be kept as written, else (False, None) and the strict result
+    stands: true/false where a number or text belongs, a number in a true/false field, objects and lists,
+    NaN/Infinity and text over MAX_SPEC_TEXT characters are still errors."""
+    if isinstance(v, bool):
+        return False, None
+    if isinstance(v, str):
+        return (len(v) <= MAX_SPEC_TEXT), (v if len(v) <= MAX_SPEC_TEXT else None)
+    if isinstance(v, (int, float)) and f.kind == "integer" and math.isfinite(v):
+        return True, v
+    return False, None
 
 def _money(v, where: str, errors: list) -> int | None:
     if v is None:
@@ -208,6 +245,14 @@ def validate(doc) -> dict:
     if len(raw) > MAX_PRODUCTS:
         return {"products": [], "errors": [f"Too many products in one file (max {MAX_PRODUCTS})"], "warnings": []}
     multi = not (isinstance(doc, dict) and "products" not in doc)
+    # A file Bike Log wrote itself (Inventory → Products → Export JSON) holds the specs as the app stored them,
+    # including free text from the groupset templates or typed by hand ("Shimano mineral oil", "2×12").
+    # Such a file must always read back (Phase 6, 6.3; DECISIONS 171): a value that does not fit the template
+    # is kept as written, with a warning, instead of refusing the whole file. This is NOT a trust boundary:
+    # anyone can write exported_by. It relaxes template conformity only (_round_trip_value); structure,
+    # required fields, format, types, identities, duplicates and size limits stay as strict as for any file.
+    own_export = isinstance(doc, dict) and isinstance(doc.get("exported_by"), dict) \
+        and doc["exported_by"].get("app") == "Bike Log"
     out = []
     seen: dict[tuple, str] = {}
     labels: dict[tuple, str] = {}
@@ -242,9 +287,21 @@ def validate(doc) -> dict:
         extra = []
         for k, v in specs_in.items():
             if k in known:
-                val = _coerce(known[k], v, f"{at}.specs.{k}", errors, warnings)
+                errs: list[str] = []
+                val = _coerce(known[k], v, f"{at}.specs.{k}", errs, warnings)
+                if own_export and (errs or val != v):
+                    # keep the value exactly as Bike Log stored it when that is allowed; otherwise the
+                    # strict result (normalised value or error) stands
+                    ok, kept = _round_trip_value(known[k], v, f"{at}.specs.{k}")
+                    if ok:
+                        if errs:
+                            warnings.append(tr("{where}: kept as written ({v})", where=f"{at}.specs.{k}", v=repr(v)))
+                        val, errs = kept, []
+                errors.extend(errs)
                 if val is not None:
                     specs[k] = val
+            elif _unsafe_scalar(v, f"{at}.specs.{k}", errors):
+                pass
             elif isinstance(v, (str, int, float, bool)) or v is None:
                 extra.append(k)
                 if v is not None:
@@ -441,7 +498,7 @@ product. A file with any error is rejected as a whole and every error is listed.
   `{{"format": "{LIST_FORMAT}", "products": [ ... ]}}` (a plain JSON list also works).
 - File name (recommended): `<component_type in lower case>--<maker>-<model>.json`, using only
   `a-z 0-9 - .`, for example `cassette--shimano-cs-r8100-12-11-34.json`.
-- At most {MAX_PRODUCTS} products per file and 5 MB per file.
+- At most {MAX_PRODUCTS} products per file and 5 MB per file; a spec text value at most {MAX_SPEC_TEXT} characters.
 
 ## Fields of one product
 

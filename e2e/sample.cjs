@@ -29,13 +29,18 @@ function check(name, ok, info = '') {
     await page.getByRole('link', { name: /Winter Allroad/ }).click()
     await page.getByText('Frame and fork inspection after a crash').first().waitFor()
     check('sample crash asks for a frame inspection', true)
+    {
+      // DECISIONS 172: the crash check says to inspect before the next ride, never "before riding hard"
+      const body = await page.locator('main').innerText()
+      check('crash check says inspect before the next ride', /Inspect before the next ride/.test(body) && !/riding hard/i.test(body))
+    }
     // printable to-do list (Dirk 2026-12-06): Overview → Print to-do list, grouped per bike, filter by bike
     await page.goto(BASE)
     await page.getByRole('link', { name: 'Print to-do list' }).click()
     await page.getByRole('heading', { name: 'To-do list' }).waitFor()
     const sheet = page.locator('.todo-sheet')
     check('to-do list shows both sample bikes', (await sheet.getByRole('heading', { name: 'Aurora SL' }).count()) === 1 && (await sheet.getByRole('heading', { name: 'Winter Allroad' }).count()) === 1)
-    check('to-do list has the crash inspection with a tick box', (await sheet.locator('.todo-item').filter({ hasText: 'Frame and fork inspection after a crash' }).locator('.todo-box').count()) === 1)
+    check('to-do list has the crash inspection with a tick box', (await sheet.locator('.todo-row').filter({ hasText: 'Frame and fork inspection after a crash' }).locator('.todo-box').count()) === 1)
     await page.emulateMedia({ media: 'print' })
     check('printing hides the app menu and the options', !(await page.locator('.topbar').isVisible()) && !(await page.locator('.todo-controls').isVisible()))
     await page.emulateMedia({ media: 'screen' })
