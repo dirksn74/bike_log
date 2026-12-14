@@ -311,14 +311,16 @@ label.chip {
   flex-direction: column;
   gap: 0.4rem;
 }
-/* one row per incident, same columns on every row: type | what was affected | status | buttons */
+/* one row per incident, same columns on every row: type | what was affected | status | buttons.
+   The text column keeps a real minimum width and the buttons wrap, so the button column can never
+   squeeze the text into one letter per line (ride window bug, 2026-12-14). */
 .incident-list {
   width: 100%;
   container-type: inline-size;
 }
 .incident-row {
   display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr) 9rem auto;
+  grid-template-columns: 9rem minmax(14rem, 1fr) 9rem minmax(0, 24rem); /* fixed button column: rows line up */
   grid-template-areas: "type what status actions";
   gap: 0.25rem 0.6rem;
   align-items: center;
@@ -330,20 +332,24 @@ label.chip {
 }
 .incident-type {
   grid-area: type;
+  min-width: 0;
 }
 .incident-what {
   grid-area: what;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* break inside a word only when the word alone is too long */
 }
 .incident-status {
   grid-area: status;
+  min-width: 0;
 }
 .incident-actions {
   grid-area: actions;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
   justify-content: flex-end;
+  min-width: 0;
 }
 .incident-actions .btn {
   white-space: nowrap; /* "Undo fix" never breaks inside a button */
@@ -351,25 +357,30 @@ label.chip {
 }
 .incident-removed {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
 }
-/* narrower boxes (the ride window): the status goes under the type, still one row per incident */
+.incident-removed > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+/* narrower boxes (the ride window, bike tabs on a tablet): status goes under the type and the
+   buttons get their own line under the text, wrapping as needed */
 @container (max-width: 760px) {
   .incident-row {
-    grid-template-columns: 8.5rem minmax(0, 1fr) auto;
-    grid-template-areas: "type what actions" "status what actions";
-  }
-}
-@container (max-width: 460px) {
-  .incident-row {
-    grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-template-columns: 8.5rem minmax(0, 1fr);
     grid-template-areas: "type what" "status what" "actions actions";
   }
   .incident-actions {
     justify-content: flex-start;
-    flex-wrap: wrap;
+  }
+}
+@container (max-width: 460px) {
+  .incident-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "type" "status" "what" "actions";
   }
 }
 .row.conditions > * {

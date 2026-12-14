@@ -866,6 +866,12 @@ async function bikeTab(page, name) {
   check('Close incident → Replaced a part: rear tube replaced from stock, incident solved', /solved/.test(await fixedRow.innerText()), (await fixedRow.innerText()).replace(/\s+/g, ' '))
   const btnTops = await fixedRow.locator('.incident-actions .btn').evaluateAll((bs) => bs.map((b) => [Math.round(b.getBoundingClientRect().top), b.scrollHeight <= parseFloat(getComputedStyle(b).lineHeight) * 1.6 + 16]))
   check('incident buttons sit on one line, no text wrapped inside a button', new Set(btnTops.map((t) => t[0])).size === 1 && btnTops.every((t) => t[1]), JSON.stringify(btnTops))
+  // Dirk 2026-12-14: in the ride window the buttons squeezed the text to one letter per line
+  const incFit = await fixedRow.evaluate((row) => {
+    const body = row.closest('.sheet-body') || row.closest('.sheet')
+    return { what: Math.round(row.querySelector('.incident-what').getBoundingClientRect().width), hscroll: body.scrollWidth - body.clientWidth }
+  })
+  check('ride window: incident text keeps its width, buttons wrap, no sideways scroll', incFit.what >= 160 && incFit.hscroll <= 1, JSON.stringify(incFit))
   await fixedRow.getByRole('button', { name: 'Undo fix' }).click()
   await fixedRow.getByText('open', { exact: true }).waitFor()
   check('Undo fix opens the incident again', (await fixedRow.getByRole('button', { name: 'Close incident' }).count()) === 1)

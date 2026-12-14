@@ -310,6 +310,11 @@ UPDATING.md → "Making a release". New entries go under "Unreleased" as work is
   change. PHP web version: no Strava, not affected.
 
 ### Fixed
+- **Incidents in the ride window are readable again** (Dirk 2026-12-14). With a solved incident (Re-open,
+  Undo fix, Edit, Remove) the buttons took the whole width, so the text and part names showed one letter per
+  line and the window scrolled sideways. Now the buttons go on their own line under the text and wrap when
+  there is not enough room; on wide screens the button column has a fixed width so all rows line up
+  (Rides → Incidents, bike page). Display only, no data change.
 - **An import of a full export is never half done** (found by the new data-integrity tests, 2026-12-08). If
   copying the photo files failed during an import, the new records stayed with only part of the files. Now
   the files are prepared next to the old ones first and switched in one step; a failure puts everything back.
